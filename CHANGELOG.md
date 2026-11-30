@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.4.0...v0.4.1) (2026-11-30)
+
+
+### Dependencies
+
+* Bump acryl-datahub from 1.9.0 to 1.9.0.2 ([c99517a](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/c99517ac7678beed233a48167481d5ee759dd9eb))
+* Bump the prod-minor-patch group across 1 directory with 4 updates ([7e51f6d](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/7e51f6d0c00df74802cc3ea773a96f6658be108d))
+
 ## [0.4.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.3.3...v0.4.0) (2026-11-23)
 
 
