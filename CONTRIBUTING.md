@@ -190,13 +190,18 @@ autre version démarrerait sur les données de votre instance locale.
    ```
 
    Il démarre le serveur, charge les définitions des SP
-   (`dh-healthdcat properties`) et le seed de `tests/integration/seed/`, exporte
-   le DataProduct, le valide contre la sensitivity shape et le compare par
-   isomorphisme RDF à `tests/integration/expected/datahub-<mineure>.ttl`.
+   (`dh-healthdcat properties`) et le seed de `tests/integration/seed/`, attend
+   que les définitions et les aspects de `metadata.json` soient lisibles
+   (écritures et index asynchrones), exporte le DataProduct, le valide contre la
+   sensitivity shape et le compare par isomorphisme RDF à
+   `tests/integration/expected/datahub-<mineure>.ttl`.
    Comptez une dizaine de minutes. `--keep` laisse le serveur tourner pour
    l'inspecter.
 3. Lire le résultat :
    - **Sortie 0** : export conforme et identique à la référence.
+   - **Délai d'attente dépassé** : des définitions ou des aspects du seed restent
+     illisibles, le script les liste. Si l'absence persiste au relancement,
+     l'examiner comme une incompatibilité possible.
    - **Échec SHACL** : l'export n'est plus conforme sur cette version. C'est
      une incompatibilité à corriger, dans `reader/graph.py` seulement (seule
      frontière avec DataHub, ADR-0004 §4).

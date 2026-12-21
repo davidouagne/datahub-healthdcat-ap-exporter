@@ -10,7 +10,8 @@
 # Démarre le serveur en Docker sous un projet compose dédié à la version,
 # avec ses propres volumes, puis charge les définitions des SP
 # (`dh-healthdcat properties`) et le seed de tests/integration/seed/ avec les
-# seules commandes natives d'acryl-datahub,
+# seules commandes natives d'acryl-datahub, attend que les définitions et les
+# aspects de metadata.json soient lisibles (scripts/wait_for_seed.py),
 # exporte le DataProduct, valide le Turtle contre la sensitivity shape, puis
 # le compare par isomorphisme RDF à tests/integration/expected/.
 #
@@ -88,6 +89,10 @@ step "Seed : Datasets, profil et valeurs des SP (MCP JSON)"
 step "Seed : DataProducts (parent, puis enfant exporté)"
 dh dataproduct upsert -f "$seed/dataproduct-parent.yml"
 dh dataproduct upsert -f "$seed/dataproduct.yml"
+
+step "Attente : définitions des SP et aspects de metadata.json lisibles"
+uv run --project "$root" python "$root/scripts/wait_for_seed.py" \
+  "$work/structured-properties.yml" "$seed/metadata.json"
 
 step "Export"
 dhhc export-file --urn "$dataproduct_urn" --output "$work/export.ttl" --base-uri https://example.org
