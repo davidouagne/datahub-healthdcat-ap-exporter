@@ -9,7 +9,7 @@ supportées est une promesse faite à des utilisateurs dont on ignore les serveu
 
 ## Décisions
 
-1. **La cible est le serveur.** Une *Version DataHub supportée* (voir `CONTEXT.md`) est
+1. **La cible est le serveur.** Une *Version DataHub supportée* (voir `GLOSSARY.md`) est
    une version du GMS. La version de `acryl-datahub` n'est pas un engagement.
 
 2. **La plage ne contient que des versions vérifiées.** Le plafond est la dernière mineure

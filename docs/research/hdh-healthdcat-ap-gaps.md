@@ -7,7 +7,7 @@ Les fichiers `mapping/vocab/*.yml` marqués comme **vendus** (voir
 Catalogue HDH. Le HDH est responsable de sa propre conformité vis-à-vis de
 l'écosystème européen (HealthDCAT-AP, DPV) ; ce dépôt ne corrige **jamais**
 localement le contenu d'un fichier vendu, même quand un écart avéré avec la
-spec officielle est constaté (voir `CONTEXT.md`, terme « Vocabulaire vendu » :
+spec officielle est constaté (voir `GLOSSARY.md`, terme « Vocabulaire vendu » :
 « en cas de divergence, le HDH fait foi »).
 
 Ce fichier consolide les écarts constatés, pour signalement côté HDH et
