@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.4.4...v0.5.0) (2026-12-21)
+
+
+### Features
+
+* supporter le serveur DataHub 1.10 ([d8a04aa](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/d8a04aa1cc9b86c5b91231fbd61b7dcc84866a6f)), refs [#210](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/210)
+* supporter Python 3.13 ([17d122e](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/17d122e6c256c6a5fc8f70acfde9d7eae5fdd914)), refs [#211](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/211)
+
 ## [0.4.4](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.4.3...v0.4.4) (2026-12-21)
 
 
