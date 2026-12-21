@@ -161,6 +161,13 @@ exige le contrôle Docker local. Il n'est jamais lancé en CI.
 Les montées de patch (`1.7.0.x → 1.7.0.y`) ne sont pas concernées : Dependabot
 les classe `semver-patch` et elles restent en auto-merge, sans contrôle Docker.
 
+Une mineure du serveur peut sortir avant le client `acryl-datahub` de même
+version (cas de la 1.10). Elle entre alors dans la plage par la même procédure,
+vérifiée avec le client du lock. Quand ce client est publié, Dependabot ouvre une
+PR `semver-minor`, sans auto-merge : la revoir à la main et y **relancer le
+contrôle Docker** de cette mineure avant de la merger (étapes 2 et suivantes
+ci-dessous).
+
 ### Prérequis
 
 - Docker, avec environ 8 Go de RAM disponibles.
@@ -182,7 +189,8 @@ autre version démarrerait sur les données de votre instance locale.
 1. Dans la PR d'élargissement (ouverte par Dependabot ou à la main), porter le
    plafond de la contrainte à la mineure suivante (`acryl-datahub>=1.7,<1.9`
    pour accueillir la 1.8), puis `uv lock`. Le plafond doit rester la dernière
-   mineure vérifiée.
+   mineure vérifiée. Si le client de cette mineure n'est pas encore publié, le
+   client du lock ne change pas.
 2. Lancer le contrôle contre la nouvelle version du serveur :
 
    ```bash

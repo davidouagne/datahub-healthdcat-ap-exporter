@@ -17,6 +17,8 @@ supportées est une promesse faite à des utilisateurs dont on ignore les serveu
    l'objectif est 1.9. `pyproject.toml` est la source unique de la plage (serveur = client) ;
    tout le reste (avertissement au démarrage, CI, README) en dérive. Une mineure entre dans
    la plage par une PR d'élargissement, revue humainement, qui exige le contrôle Docker.
+   *(Amendé le 2026-12-21 : une mineure serveur peut entrer avant son client, voir
+   Amendement.)*
 
 3. **Contrôle Docker local, pas en CI.** Une mineure se vérifie avec
    `scripts/verify-datahub-version.sh <version>` : serveur en Docker, seed minimal propre au
@@ -53,3 +55,18 @@ supportées est une promesse faite à des utilisateurs dont on ignore les serveu
   vérifiée ne peut pas installer l'exporteur sans forcer la résolution ; un serveur plus
   récent avec le client de la plage ne fait, lui, qu'avertir. C'est le prix d'une plage
   honnête.
+
+## Amendement du 2026-12-21 : une mineure serveur avant son client
+
+Le serveur DataHub v1.10.0 est sorti le 2026-12-11 sans client `acryl-datahub` 1.10 : ses
+notes de version l'associent au client 1.9.0.3. Attendre ce client laisserait hors plage un
+serveur que l'exporteur sait déjà lire
+([#210](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/210)).
+
+- **La plage reste unique**, dans `pyproject.toml`, mais une mineure serveur peut y entrer
+  avant son client. Elle est alors vérifiée par le contrôle Docker avec le client du lock.
+- **Le contrôle est relancé à l'arrivée du client.** À la publication du client de cette
+  mineure, sa PR Dependabot (`semver-minor`, sans auto-merge) est revue à la main et le
+  contrôle Docker y est relancé. Le reader passe par le client : les doubles de test de la
+  jambe `highest` ne verraient pas un changement de comportement que l'isomorphisme RDF
+  détecte.
