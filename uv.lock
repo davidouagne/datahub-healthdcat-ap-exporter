@@ -874,7 +874,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "acryl-datahub", specifier = ">=1.7,<1.10" },
+    { name = "acryl-datahub", specifier = ">=1.7,<1.11" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "packaging", specifier = ">=23.0" },
     { name = "pyshacl", specifier = ">=0.25,<0.41" },

@@ -16,8 +16,10 @@ dependencies = [
     "typer>=0.16",
     # Plage des Versions DataHub supportées (ADR-0004) : source unique, serveur
     # = client. Plafond = dernière mineure vérifiée par le contrôle Docker ;
-    # une mineure n'y entre que par une PR d'élargissement.
-    "acryl-datahub>=1.7,<1.10",
+    # une mineure n'y entre que par une PR d'élargissement. « Serveur = client » :
+    # même plage pour les deux, mais une mineure serveur peut y entrer avant la
+    # publication de son client (amendement du 2026-12-21).
+    "acryl-datahub>=1.7,<1.11",
     "pyyaml>=6.0",
     # Contrôle de la version serveur (datahub_version.py) : plage relue des
     # métadonnées du paquet.
