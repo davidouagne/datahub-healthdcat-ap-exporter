@@ -22,7 +22,7 @@ Jobs parallèles, `permissions: {}` au niveau workflow, élévation minimale par
 |---|---|
 | `lint` | `ruff check` + `ruff format --check` ; puis `pip-audit` advisory (`continue-on-error`) |
 | `typecheck` | `mypy` strict sur `src/dh_healthdcat` (`tests/` allégé) |
-| `test` | matrice résolution × Python : `highest` (lock, maintenu au plus haut par Dependabot) sur 3.11 et 3.12, `lowest` (`--resolution lowest-direct`, planchers déclarés) sur 3.11 seulement *(3.10 retiré le 2026-10-26, fin de vie ; axe résolution ajouté le 2026-10-29, ADR-0004)* ; `pytest` + `pytest-cov` → `coverage.xml` (upload Codecov depuis `highest`/3.12) |
+| `test` | matrice résolution × Python : `highest` (lock, maintenu au plus haut par Dependabot) sur 3.11, 3.12 et 3.13, `lowest` (`--resolution lowest-direct`, planchers déclarés) sur 3.11 seulement *(3.10 retiré le 2026-10-26, fin de vie ; axe résolution ajouté le 2026-10-29, ADR-0004 ; 3.13 ajouté le 2026-12-21, #211)* ; `pytest` + `pytest-cov` → `coverage.xml` (upload Codecov depuis `highest`/3.13) |
 | `build` | `uv build` + fumée du wheel non-éditable (job existant, conservé) |
 
 Axe de résolution (#127, ADR-0004 §3) : `lowest` vérifie que les planchers
@@ -64,14 +64,17 @@ Outils de dev déplacés de `[project.optional-dependencies].dev` vers
 `[dependency-groups].dev` (PEP 735, natif `uv`).
 
 Le plafond de la matrice Python est calé sur la fourchette supportée par
-`acryl-datahub` — à rouvrir quand la CLI DataHub monte à 3.13.
+`acryl-datahub` — à rouvrir quand la CLI DataHub monte à 3.13. *(Résolu le
+2026-12-21, [#211](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/211) :
+`acryl-datahub` déclare Python 3.13, la matrice et les jobs d'outillage y
+passent ; le plancher reste 3.11.)*
 
 **Couverture** *(révisé par [#65](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/65) /
 [#69](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/69), alignement sur
 `datahub-yaml-source` ; seuil monté à 90% par
 [#79](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/79))* :
 la barrière réelle est `pytest --cov-fail-under=90` dans le job `test` (les
-trois legs de la matrice). Codecov redevient **purement informatif** —
+quatre legs de la matrice). Codecov redevient **purement informatif** —
 `project` et `patch` en `informational: true` dans `codecov.yml` (`patch`
 aligné sur 90% par cohérence) — pour qu'une panne Codecov ou une PR de fork
 sans jeton OIDC ne puisse plus faire échouer la CI. `ignore: ["tests/**"]`

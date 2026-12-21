@@ -34,7 +34,7 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-          python-version: "3.12"
+          python-version: "3.13"
 
       - name: Installer les dépendances de dev
         run: uv sync --frozen
