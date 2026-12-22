@@ -129,7 +129,7 @@ Ne pas confondre avec la configuration du **Catalogue de métadonnées de la PDS
 ```bash
 dh-healthdcat export-file --base-uri https://example.org --output catalogue.ttl
 dh-healthdcat export-file --urn urn:li:dataProduct:b78435bfad26dab4c11e6e41c2a72b53 --output un-jeu.ttl
-dh-healthdcat export-file --domain "Biologie" --tag publiable --format json-ld --split-per-dataset out/
+dh-healthdcat export-file --domain "Biologie" --tag publiable --format json-ld --split-per-dataset --output out/
 dh-healthdcat export-file --tag publiable --tag urgences --tag-mode all --exclude-tag dcat:sample --output prod.ttl
 ```
 
