@@ -12,9 +12,9 @@ from __future__ import annotations
 import copy
 from types import SimpleNamespace as NS
 
-from rdflib import Graph
+from rdflib import RDF, Graph, URIRef
 
-from dh_healthdcat.mapping.namespaces import DCAT
+from dh_healthdcat.mapping.namespaces import ADMS, DCAT, DCT
 from dh_healthdcat.model import Severity
 from dh_healthdcat.pipeline import Prepared, Rejected, Unreadable, prepare
 from dh_healthdcat.validate.shacl import validate_graph
@@ -129,6 +129,37 @@ def test_non_finite_number_does_not_stop_the_batch():
     assert [type(o) for o in outcomes] == [Prepared, Unreadable, Rejected]
 
 
+def test_distributions_and_samples_carry_the_dataproduct_license():
+    """#261 : la Release 8 recommande dct:license sur une distribution, avec sa classe."""
+
+    [outcome] = list(prepare(build_context(), [DATAPRODUCT_URN], base_uri=BASE_URI))
+
+    assert isinstance(outcome, Prepared)
+    graph = outcome.graph
+    license_ = URIRef("https://eds.aphp.fr/licence")
+    [distribution] = graph.objects(None, DCAT.distribution)
+    [sample] = graph.objects(None, ADMS.sample)
+    assert list(graph.objects(distribution, DCT.license)) == [license_]
+    assert list(graph.objects(sample, DCT.license)) == [license_]
+    assert (license_, RDF.type, DCT.LicenseDocument) in graph
+
+
+def test_missing_license_gives_one_warning_per_dataproduct():
+    """#261 : héritée, elle manque à la distribution et à l'échantillon à la fois."""
+
+    ctx = build_context()
+    aspect = ctx.graph._entities[DATAPRODUCT_URN]["structuredProperties"]
+    aspect.properties = [p for p in aspect.properties if not p.propertyUrn.endswith(".license")]
+
+    [outcome] = list(prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI))
+
+    assert isinstance(outcome, Prepared)
+    [warning] = [i for i in outcome.dataset.issues if i.rdf_property == "dct:license"]
+    assert warning.severity is Severity.WARNING
+    assert warning.datahub_field == "healthdcatap.license"
+    assert warning.dataset_urn == DATAPRODUCT_URN
+
+
 TWIN_DATAPRODUCT_URN = "urn:li:dataProduct:twin"
 
 
@@ -158,6 +189,11 @@ def test_shared_asset_gets_one_distribution_node_per_dataproduct():
         merged += outcome.graph
     distributions = set(merged.objects(None, DCAT.distribution))
     assert len(distributions) == 2
+    licenses = [list(merged.objects(d, DCT.license)) for d in distributions]
+    assert sorted(licenses) == [
+        [URIRef("https://eds.aphp.fr/autre-licence")],
+        [URIRef("https://eds.aphp.fr/licence")],
+    ]
     assert validate_graph(merged).conforms is True
 
 

@@ -217,7 +217,6 @@ def read_distribution(
         download_url=download_url,
         format_uri=format_uri,
         byte_size=byte_size,
-        rights=None,  # hérité au niveau DataProduct par l'appelant si besoin
         status_uri=status_uri,
         issued=_millis_to_datetime(dp.created.time if dp and dp.created else None),
         modified=_millis_to_datetime(dp.lastModified.time if dp and dp.lastModified else None),

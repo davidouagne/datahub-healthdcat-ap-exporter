@@ -48,6 +48,7 @@ def _distribution(name: str, *, is_sample: bool) -> Distribution:
         media_type_uri="http://www.iana.org/assignments/media-types/text/csv",
         byte_size=123456,
         rights="https://example.org/licence",
+        license="https://example.org/licence",
         status_uri=v.DISTRIBUTION_STATUS.resolve("COMPLETED"),
         issued=_CREATED,
         modified=_MODIFIED,

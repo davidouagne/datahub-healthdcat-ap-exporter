@@ -88,6 +88,7 @@ class Distribution:
     media_type_uri: str | None = None
     byte_size: int | None = None
     rights: str | None = None
+    license: str | None = None
     status_uri: str | None = None
     issued: datetime | None = None
     modified: datetime | None = None

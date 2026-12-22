@@ -26,6 +26,7 @@ _CITED_CLASSES: dict[URIRef, URIRef] = {
     DCT.conformsTo: DCT.Standard,
     HEALTHDCATAP.hasCodingSystem: DCT.Standard,
     DCT.language: DCT.LinguisticSystem,
+    DCT.license: DCT.LicenseDocument,
     DCT.spatial: DCT.Location,
     DCT.format: DCT.MediaTypeOrExtent,
     DCAT.mediaType: DCT.MediaType,

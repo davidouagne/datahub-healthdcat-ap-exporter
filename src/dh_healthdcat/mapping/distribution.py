@@ -4,7 +4,8 @@ Contraintes :
 
 - Release 8, dcat:distribution et adms:sample : dcat:accessURL ≥1,
   dcatap:applicableLegislation ≥1 IRI.
-- Elle recommande dct:format, signalé pour une dcat:distribution seulement.
+- Elle recommande dct:format, signalé pour une dcat:distribution seulement, et
+  dct:license, signalée une fois par DataProduct (mapping/dataset.py).
 - dcat:byteSize (xsd:nonNegativeInteger), dct:format et dct:rights : ≤1.
 - `:CSVWTable_Shape` : dct:title ≥1, csvw:column ≥1.
 - `:CSVWColumnShape` (Release 8, #222) : csvw:name =1, csvw:title ≥1,
@@ -91,6 +92,7 @@ def _add_distribution_properties(
         (DCAT.mediaType, distribution.media_type_uri),
         (ADMS.status, distribution.status_uri),
         (DCT.format, distribution.format_uri),
+        (DCT.license, distribution.license),
     )
     for predicate, value in optional_iris:
         if value:

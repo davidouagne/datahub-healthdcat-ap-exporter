@@ -18,6 +18,7 @@ RECOMMENDED = frozenset(
         "healthdcatap:healthTheme",
         "adms:sample",
         "dct:format",
+        "dct:license",
     }
 )
 # Exigés d'un jeu NON_PUBLIC seulement : sévérité dans les autres cas, y compris

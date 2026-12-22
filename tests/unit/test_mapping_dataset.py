@@ -58,6 +58,7 @@ def _fully_conformant_dataset() -> HealthDataset:
         byte_size=123456,
         format_uri=v.FILE_TYPE.resolve("JSON"),
         rights="Usage restreint EDS",
+        license="https://eds.aphp.fr/licence",
         applicable_legislation=(
             v.APPLICABLE_REGULATIONS.resolve("COMMISSION IMPLEMENTING REGULATION (EU) 2023/138"),
         ),
@@ -68,6 +69,7 @@ def _fully_conformant_dataset() -> HealthDataset:
         title="Echantillon Patient",
         is_sample=True,
         access_url="https://s3.aphp.fr/sharing-layer/Patient.sample.ndjson",
+        license=dist.license,
         applicable_legislation=dist.applicable_legislation,
         source_urn="urn:li:dataset:(urn:li:dataPlatform:s3,sharing_layer_Patient_sample.ndjson,PROD)",
         table=table,
