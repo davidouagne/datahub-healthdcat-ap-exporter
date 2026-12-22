@@ -13,9 +13,10 @@ le code réel, vérifié par `pyshacl` contre les shapes réelles du HDH
 Si le DataProduct déclare au moins un **output port** (`outputPort` de
 l'association), seuls les ports deviennent des `dcat:distribution` ; les autres
 assets sont ignorés, sauf les échantillons tagués `dcat:sample` (ADR-0006).
-Un asset qui n'est pas un Dataset DataHub (dashboard, chart, type `api` du
-serveur 1.9…) n'est pas exporté : WARNING s'il aurait été lu, rien s'il est
-hors des ports.
+Un asset qui n'est pas un Dataset DataHub (dashboard, chart, `api` du serveur
+1.9, `service` du serveur 1.10…) n'est pas exporté : WARNING s'il aurait été lu,
+rien s'il est hors des ports. Une `api` ne devient pas un `dcat:DataService` :
+voir `docs/research/datahub-1.8-dataproduct.md`, § 3 (#194).
 
 Un asset membre de plusieurs DataProducts reçoit une distribution distincte
 dans chacun, avec un WARNING :

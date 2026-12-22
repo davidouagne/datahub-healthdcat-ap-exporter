@@ -44,9 +44,12 @@ européenne #132), même règle que pour les vocabulaires vendus.
 | `foaf:page` | Perdue : idem | idem | #145 |
 | `dct:relation` (direct), `dct:isPartOf`, `dct:hasPart`, `dcat:inSeries` | Perdues : non lues | idem | non émises (ADR-0006) |
 | `dcat:qualifiedRelation` | Conservée, mais la cible `dct:relation` est réémise comme `dcat:DataService` (`dct:title` et `dcat:endpointURL` = l'IRI cible) ; un rôle hors vocabulaire `RoleQualifiedRelation` (relations IANA) est libellé « NA » | `app/form/serializers/dataset.py` (`to_turtle`) | #146 (ADR-0006) |
+| `dcat:accessService` d'une distribution | Conservée en partie : seuls `dct:title`, `dcat:endpointURL`, une `dcatap:applicableLegislation` et `dct:publisher` sont gardés. S'il y en a plusieurs, un seul est lu, sans ordre garanti. Sans `dct:title`, il disparaît à la réécriture | `app/form/services/rdf_graph_parser.py` (`_parse_distributions_from_graph`), `app/form/serializers/distribution.py` | non émise (#194) |
+| `dcat:DataService` autonome (avec `dcat:servesDataset`) | Perdu : le parseur ne suit que le dataset, ses distributions et ses échantillons | `app/form/services/rdf_graph_parser.py` | non émis (#194) |
 
 Vérifié sur le clone `healthdatahub/catalogue-de-metadonnees` au commit `fc5149f`
-(2026-06-19), le 2026-10-29.
+(2026-06-19), le 2026-10-29. Les deux lignes #194 ont été vérifiées sur le même commit les
+2026-12-21 et 2026-12-22, par lecture du code, sans push réel.
 
 ## Historique
 
@@ -58,6 +61,7 @@ Vérifié sur le clone `healthdatahub/catalogue-de-metadonnees` au commit `fc514
   que de les corriger fichier par fichier.
 - 2026-10-29 (#146, #147) : pertes à l'ingestion HDH, constatées en préparant
   ADR-0006.
+- 2026-12-22 (#194) : sort des `dcat:DataService` à l'ingestion HDH.
 
 ## Ajouter un écart
 
