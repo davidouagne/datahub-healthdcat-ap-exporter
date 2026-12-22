@@ -110,3 +110,13 @@ def test_health_themes_resolve_to_the_official_eu_vocabulary():
     assert {code: v.HEALTH_THEME.resolve(code) for code in v.HEALTH_THEME.code_to_uri} == {
         code.lower(): f"{EU_AUTHORITY}/health-theme/{code}" for code in EU_HEALTH_THEMES
     }
+
+
+def test_dataset_type_labels_are_the_official_ones():
+    # Exportés en skos:prefLabel (#231). Libellés lus le 2026-12-22 dans
+    # `catalogue/dataset-types.rdf`, publié avec le validateur officiel ; ceux du
+    # HDH avaient un autre sens.
+    labels = v.DATASET_TYPE.labels_fr
+    assert labels["APROF"] == "Profil d’application"  # noqa: RUF001
+    assert labels["ATTO_LEX"] == "Tableau ATTO – domaine EUR-Lex"  # noqa: RUF001
+    assert labels["HVD"] == "Ensemble de données de forte valeur"

@@ -29,26 +29,26 @@ DatasetType:
     Other: http://publications.europa.eu/resource/authority/dataset-type/OTHER
   en:
     PERSONAL_DATA: Personal data
-    APROF: Professional data
-    ATTO_LEX: Legal data
-    ATTO_PUB: Public data
+    APROF: Application profile
+    ATTO_LEX: ATTO table – EUR-Lex domain
+    ATTO_PUB: ATTO table – Publications domain
     CODE_LIST: Code list
     CORE_COMP: Core component
     DIRECTORY: Directory
     DOMAIN_MODEL: Domain model
-    DSCRP_SERV: Description service
-    GEOSPATIAL: Geospatial
+    DSCRP_SERV: Service description
+    GEOSPATIAL: Geospatial data
     GLOSSARY: Glossary
     HVD: High-value dataset
-    IEPD: Information exchange package
+    IEPD: Information exchange package description
     MAPPING: Mapping
-    NAL: Named authority list
+    NAL: Name authority list
     ONTOLOGY: Ontology
     RELEASE: Release
     SCHEMA: Schema
     STATISTICAL: Statistical data
-    STYLES: Styles
-    SYNTAX_ECD_SCHEME: Syntax scheme
+    STYLES: Style sheets
+    SYNTAX_ECD_SCHEME: Syntax encoding scheme
     SYNTHETIC_DATA: Synthetic data
     TAXONOMY: Taxonomy
     TEST_DATA: Test data
@@ -56,28 +56,28 @@ DatasetType:
     Other: Other
   fr:
     PERSONAL_DATA: Données personnelles
-    APROF: Données professionnelles
-    ATTO_LEX: Données légales
-    ATTO_PUB: Données publiques
+    APROF: Profil d’application
+    ATTO_LEX: Tableau ATTO – domaine EUR-Lex
+    ATTO_PUB: Tableau ATTO – domaine Publications
     CODE_LIST: Liste de codes
-    CORE_COMP: Données de base
-    DIRECTORY: Annuaire
+    CORE_COMP: Composant de base
+    DIRECTORY: Répertoire
     DOMAIN_MODEL: Modèle de domaine
-    DSCRP_SERV: Service de description
-    GEOSPATIAL: Géospatial
+    DSCRP_SERV: Description de service
+    GEOSPATIAL: Données géospatiales
     GLOSSARY: Glossaire
-    HVD: Données de haute valeur
-    IEPD: Paquet d'échange d'information
-    MAPPING: Mapping
-    NAL: Liste d'autorité nommée
+    HVD: Ensemble de données de forte valeur
+    IEPD: Description de paquet d’échange d’information
+    MAPPING: Mappage
+    NAL: Liste d’autorité de noms
     ONTOLOGY: Ontologie
-    RELEASE: Version publiée
+    RELEASE: Publication
     SCHEMA: Schéma
     STATISTICAL: Données statistiques
-    STYLES: Styles
-    SYNTAX_ECD_SCHEME: Schéma syntaxique
+    STYLES: Feuilles de style
+    SYNTAX_ECD_SCHEME: Schème d’encodage de syntaxe
     SYNTHETIC_DATA: Données synthétiques
     TAXONOMY: Taxonomie
-    TEST_DATA: Données de test
+    TEST_DATA: Données d’essai
     THESAURUS: Thésaurus
     Other: Autre
