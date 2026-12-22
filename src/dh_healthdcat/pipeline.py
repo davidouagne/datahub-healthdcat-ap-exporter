@@ -12,9 +12,11 @@ sélectionné :
   (DataProduct invalide ou introuvable, `read_data_product` a levé
   `ValueError`). Exclu dans tous les cas : il n'y a pas de graphe à écrire.
 - `Rejected` — lisible, mais erreurs de pivot et/ou non-conformité SHACL, sous
-  `strict=True`.
+  `strict=True` ; ou graphe que rdflib refuse d'écrire (`writable=False`, ex.
+  identifiant de DataProduct avec une espace), quel que soit `strict` : l'inclure
+  ferait échouer l'écriture de tout le lot (#242).
 
-`strict` est le seul paramètre qui porte la politique d'exclusion : c'est ce
+`strict` est le seul paramètre qui porte la politique de conformité : c'est ce
 qui distingue `export-file` (`--strict/--no-strict`) de `push-hdh` (toujours
 `strict=True`, jamais de `--no-strict` — ne pas envoyer de données invalides
 au HDH est une propriété de sûreté, pas une préférence configurable).
@@ -29,12 +31,14 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 
-from rdflib import Graph
+from rdflib import Graph, URIRef
 
 from dh_healthdcat.emit.hdh_client import HdhClientError, HdhTarget
 from dh_healthdcat.emit.state import PushState
+from dh_healthdcat.emit.turtle import serialization_error
 from dh_healthdcat.mapping.dataset import dataset_to_graph
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue
+from dh_healthdcat.reader.addresses import is_absolute_iri
 from dh_healthdcat.reader.dataproduct import read_data_product
 from dh_healthdcat.reader.graph import ReadContext
 from dh_healthdcat.validate.shacl import ShaclResult, validate_graph
@@ -62,11 +66,13 @@ class Unreadable:
 @dataclass(frozen=True, slots=True)
 class Rejected:
     """Lisible mais invalide : erreurs de pivot et/ou non-conformité SHACL,
-    exclu par la politique stricte."""
+    exclu par la politique stricte ; ou impossible à écrire (`writable=False`),
+    ce que `--no-strict` ne peut pas forcer."""
 
     urn: str
     dataset: HealthDataset
     shacl: ShaclResult
+    writable: bool = True
 
 
 Outcome = Prepared | Unreadable | Rejected
@@ -95,6 +101,21 @@ def prepare(
         graph = dataset_to_graph(dataset)
         shacl = validate_graph(graph)
 
+        if (reason := _unwritable_reason(graph)) is not None:
+            dataset.issues.append(
+                ValidationIssue(
+                    severity=Severity.ERROR,
+                    dataset_name=dataset.title,
+                    dataset_urn=urn,
+                    rdf_property="(écriture RDF)",
+                    datahub_field="dataProductKey.id",
+                    message=f"jeu impossible à écrire, identifiant {dataset.dataset_id!r} "
+                    f"à vérifier ({reason})",
+                )
+            )
+            yield Rejected(urn=urn, dataset=dataset, shacl=shacl, writable=False)
+            continue
+
         # Un DataProduct invalide est exclu de l'export, pas le lot entier :
         # les autres jeux sélectionnés ne doivent pas payer pour celui-ci
         # (voir investigation --tag aphp:access, qui a fait échouer un export
@@ -105,6 +126,17 @@ def prepare(
             continue
 
         yield Prepared(urn=urn, dataset=dataset, graph=graph, shacl=shacl)
+
+
+def _unwritable_reason(graph: Graph) -> str | None:
+    """Pourquoi `graph` ne peut pas être écrit puis relu, ou None. rdflib
+    n'écarte pas toutes les IRI invalides : avec un saut de ligne, il écrit un
+    N-Triples illisible, d'où le contrôle de chaque nœud en plus de l'essai."""
+
+    for node in graph.all_nodes():
+        if isinstance(node, URIRef) and not is_absolute_iri(str(node)):
+            return f"IRI invalide : {str(node)!r}"
+    return serialization_error(graph)
 
 
 def _warn_assets_shared_outside_selection(

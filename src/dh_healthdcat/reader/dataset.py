@@ -17,6 +17,7 @@ from dh_healthdcat.mapping import vocabularies as v
 from dh_healthdcat.mapping.vocabularies import resolve_or_warn
 from dh_healthdcat.model import Column, Distribution, Severity, Table, ValidationIssue
 from dh_healthdcat.reader import props
+from dh_healthdcat.reader.addresses import absolute_iri_or_warn
 from dh_healthdcat.reader.graph import ReadContext, data_products_of
 
 SAMPLE_TAG_URN = "urn:li:tag:dcat:sample"
@@ -92,13 +93,30 @@ def read_distribution(
         dp.description if dp else None
     )
 
-    access_url = props.get_string(
-        ctx, entity, "accessUrl", parent_dataset_name, dataset_urn, issues
+    access_url = absolute_iri_or_warn(
+        props.get_string(ctx, entity, "accessUrl", parent_dataset_name, dataset_urn, issues),
+        rdf_property="dcat:accessURL",
+        datahub_field=f"{sp.qualified('accessUrl')} (Dataset {title})",
+        dataset_name=parent_dataset_name,
+        dataset_urn=dataset_urn,
+        issues=issues,
     )
-    if not access_url and dp and dp.externalUrl:
-        access_url = dp.externalUrl
-    download_url = props.get_string(
-        ctx, entity, "downloadUrl", parent_dataset_name, dataset_urn, issues
+    if not access_url and dp:
+        access_url = absolute_iri_or_warn(
+            dp.externalUrl,
+            rdf_property="dcat:accessURL",
+            datahub_field=f"datasetProperties.externalUrl (Dataset {title})",
+            dataset_name=parent_dataset_name,
+            dataset_urn=dataset_urn,
+            issues=issues,
+        )
+    download_url = absolute_iri_or_warn(
+        props.get_string(ctx, entity, "downloadUrl", parent_dataset_name, dataset_urn, issues),
+        rdf_property="dcat:downloadURL",
+        datahub_field=f"{sp.qualified('downloadUrl')} (Dataset {title})",
+        dataset_name=parent_dataset_name,
+        dataset_urn=dataset_urn,
+        issues=issues,
     )
 
     format_code = props.get_string(

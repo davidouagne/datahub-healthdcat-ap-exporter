@@ -29,6 +29,7 @@ from dh_healthdcat.mapping import vocabularies as v
 from dh_healthdcat.mapping.vocabularies import resolve_or_warn
 from dh_healthdcat.model import Agent, ContactPoint, ValidationIssue
 from dh_healthdcat.reader import props
+from dh_healthdcat.reader.addresses import absolute_iri_or_warn, email_or_warn
 from dh_healthdcat.reader.graph import ReadContext, SemitypedEntity
 
 
@@ -46,8 +47,22 @@ def _read_base_agent(
     ce DataProduct — ex. `dct:creator`, souvent absent)."""
 
     name = props.get_string(ctx, entity, f"{prefix}Name", dataset_name, dataset_urn, issues)
-    homepage = props.get_string(ctx, entity, f"{prefix}Homepage", dataset_name, dataset_urn, issues)
-    email = props.get_string(ctx, entity, f"{prefix}Email", dataset_name, dataset_urn, issues)
+    homepage = absolute_iri_or_warn(
+        props.get_string(ctx, entity, f"{prefix}Homepage", dataset_name, dataset_urn, issues),
+        rdf_property="foaf:homepage" if prefix == "creator" else "cv:contactPage",
+        datahub_field=sp.qualified(f"{prefix}Homepage"),
+        dataset_name=dataset_name,
+        dataset_urn=dataset_urn,
+        issues=issues,
+    )
+    email = email_or_warn(
+        props.get_string(ctx, entity, f"{prefix}Email", dataset_name, dataset_urn, issues),
+        rdf_property="foaf:mbox" if prefix == "creator" else "cv:email",
+        datahub_field=sp.qualified(f"{prefix}Email"),
+        dataset_name=dataset_name,
+        dataset_urn=dataset_urn,
+        issues=issues,
+    )
     if not (name or homepage or email):
         return None
     return Agent(name=name or "", homepage=homepage or "", mbox=email or "")
@@ -124,8 +139,25 @@ def read_contact_point(
     """dcat:contactPoint — point de contact opérationnel, distinct du publisher."""
 
     name = props.get_string(ctx, entity, "contactPointName", dataset_name, dataset_urn, issues)
-    email = props.get_string(ctx, entity, "contactPointEmail", dataset_name, dataset_urn, issues)
-    if not name and not email:
+    raw_email = props.get_string(
+        ctx, entity, "contactPointEmail", dataset_name, dataset_urn, issues
+    )
+    if not name and not raw_email:
         return None
-    url = props.get_string(ctx, entity, "contactPointUrl", dataset_name, dataset_urn, issues)
-    return ContactPoint(name=name or dataset_name, email=email or "", url=url)
+    email = email_or_warn(
+        raw_email,
+        rdf_property="vcard:hasEmail",
+        datahub_field=sp.qualified("contactPointEmail"),
+        dataset_name=dataset_name,
+        dataset_urn=dataset_urn,
+        issues=issues,
+    )
+    url = absolute_iri_or_warn(
+        props.get_string(ctx, entity, "contactPointUrl", dataset_name, dataset_urn, issues),
+        rdf_property="vcard:hasURL",
+        datahub_field=sp.qualified("contactPointUrl"),
+        dataset_name=dataset_name,
+        dataset_urn=dataset_urn,
+        issues=issues,
+    )
+    return ContactPoint(name=name or dataset_name, email=email, url=url)

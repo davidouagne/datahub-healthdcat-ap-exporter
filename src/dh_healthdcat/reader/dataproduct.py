@@ -11,7 +11,6 @@ G4/P0-6.
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import urlsplit
 
 from dh_healthdcat import sp
 from dh_healthdcat.mapping import vocabularies as v
@@ -31,6 +30,7 @@ from dh_healthdcat.model import (
 from dh_healthdcat.reader import agents as agents_reader
 from dh_healthdcat.reader import dataset as dataset_reader
 from dh_healthdcat.reader import props
+from dh_healthdcat.reader.addresses import absolute_iri_or_warn
 from dh_healthdcat.reader.graph import ReadContext, SemitypedEntity, parent_data_product
 
 DATAPRODUCT_URN_PREFIX = "urn:li:dataProduct:"
@@ -53,13 +53,21 @@ def _read_parent_iri(
 ) -> str | None:
     """IRI stable du parent direct (ADR-0006). Le parent n'est pas lu : son
     IRI ne dépend que de son id. Une valeur qui n'est pas un URN de
-    DataProduct est ignorée avec un WARNING : elle donnerait une IRI fausse."""
+    DataProduct est ignorée avec un WARNING : elle donnerait une IRI fausse.
+    De même pour un id inutilisable en IRI, qui ferait exclure l'enfant."""
 
     parent_urn = parent_data_product(dp)
     if not parent_urn:
         return None
     if parent_urn.startswith(DATAPRODUCT_URN_PREFIX):
-        return _stable_iri(base_uri, parent_urn)
+        return absolute_iri_or_warn(
+            _stable_iri(base_uri, parent_urn),
+            rdf_property="dct:relation",
+            datahub_field="dataProductProperties.parentDataProduct",
+            dataset_name=title,
+            dataset_urn=urn,
+            issues=issues,
+        )
     issues.append(
         ValidationIssue(
             severity=Severity.WARNING,
@@ -191,36 +199,6 @@ def _doi_to_uri(value: str) -> str:
     return stripped
 
 
-def _absolute_iri_or_warn(
-    value: str | None,
-    rdf_property: str,
-    datahub_field: str,
-    title: str,
-    urn: str,
-    issues: list[ValidationIssue],
-) -> str | None:
-    """`value` s'il est utilisable comme IRI absolue (schéma présent, aucun
-    espace), sinon None et un WARNING : une URL mal saisie dans DataHub ne
-    doit pas faire échouer l'export d'un DataProduct par ailleurs valide."""
-
-    if not value or not value.strip():
-        return None
-    candidate = value.strip()
-    if urlsplit(candidate).scheme and not any(c.isspace() for c in candidate):
-        return candidate
-    issues.append(
-        ValidationIssue(
-            severity=Severity.WARNING,
-            dataset_name=title,
-            dataset_urn=urn,
-            rdf_property=rdf_property,
-            datahub_field=datahub_field,
-            message=f"IRI absolue attendue, valeur ignorée ({value!r})",
-        )
-    )
-    return None
-
-
 def _read_pages(
     entity: SemitypedEntity, title: str, urn: str, issues: list[ValidationIssue]
 ) -> tuple[str, ...]:
@@ -230,8 +208,13 @@ def _read_pages(
     memory = entity.get("institutionalMemory")
     pages: list[str] = []
     for element in memory.elements if memory else []:
-        page = _absolute_iri_or_warn(
-            element.url, "foaf:page", "institutionalMemory.elements[].url", title, urn, issues
+        page = absolute_iri_or_warn(
+            element.url,
+            rdf_property="foaf:page",
+            datahub_field="institutionalMemory.elements[].url",
+            dataset_name=title,
+            dataset_urn=urn,
+            issues=issues,
         )
         if page and page not in pages:
             pages.append(page)
@@ -260,20 +243,48 @@ def _read_keywords(ctx: ReadContext, entity: SemitypedEntity) -> list[str]:
 
 def _read_spatial(
     ctx: ReadContext, entity: SemitypedEntity, title: str, urn: str, issues: list[ValidationIssue]
-) -> list[str]:
-    """dct:spatial : URI telle quelle, sinon code pays résolu via v.COUNTRY,
-    sinon le code brut (URI d'un autre référentiel, ou code régional FR-75)."""
+) -> tuple[str, ...]:
+    """dct:spatial : code pays résolu via v.COUNTRY, sinon URI absolue telle
+    quelle. Le reste (ex. le code régional FR-75) est ignoré avec un WARNING :
+    ce ne serait pas une IRI."""
 
     spatial: list[str] = []
-    for code in props.get_strings(ctx, entity, "spatialCoverage", title, urn, issues):
-        if code.startswith("http"):
-            spatial.append(code)
-            continue
+    for value in props.get_strings(ctx, entity, "spatialCoverage", title, urn, issues):
         try:
-            spatial.append(v.COUNTRY.resolve(code))
+            spatial.append(v.COUNTRY.resolve(value.strip()))
         except UnknownVocabularyValueError:
-            spatial.append(code)
-    return spatial
+            uri = absolute_iri_or_warn(
+                value,
+                rdf_property="dct:spatial",
+                datahub_field=sp.qualified("spatialCoverage"),
+                dataset_name=title,
+                dataset_urn=urn,
+                issues=issues,
+                expected="URI absolue ou code pays attendu",
+            )
+            if uri:
+                spatial.append(uri)
+    return tuple(spatial)
+
+
+def _read_references(
+    ctx: ReadContext, entity: SemitypedEntity, title: str, urn: str, issues: list[ValidationIssue]
+) -> tuple[str, ...]:
+    """dct:isReferencedBy : une IRI par valeur valide, DOI normalisés."""
+
+    values = props.get_strings(ctx, entity, "isReferencedBy", title, urn, issues)
+    references = (
+        absolute_iri_or_warn(
+            _doi_to_uri(value),
+            rdf_property="dct:isReferencedBy",
+            datahub_field=sp.qualified("isReferencedBy"),
+            dataset_name=title,
+            dataset_urn=urn,
+            issues=issues,
+        )
+        for value in values
+    )
+    return tuple(reference for reference in references if reference)
 
 
 def _read_period(
@@ -313,7 +324,7 @@ def _read_assets(
     dp: Any,
     title: str,
     issues: list[ValidationIssue],
-    inherited_license: str | None,
+    inherited_rights: str | None,
     inherited_legislation: tuple[str, ...],
 ) -> tuple[list[Distribution], list[Distribution]]:
     """Distributions / échantillons depuis dataProductProperties.assets, avec
@@ -341,8 +352,8 @@ def _read_assets(
         distribution = dataset_reader.read_distribution(
             ctx, association.destinationUrn, association.destinationUrn, title, issues
         )
-        if distribution.rights is None and inherited_license:
-            distribution = _with_rights(distribution, inherited_license)
+        if distribution.rights is None and inherited_rights:
+            distribution = _with_rights(distribution, inherited_rights)
         if not distribution.applicable_legislation and inherited_legislation:
             distribution = _with_legislation(distribution, inherited_legislation)
         (samples if distribution.is_sample else distributions).append(distribution)
@@ -370,13 +381,13 @@ def read_data_product(
     _warn_undeclared_properties(ctx, entity, title, dataproduct_urn, issues)
 
     keywords = _read_keywords(ctx, entity)
-    landing_page = _absolute_iri_or_warn(
+    landing_page = absolute_iri_or_warn(
         dp.externalUrl,
-        "dcat:landingPage",
-        "dataProductProperties.externalUrl",
-        title,
-        dataproduct_urn,
-        issues,
+        rdf_property="dcat:landingPage",
+        datahub_field="dataProductProperties.externalUrl",
+        dataset_name=title,
+        dataset_urn=dataproduct_urn,
+        issues=issues,
     )
     pages = _read_pages(entity, title, dataproduct_urn, issues)
     parent_iri = _read_parent_iri(dp, base_uri, title, dataproduct_urn, issues)
@@ -467,11 +478,16 @@ def read_data_product(
         sp.qualified("referenceSpecification"),
         issues,
     )
-    license_ = props.get_string(ctx, entity, "license", title, dataproduct_urn, issues)
-    is_referenced_by = tuple(
-        _doi_to_uri(ref)
-        for ref in props.get_strings(ctx, entity, "isReferencedBy", title, dataproduct_urn, issues)
+    license_text = props.get_string(ctx, entity, "license", title, dataproduct_urn, issues)
+    license_ = absolute_iri_or_warn(
+        license_text,
+        rdf_property="dct:license",
+        datahub_field=sp.qualified("license"),
+        dataset_name=title,
+        dataset_urn=dataproduct_urn,
+        issues=issues,
     )
+    is_referenced_by = _read_references(ctx, entity, title, dataproduct_urn, issues)
 
     number_of_records = props.get_int(entity, "numberOfRecords", title, dataproduct_urn, issues)
     number_of_unique_individuals = props.get_int(
@@ -512,7 +528,9 @@ def read_data_product(
     hdab = agents_reader.read_hdab(ctx, entity, title, dataproduct_urn, issues)
     contact_point = agents_reader.read_contact_point(ctx, entity, title, dataproduct_urn, issues)
 
-    distributions, samples = _read_assets(ctx, dp, title, issues, license_, applicable_legislation)
+    # dct:rights accepte du texte libre : une licence qui n'est pas une IRI y reste (#242).
+    rights = license_text if license_text and license_text.strip() else None
+    distributions, samples = _read_assets(ctx, dp, title, issues, rights, applicable_legislation)
     # dct:modified : dernière modification des données, soit la plus récente
     # des distributions (datasetProperties.lastModified des assets). Le
     # DataProduct n'a pas d'horodatage propre (dataProductProperties n'en porte
@@ -543,7 +561,7 @@ def read_data_product(
         personal_data=personal_data,
         health_category=health_category,
         health_theme=health_theme,
-        spatial=tuple(spatial),
+        spatial=spatial,
         number_of_records=number_of_records,
         number_of_unique_individuals=number_of_unique_individuals,
         min_typical_age=min_typical_age,

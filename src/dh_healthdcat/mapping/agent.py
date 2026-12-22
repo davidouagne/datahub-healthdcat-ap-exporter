@@ -176,7 +176,12 @@ def add_contact_point(
     graph.add((dataset_uri, DCAT.contactPoint, node))
     graph.add((node, RDF.type, VCARD.Kind))
     graph.add((node, VCARD.fn, Literal(cp.name)))
-    graph.add((node, VCARD.hasEmail, URIRef(f"mailto:{cp.email}")))
+    if cp.email:
+        graph.add((node, VCARD.hasEmail, URIRef(f"mailto:{cp.email}")))
+    else:
+        _missing(
+            issues, dataset_name, dataset_urn, "vcard:hasEmail", sp.qualified("contactPointEmail")
+        )
     if cp.url:
         graph.add((node, VCARD.hasURL, URIRef(cp.url)))
     else:

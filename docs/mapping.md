@@ -56,7 +56,7 @@ vérifié par le SHACL de base · `⚙️` = dérivé/calculé, pas une saisie.
 | `dpv:hasPurpose` | M | `healthdcatap.purpose` | |
 | `healthdcatap:healthCategory` | M | `healthdcatap.healthCategory` → `HealthCategories` | |
 | `healthdcatap:healthTheme` | M | `healthdcatap.healthTheme` → `HealthTheme` | |
-| `dct:spatial` | M | `healthdcatap.spatialCoverage` → `PublicationsEuropAuthorityCountry` ou passage direct | |
+| `dct:spatial` | M | `healthdcatap.spatialCoverage` → `PublicationsEuropAuthorityCountry` ou URI absolue ; autre valeur (ex. `FR-75`) → WARNING, ignorée | dataproduct.py |
 | `dcat:distribution` | M, ≥1 | assets non tagués `dcat:sample` ; seulement les output ports si le DataProduct en déclare (ADR-0006) | dataset.py (reader) |
 | `adms:sample` | M, ≥1 | assets tagués `dcat:sample` | dataset.py (reader) |
 | `dct:language` | | `healthdcatap.language` → `PublicationsEuropAuthorityLanguage` | |
@@ -65,7 +65,7 @@ vérifié par le SHACL de base · `⚙️` = dérivé/calculé, pas une saisie.
 | `dct:temporal` | | `temporalCoverageStart`/`End` | |
 | `dct:accrualPeriodicity` | | `publishingFrequency` → `Frequency` | |
 | `dct:conformsTo` | | `referenceSpecification` → `ReferenceSpecification` (vocab d'auteur), URI du vocabulaire européen « Standard » ; une URI de cette liste passe telle quelle ; autre valeur → WARNING, ignorée (ADR-0007 § 4) | dataproduct.py |
-| `dct:license` | | `license`, passage direct | |
+| `dct:license` | | `healthdcatap.license`, URI absolue ; un texte libre → WARNING, gardé seulement dans `dct:rights` | dataproduct.py |
 | `dct:isReferencedBy` | | `healthdcatap.isReferencedBy` ; DOI nu (`10.x/…`) ou `doi:` préfixé → `https://doi.org/…` | |
 | `healthdcatap:numberOfRecords`/`numberOfUniqueIndividuals`/`min|maxTypicalAge` | | `number` | |
 | `healthdcatap:populationCoverage` | | `healthdcatap.populationCoverage` | |
@@ -78,7 +78,7 @@ vérifié par le SHACL de base · `⚙️` = dérivé/calculé, pas une saisie.
 | `healthdcatap:hasVariables` → `csvw:TableGroup` (R7, `minCount 1` si `hasStructuredData`) | | ⚙️ regroupe par `csvw:table` toutes les `csvw:Table` du dataset (distributions + samples) | `dataset.py` ; émis ssi ≥1 `csvw:Table` ; nœud `<tablegroup:{uuid}>`, `dct:title` = titre du jeu |
 | `dcat:landingPage` | | `dataProductProperties.externalUrl` ; valeur qui n'est pas une IRI absolue → WARNING, ignorée | dataproduct.py |
 | `foaf:page` | | `institutionalMemory.elements[].url`, un par lien, sans doublon ; valeur qui n'est pas une IRI absolue → WARNING, ignorée | dataproduct.py |
-| `dct:relation` | | `dataProductProperties.parentDataProduct` (serveur 1.8+) : `{base_uri}/dataset/{id du parent}` (son `dct:identifier`) ; parent direct seulement, émis même si le parent n'est pas sélectionné ; absent (serveur 1.7, client 1.7.0) → rien n'est émis ; valeur qui n'est pas un URN de DataProduct → WARNING, ignorée (ADR-0006, #222) | dataproduct.py |
+| `dct:relation` | | `dataProductProperties.parentDataProduct` (serveur 1.8+) : `{base_uri}/dataset/{id du parent}` (son `dct:identifier`) ; parent direct seulement, émis même si le parent n'est pas sélectionné ; absent (serveur 1.7, client 1.7.0) → rien n'est émis ; valeur qui n'est pas un URN de DataProduct, ou identifiant inutilisable en IRI → WARNING, ignorée (ADR-0006, #222) | dataproduct.py |
 | `dqv:hasQualityAnnotation` | | entités `ASSERTION` | **P2, non implémenté** |
 
 ### Note — type RDF des ressources citées
@@ -104,6 +104,22 @@ Le publisher et le HDAB ont chacun un `cv:contactPoint` (Release 8, #222), nœud
 `cv:ContactPoint` avec `cv:email` (`…Email`, texte sans `mailto:`) et `cv:contactPage`
 (`…Homepage`). Un des deux suffit. Le creator garde `foaf:mbox` et `foaf:homepage`.
 
+### Note — adresses et emails (#242)
+
+`reader/addresses.py` contrôle toutes les valeurs libres émises en IRI : pages web, `license`,
+`isReferencedBy`, `spatialCoverage`, `accessUrl`, `downloadUrl`, `externalUrl`, liens de
+`institutionalMemory`.
+
+- **Adresse** : schéma obligatoire (`https://www.x.fr`, pas `www.x.fr`), ni espace ni
+  `< > " { } | \ ^` ou accent grave. Les espaces autour sont retirées.
+- **Email** : une seule adresse. Un `mailto:` saisi par erreur est retiré.
+- **Valeur invalide** : ignorée avec un WARNING, jamais complétée ni encodée. Si le champ est
+  obligatoire, il devient manquant et le jeu est exclu, sans effet sur les autres.
+
+Un jeu que rdflib refuse encore d'écrire (identifiant de DataProduct avec une espace, par
+exemple) est exclu avec une ERROR, même avec `--no-strict`. Avec `--split-per-dataset`, les
+caractères réservés de l'identifiant sont encodés dans le nom du fichier (`a?b` → `a%3Fb.ttl`).
+
 ### Note — `dcat:theme`
 
 v1 émet toujours et uniquement `.../data-theme/HEAL` (constante). Le HDH n'a
@@ -122,7 +138,7 @@ valide avec la seule `dcat:accessURL`.
 | `dcat:accessURL` | M | M | `healthdcatap.accessUrl` (`entityTypes:[dataset]`), repli `datasetProperties.externalUrl` |
 | `dcat:byteSize` (`xsd:nonNegativeInteger`) | M, =1 | — | `datasetProfile.sizeInBytes` (aspect **timeseries**, lu via `ReadContext.get_dataset_profile` → `graph.get_latest_timeseries_value`) |
 | `dct:format` | M, =1 | — | `healthdcatap.distributionFormat`, sinon déduit de l'extension du **nom technique** du dataset (jamais du displayName, qui ne la porte pas) |
-| `dct:rights` (nœud `dct:RightsStatement`, pas un littéral direct — exigé `sh:BlankNodeOrIRI`) | M, =1 | — | hérité de `healthdcatap.license` du DataProduct |
+| `dct:rights` (nœud `dct:RightsStatement`, pas un littéral direct — exigé `sh:BlankNodeOrIRI`) | M, =1 | — | texte de `healthdcatap.license` du DataProduct, URI ou texte libre |
 | `dcatap:applicableLegislation` | M | — | hérité du DataProduct si l'asset n'en a pas |
 | `dct:title` / `dct:description` | | | `datasetProperties.name`/`.description`, fusion `editableDatasetProperties` |
 | `adms:status` | | | `healthdcatap.distributionStatus` → `DistributionStatus` ; `deprecation.deprecated` écrase en `WITHDRAWN` |
