@@ -9,6 +9,7 @@ invalides au HDH est une propriété de sûreté, pas une préférence."""
 from __future__ import annotations
 
 import httpx
+import pytest
 
 from dh_healthdcat.emit.hdh_client import HdhClient
 from dh_healthdcat.emit.state import PushState
@@ -161,16 +162,25 @@ def test_a_failed_push_does_not_prevent_the_next_dataproduct(tmp_path):
     assert state.hdh_id_for(DATAPRODUCT_URN) == outcomes[1].hdh_id
 
 
-def test_an_unreadable_answer_only_fails_its_own_dataset(tmp_path, monkeypatch):
-    """#269 : une page HTML reçue avec un statut 200 n'arrête pas l'envoi du lot."""
+def _html_page() -> httpx.Response:
+    return httpx.Response(200, text="<html>Portail</html>")
+
+
+def _timeout() -> httpx.Response:
+    raise httpx.ReadTimeout("délai dépassé")
+
+
+@pytest.mark.parametrize("first_answer", [_html_page, _timeout])
+def test_a_creation_with_an_unknown_outcome_only_fails_its_own_dataset(
+    tmp_path, monkeypatch, first_answer
+):
+    """#269, #274 : page HTML reçue avec un statut 200, ou délai dépassé."""
 
     other_urn = "urn:li:dataProduct:autre"
     ctx = build_context()
     ctx.graph.copy_data_product(other_urn, title="Autre jeu")
-    answers = iter(
-        [httpx.Response(200, text="<html>Portail</html>"), httpx.Response(200, json={"id": "u2"})]
-    )
-    monkeypatch.setattr(httpx, "post", lambda url, **kw: next(answers))
+    answers = iter([first_answer, lambda: httpx.Response(200, json={"id": "u2"})])
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: next(answers)())
     state = PushState.open(tmp_path / "state.json", instance="https://hdh.test")
 
     outcomes = list(
