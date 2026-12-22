@@ -32,6 +32,19 @@ import httpx
 
 _EXCERPT_LENGTH = 200  # d'une réponse illisible, citée dans le message d'erreur
 
+# Échecs survenus avant l'envoi de la requête : le HDH n'a rien pu créer.
+_NOTHING_SENT = (
+    httpx.ConnectError,
+    httpx.ConnectTimeout,
+    httpx.PoolTimeout,
+    httpx.ProxyError,
+    httpx.UnsupportedProtocol,
+)
+_DUPLICATE_WARNING = (
+    " — le jeu a peut-être été créé : le vérifier dans le Catalogue avant de relancer, "
+    "sinon il risque d'être créé en double"
+)
+
 
 class HdhClientError(Exception):
     """Échec d'un appel au HDH (statut d'erreur, transport, réponse illisible),
@@ -40,7 +53,10 @@ class HdhClientError(Exception):
     def __init__(self, status_code: int, detail: str) -> None:
         self.status_code = status_code
         self.detail = detail
-        super().__init__(f"HDH a répondu {status_code} : {detail}")
+        super().__init__(status_code, detail)
+
+    def __str__(self) -> str:
+        return f"HDH a répondu {self.status_code} : {self.detail}"
 
 
 class HdhAuthError(HdhClientError):
@@ -52,12 +68,15 @@ class HdhNotFoundError(HdhClientError):
 
 
 class HdhTransportError(HdhClientError):
-    """Échec de transport (connexion, timeout...) avant toute réponse HTTP —
+    """Échec de transport (connexion, timeout...) sans réponse HTTP exploitable —
     distinct d'un statut d'erreur renvoyé par le HDH. Un jeu en échec réseau
     ne doit pas faire échouer les jeux suivants du lot (story 13)."""
 
     def __init__(self, detail: str) -> None:
         super().__init__(status_code=0, detail=detail)
+
+    def __str__(self) -> str:
+        return f"échec de la communication avec le HDH : {self.detail}"
 
 
 class HdhTarget(Protocol):
@@ -81,8 +100,8 @@ class HdhClient:
 
     @staticmethod
     def _send(request: Callable[[], httpx.Response]) -> httpx.Response:
-        """Enveloppe les échecs de transport (connexion, timeout...) avant
-        toute réponse HTTP — sans quoi ils échappent à `except HdhClientError`
+        """Enveloppe les échecs de transport (connexion, timeout...) sans
+        réponse HTTP exploitable — sans quoi ils échappent à `except HdhClientError`
         côté appelant et avortent tout un lot de poussée (story 13)."""
 
         try:
@@ -105,6 +124,14 @@ class HdhClient:
         return _json_object(response)
 
     def create_dataset(self, turtle: str) -> str:
+        try:
+            return self._post_dataset(turtle)
+        except HdhClientError as exc:
+            if _may_be_created(exc):
+                exc.detail += _DUPLICATE_WARNING
+            raise
+
+    def _post_dataset(self, turtle: str) -> str:
         response = self._send(
             lambda: httpx.post(
                 f"{self.base_url}/ingest/datasets",
@@ -114,14 +141,7 @@ class HdhClient:
             )
         )
         self._raise_for_status(response)
-        try:
-            return _dataset_id(response)
-        except HdhClientError as exc:
-            raise HdhClientError(
-                exc.status_code,
-                f"{exc.detail} — le jeu a peut-être été créé : le vérifier dans le Catalogue "
-                "avant de relancer, sinon il risque d'être créé en double",
-            ) from exc
+        return _dataset_id(response)
 
     def update_dataset(self, original_id: str, turtle: str) -> str:
         response = self._send(
@@ -156,6 +176,17 @@ class HdhClient:
         if response.status_code == HTTPStatus.NOT_FOUND:
             raise HdhNotFoundError(response.status_code, detail)
         raise HdhClientError(response.status_code, detail)
+
+
+def _may_be_created(exc: HdhClientError) -> bool:
+    """Le jeu existe peut-être malgré l'échec : réponse 2xx illisible, échec de transport
+    après l'envoi, ou 5xx. Le HDH crée le jeu avant d'enregistrer son propriétaire : une
+    erreur à cette seconde étape le laisse en place. Un proxy peut aussi répondre 502 ou
+    504 alors que le HDH a reçu la requête."""
+
+    if isinstance(exc, HdhTransportError):
+        return not isinstance(exc.__cause__, _NOTHING_SENT)
+    return httpx.codes.is_success(exc.status_code) or httpx.codes.is_server_error(exc.status_code)
 
 
 def _json_object(response: httpx.Response) -> dict[str, Any]:

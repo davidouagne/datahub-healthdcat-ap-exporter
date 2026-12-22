@@ -74,7 +74,7 @@ def test_transport_failure_is_wrapped_before_reaching_the_caller(monkeypatch):
     with pytest.raises(HdhTransportError) as exc_info:
         CLIENT.whoami()
     assert exc_info.value.status_code == 0
-    assert "connexion refusée" in exc_info.value.detail
+    assert str(exc_info.value) == "échec de la communication avec le HDH : connexion refusée"
 
 
 @pytest.mark.parametrize("status", [401, 403])
@@ -176,9 +176,64 @@ def test_unreadable_answer_is_quoted_but_shortened(monkeypatch):
 
 @pytest.mark.parametrize("body", ['["oops"]', "null", '"oops"'])
 def test_error_body_that_is_not_an_object_is_quoted_as_is(monkeypatch, body):
-    monkeypatch.setattr(httpx, "post", lambda url, **kw: httpx.Response(500, text=body))
+    monkeypatch.setattr(httpx, "put", lambda url, **kw: httpx.Response(500, text=body))
+
+    with pytest.raises(HdhClientError) as exc_info:
+        CLIENT.update_dataset("orig-1", "ttl")
+    assert exc_info.value.status_code == 500
+    assert exc_info.value.detail == body
+
+
+# --- Création dont l'issue est inconnue (#274) ---------------------------------
+
+UNKNOWN_OUTCOME = [
+    pytest.param(httpx.ReadTimeout("délai dépassé"), id="délai de lecture"),
+    pytest.param(httpx.ReadError("connexion coupée"), id="connexion coupée"),
+    pytest.param(httpx.RemoteProtocolError("réponse tronquée"), id="réponse tronquée"),
+    pytest.param(httpx.DecodingError("gzip invalide"), id="réponse indécodable"),
+    pytest.param(httpx.Response(500, text="Failed to set source provider"), id="erreur du HDH"),
+    pytest.param(httpx.Response(599, text="?"), id="statut non standard"),
+    pytest.param(httpx.Response(502, text="Bad Gateway"), id="502 d'un proxy"),
+    pytest.param(httpx.Response(504, text="Gateway Timeout"), id="504 d'un proxy"),
+]
+NOTHING_CREATED = [
+    pytest.param(httpx.ConnectError("connexion refusée"), id="connexion refusée"),
+    pytest.param(httpx.ConnectTimeout("délai dépassé"), id="délai de connexion"),
+    pytest.param(httpx.Response(400, text="corps vide"), id="refus du HDH"),
+]
+
+
+def _answer_with(monkeypatch, outcome: httpx.Response | httpx.HTTPError) -> None:
+    def request(url, **kw):
+        if isinstance(outcome, httpx.HTTPError):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(httpx, "post", request)
+    monkeypatch.setattr(httpx, "put", request)
+
+
+@pytest.mark.parametrize("outcome", UNKNOWN_OUTCOME)
+def test_creation_that_may_have_reached_the_hdh_warns_of_a_duplicate(monkeypatch, outcome):
+    _answer_with(monkeypatch, outcome)
+
+    with pytest.raises(HdhClientError, match="peut-être été créé"):
+        CLIENT.create_dataset("ttl")
+
+
+@pytest.mark.parametrize("outcome", NOTHING_CREATED)
+def test_creation_that_cannot_have_succeeded_gives_no_warning(monkeypatch, outcome):
+    _answer_with(monkeypatch, outcome)
 
     with pytest.raises(HdhClientError) as exc_info:
         CLIENT.create_dataset("ttl")
-    assert exc_info.value.status_code == 500
-    assert exc_info.value.detail == body
+    assert "créé" not in str(exc_info.value)
+
+
+@pytest.mark.parametrize("outcome", UNKNOWN_OUTCOME)
+def test_update_never_warns_of_a_duplicate(monkeypatch, outcome):
+    _answer_with(monkeypatch, outcome)
+
+    with pytest.raises(HdhClientError) as exc_info:
+        CLIENT.update_dataset("orig-1", "ttl")
+    assert "créé" not in str(exc_info.value)
