@@ -194,6 +194,25 @@ def test_type_coercion_warns_but_does_not_fail():
     assert coercion_warnings[0].severity is Severity.WARNING
 
 
+@pytest.mark.parametrize(
+    "value", ["inf", "-inf", "1e400", "nan", float("inf"), float("-inf"), float("nan")]
+)
+def test_non_finite_number_is_ignored_with_a_warning(value):
+    """#255 : int() lève OverflowError sur un infini, ValueError sur NaN."""
+
+    ctx = build_context()
+    ctx.graph._entities[DATAPRODUCT_URN]["structuredProperties"].properties.append(
+        NS(propertyUrn="urn:li:structuredProperty:healthdcatap.minTypicalAge", values=[value])
+    )
+
+    dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
+
+    assert dataset.min_typical_age is None
+    [warning] = [i for i in dataset.issues if "valeur non numérique ignorée" in i.message]
+    assert warning.severity is Severity.WARNING
+    assert warning.datahub_field == "healthdcatap.minTypicalAge"
+
+
 def test_undeclared_structured_property_is_flagged():
     ctx = build_context()
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)

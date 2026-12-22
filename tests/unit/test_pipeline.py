@@ -116,6 +116,19 @@ def test_prepared_dataset_has_no_duplicate_error_issues():
     assert len(by_property) == len(set(by_property))
 
 
+def test_non_finite_number_does_not_stop_the_batch():
+    """#255 : une valeur infinie ne coûte que son champ, ni le jeu ni le lot."""
+
+    ctx = build_context()
+    ctx.graph._entities[DATAPRODUCT_URN]["structuredProperties"].properties.append(
+        NS(propertyUrn="urn:li:structuredProperty:healthdcatap.minTypicalAge", values=["inf"])
+    )
+
+    outcomes = list(prepare(ctx, ALL_DATAPRODUCT_URNS, base_uri=BASE_URI))
+
+    assert [type(o) for o in outcomes] == [Prepared, Unreadable, Rejected]
+
+
 TWIN_DATAPRODUCT_URN = "urn:li:dataProduct:twin"
 
 

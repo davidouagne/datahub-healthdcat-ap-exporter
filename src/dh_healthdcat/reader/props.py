@@ -89,26 +89,26 @@ def _coerce_int(
 ) -> list[int]:
     out: list[int] = []
     for v in values:
+        try:
+            number = int(float(v)) if isinstance(v, str) else int(v)
+        except (ValueError, OverflowError):  # OverflowError : infini (#255)
+            _warn(
+                issues,
+                dataset_name,
+                dataset_urn,
+                qualified_name,
+                f"valeur non numérique ignorée ({v!r})",
+            )
+            continue
+        out.append(number)
         if isinstance(v, str):
-            try:
-                out.append(int(float(v)))
-                _warn(
-                    issues,
-                    dataset_name,
-                    dataset_urn,
-                    qualified_name,
-                    f"attendu nombre, reçu texte ({v!r}) — converti",
-                )
-            except ValueError:
-                _warn(
-                    issues,
-                    dataset_name,
-                    dataset_urn,
-                    qualified_name,
-                    f"valeur non numérique ignorée ({v!r})",
-                )
-        else:
-            out.append(int(v))
+            _warn(
+                issues,
+                dataset_name,
+                dataset_urn,
+                qualified_name,
+                f"attendu nombre, reçu texte ({v!r}) — converti",
+            )
     return out
 
 
