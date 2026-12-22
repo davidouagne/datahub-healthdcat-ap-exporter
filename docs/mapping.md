@@ -6,7 +6,8 @@ le code réel, vérifié par les règles officielles de HealthDCAT-AP Release 8
 
 ## Principe
 
-**DataProduct → `dcat:Dataset`.** Les Datasets DataHub membres deviennent
+**DataProduct → `dcat:Dataset`.** La Plateforme des données de santé (PDS, ex-HDH) a
+confirmé cette correspondance en décembre 2026. Les Datasets DataHub membres deviennent
 `dcat:distribution` (par défaut) ou `adms:sample` (s'ils portent le tag
 `dcat:sample`). Leur `schemaMetadata` devient `csvw:Table`/`csvw:Column`.
 Si le DataProduct déclare au moins un **output port** (`outputPort` de
@@ -84,7 +85,6 @@ recommande d'autres champs, dont l'absence n'est pas encore signalée (#224).
 | `dcat:landingPage` | | `dataProductProperties.externalUrl` ; valeur qui n'est pas une IRI absolue → WARNING, ignorée | dataproduct.py |
 | `foaf:page` | | `institutionalMemory.elements[].url`, un par lien, sans doublon ; valeur qui n'est pas une IRI absolue → WARNING, ignorée | dataproduct.py |
 | `dct:relation` | | `dataProductProperties.parentDataProduct` (serveur 1.8+) : `{base_uri}/dataset/{id du parent}` (son `dct:identifier`) ; parent direct seulement, émis même si le parent n'est pas sélectionné ; absent (serveur 1.7, client 1.7.0) → rien n'est émis ; valeur qui n'est pas un URN de DataProduct, ou identifiant inutilisable en IRI → WARNING, ignorée (ADR-0006, #222) | dataproduct.py |
-| `dqv:hasQualityAnnotation` | | entités `ASSERTION` | **P2, non implémenté** |
 
 ### Note — type RDF des ressources citées
 
@@ -190,27 +190,3 @@ que de retomber sur un `skos:prefLabel "NA"@en` silencieux comme le fait le
 HDH à l'ingestion (`resolve()`) ; le reader dégrade ces échecs en
 `Severity.WARNING` via `resolve_or_warn()`/`resolve_many_or_warn()` pour ne
 pas faire échouer tout l'export d'un DataProduct par ailleurs valide.
-
-## Extension `assets.yml` (Phase 0)
-
-Voir le fichier lui-même (`aphp/datahub-sample/setup/assets.yml`) pour le
-détail exact.
-
-- **29 structured properties** `entityTypes:[dataProduct]` : les 12 portant
-  l'identité du publisher/creator/hdab, plus identifiants, vocabulaires
-  contrôlés, contact, dates, rétention (voir tableau ci-dessus).
-- **4 structured properties** `entityTypes:[dataset]` : `accessUrl`,
-  `downloadUrl`, `distributionFormat`, `distributionStatus`.
-- **1 Tag** : `dcat:sample`, marque les assets à exporter en `adms:sample`
-  plutôt qu'en `dcat:distribution`.
-
-## Reste à faire
-
-| Sujet | Portée | Priorité |
-|---|---|---|
-| `healthdcatap:analytics` | Non exporté | P2 |
-| `locn:address` (pays du HDAB) | `Agent.country` est lu et résolu mais jamais câblé dans `mapping/agent.py` (non exigé par la Release 8) | P2 |
-| `prov:qualifiedAttribution` (dataController/dataProcessor) | Propriétés existantes non reprises, pas d'équivalent HealthDCAT-AP direct | P2 |
-| `dqv:hasQualityAnnotation` | Entités `ASSERTION` (quality-layer) non lues | P2 |
-| `healthdcatap.publishingFrequency` allowedValue `IRREGULAR` | Le vocabulaire HDH `Frequency` attend `IRREG` — écart détecté par `resolve_or_warn` (dégradé en avertissement, pas d'échec) | à corriger dans `assets.yml` |
-| `healthdcatap.retentionPeriod` (ancienne, texte ISO 8601) | Dépréciée au profit de `retentionPeriodStart`/`retentionPeriodEnd`, toujours déclarée dans `assets.yml` mais plus exportée | à retirer une fois la curation terminée |
