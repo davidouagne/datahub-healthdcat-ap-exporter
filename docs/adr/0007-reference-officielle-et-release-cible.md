@@ -42,6 +42,9 @@ Deux choix antérieurs expliquent ces refus :
    configuration publiée avec la release cible (#230). Ni la sensitivity shape, ni l'API ou la
    préproduction du HDH ne servent plus à la confirmer. Les écarts résiduels figurent dans une
    liste versionnée de violations acceptées ; toute violation nouvelle est un échec.
+   Un export que ce validateur accepte est conforme, et la PDS doit l'accepter : un refus ou
+   une perte à l'import est un défaut de son Catalogue, à lui signaler, pas un motif pour
+   changer l'export.
 
 ## Options écartées
 
@@ -69,9 +72,6 @@ Deux choix antérieurs expliquent ces refus :
   Release 8 : surtout des types RDF non déclarés (#231) et les écarts de structure (#222).
 - **Sensitivity shape.** Elle reste dans la validation embarquée et les tests en attendant #230
   et #221, sans valeur de preuve.
-- **Risque accepté.** Un export conforme peut mal passer à l'import de la PDS : le Catalogue
-  peut ne pas reconnaître une URI récente et afficher un libellé vide ou « NA ». L'effet sur
-  sa production n'est pas vérifié ; la question est posée à la PDS.
 - **Listes de codes.** Le 2026-12-22, le serveur des vocabulaires européens renvoyait un RDF
   vide. Les listes se lisent dans les fichiers publiés avec le validateur.
 - La Release 8 est encore un projet de spécification de la Commission européenne. La cible
