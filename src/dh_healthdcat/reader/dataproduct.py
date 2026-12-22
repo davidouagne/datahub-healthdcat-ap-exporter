@@ -21,9 +21,9 @@ from dh_healthdcat.model import Distribution, HealthDataset, IssueReport, Period
 from dh_healthdcat.reader import agents as agents_reader
 from dh_healthdcat.reader import dataset as dataset_reader
 from dh_healthdcat.reader import urns
-from dh_healthdcat.reader.addresses import absolute_iri_or_warn
 from dh_healthdcat.reader.graph import ReadContext, SemitypedEntity, parent_data_product
 from dh_healthdcat.reader.props import SpReader
+from dh_healthdcat.reader.values import absolute_iri_or_warn, text_or_none
 
 
 def _stable_iri(base_uri: str, dataproduct_urn: str) -> str:
@@ -148,7 +148,8 @@ def _read_keywords(ctx: ReadContext, entity: SemitypedEntity) -> list[str]:
         for term in glossary.terms:
             term_entity = ctx.get_entity(term.urn)
             info = term_entity.get("glossaryTermInfo")
-            keywords.append(info.name if info and info.name else urns.last_segment(term.urn))
+            label = text_or_none(info.name) if info else None
+            keywords.append(label or urns.last_segment(term.urn))
     return keywords
 
 
@@ -247,15 +248,15 @@ def read_data_product(
 ) -> HealthDataset:
     entity = ctx.get_entity(dataproduct_urn)
     dp = entity.get("dataProductProperties")
-    if dp is None or not dp.name:
+    title = text_or_none(dp.name) if dp else None
+    if dp is None or title is None:
         raise ValueError(
             f"{dataproduct_urn} n'a pas de dataProductProperties.name "
             "— DataProduct invalide ou introuvable"
         )
 
     dataset_id = urns.data_product_id(dataproduct_urn)
-    title = dp.name
-    description = dp.description or ""
+    description = text_or_none(dp.description) or ""
     report = IssueReport(title, dataproduct_urn, [])
     sps = SpReader(entity, report)
     _warn_undeclared_properties(ctx, entity, report)
@@ -309,13 +310,12 @@ def read_data_product(
     hdab = agents_reader.read_hdab(sps)
     contact_point = agents_reader.read_contact_point(sps)
 
-    # dct:rights accepte du texte libre : une licence qui n'est pas une IRI y reste (#242).
-    rights = license_text if license_text and license_text.strip() else None
     distributions, samples = _read_assets(
         ctx,
         dp,
         report,
-        rights=rights,
+        # Texte libre accepté : une licence qui n'est pas une IRI y reste (#242).
+        rights=license_text,
         license_=license_,
         applicable_legislation=applicable_legislation,
     )

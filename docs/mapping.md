@@ -120,9 +120,19 @@ email ni URL et un échantillon sans `dcat:accessURL` (il est omis avec sa table
 - **Élément exigé** (HDAB, ou point de contact d'un jeu `NON_PUBLIC`) : ERROR ; il est écrit
   tel quel avec `--no-strict`.
 
-### Note — adresses et emails (#242)
+### Note — valeurs saisies (#242, #279)
 
-`reader/addresses.py` contrôle toutes les valeurs libres émises en IRI : pages web, `license`,
+`reader/values.py` contrôle les valeurs lues dans DataHub.
+
+- **Texte vide ou fait d'espaces** : absent, sans avertissement propre. Le repli s'applique
+  s'il existe (description de l'ingestion, format déduit de l'extension) ; un champ exigé est
+  « manquant » et exclut le jeu. Les autres textes sont émis tels que saisis.
+- **Nombre** : entier positif ou nul. Un nombre négatif ou décimal est ignoré avec un WARNING,
+  jamais arrondi.
+- **Horodatage d'asset** : en millisecondes. S'il ne donne pas une date possible, il est ignoré
+  avec un WARNING.
+
+`reader/values.py` contrôle aussi toutes les valeurs libres émises en IRI : pages web, `license`,
 `isReferencedBy`, `spatialCoverage`, `accessUrl`, `downloadUrl`, `externalUrl`, liens de
 `institutionalMemory`.
 

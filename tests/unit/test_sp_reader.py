@@ -93,3 +93,49 @@ def test_report_about_an_asset_keeps_the_dataset_name_and_the_list():
     [issue] = report.issues
     assert (issue.dataset_name, issue.dataset_urn) == ("Jeu", ASSET_URN)
     assert issue.asset == "Patient.ndjson"
+
+
+@pytest.mark.parametrize("blank", ["", "   ", "\n\t"])
+def test_blank_values_count_as_absent_without_any_issue(blank):
+    sps = _reader(
+        acronym=[blank],
+        spatialCoverage=[blank, "FRA"],
+        accessRights=[blank],
+        healthTheme=[blank],
+        license=[blank],
+        minTypicalAge=[blank],
+        issued=[blank],
+    )
+
+    assert sps.text("acronym") is None
+    assert sps.texts("spatialCoverage") == ("FRA",)
+    assert sps.uri("accessRights") is None
+    assert sps.uris("healthTheme") == ()
+    assert sps.iri("license") is None
+    assert sps.integer("minTypicalAge") is None
+    assert sps.date("issued") is None
+    assert sps.report.issues == []
+
+
+def test_filled_text_is_kept_as_entered():
+    assert _reader(provenance=[" ORBIS "]).text("provenance") == " ORBIS "
+
+
+@pytest.mark.parametrize("value", [-5.0, "-5", 18.9, "18.9", -0.5])
+def test_negative_or_fractional_number_is_ignored_with_a_warning(value):
+    sps = _reader(minTypicalAge=[value])
+
+    assert sps.integer("minTypicalAge") is None
+    [warning] = sps.report.issues
+    assert warning.severity is Severity.WARNING
+    assert warning.message == f"entier positif ou nul attendu, valeur ignorée ({value!r})"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), [(18.0, 18), (0.0, 0), (1_000_000_000.0, 10**9), (2**53 + 1, 2**53 + 1)]
+)
+def test_whole_number_is_accepted(value, expected):
+    sps = _reader(minTypicalAge=[value])
+
+    assert sps.integer("minTypicalAge") == expected
+    assert sps.report.issues == []
