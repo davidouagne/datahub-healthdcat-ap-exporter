@@ -3,15 +3,17 @@
 ## [0.6.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.5.0...v0.6.0) (2026-12-22)
 
 
+Pour passer de la 0.5.0 à la 0.6.0, suivre le guide de migration : [`docs/migration-0.6.0.md`](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/blob/v0.6.0/docs/migration-0.6.0.md).
+
 ### ⚠ BREAKING CHANGES
 
-* `Other` n'est plus une valeur de `healthdcatap.distributionFormat`. DataHub refuse de retirer une valeur autorisée : suivre docs/migration-0.6.0.md pour appliquer les définitions.
+* `Other` n'est plus une valeur de `healthdcatap.distributionFormat`. DataHub refuse de retirer une valeur autorisée : suivre le guide de migration, qui fait charger les définitions deux fois.
 * `dh-healthdcat validate` refuse des fichiers qu'il acceptait : URI hors des vocabulaires européens, types RDF manquants, fichier sans dcat:Dataset ou jeu sans dct:accessRights connu.
-* des jeux exportés jusqu'ici peuvent être exclus. Vérifier dans DataHub que contactPointUrl et accessUrl ont un schéma (https://…), que contactPointEmail est renseigné, et que spatialCoverage est une URI ou un code pays (FR-75 est ignoré). Une license en texte libre n'est plus émise en dct:license, seulement en dct:rights.
-* le lien vers le DataProduct parent passe de
+* les adresses web et emails invalides sont ignorés, ce qui peut exclure des jeux exportés jusqu'ici. Vérifier dans DataHub l'`accessUrl` des distributions, le contact du HDAB et, pour un jeu `NON_PUBLIC`, le point de contact (guide de migration, § 5). Une `license` en texte libre n'est plus émise en `dct:license`, seulement en `dct:rights`, et `FR-75` est ignoré dans `spatialCoverage`.
+* le lien vers le DataProduct parent passe de `dcat:qualifiedRelation`, avec le rôle `up`, à `dct:relation`.
 * les colonnes émettent csvw:title au lieu de csvw:titles.
 * le publisher et le HDAB n'émettent plus foaf:mbox, foaf:homepage, healthdcatap:publisherType, healthdcatap:publisherNote ni healthdcatap:trustedDataHolder. La structured property `healthdcatap.trustedDataHolder` n'est plus lue ni définie.
-* les valeurs `Death` et `Other` de `healthdcatap.personalData` ne sont plus admises : elles sont ignorées avec un avertissement. Les IRI émises pour `Identifying` et `Behavioral` changent. DataHub refuse de retirer une valeur autorisée d'une propriété déjà déclarée, sauf si sa définition porte une `version` (14 chiffres) supérieure : l'ajouter à `personalData` avant `datahub properties upsert`.
+* les valeurs `Death` et `Other` de `healthdcatap.personalData` ne sont plus admises : elles sont ignorées avec un avertissement. Les IRI émises pour `Identifying` et `Behavioral` changent. DataHub refuse de retirer une valeur autorisée : suivre le guide de migration, qui fait charger les définitions deux fois.
 * une valeur de `healthdcatap.referenceSpecification` absente du vocabulaire européen n'est plus exportée (ignorée avec un avertissement). Le repli `<URI de base>/conformsTo/<code>` disparaît, et les IRI émises pour HL7-FHIR-R4, OMOP-CDM-5.4 et HL7v2 changent.
 
 ### Features
