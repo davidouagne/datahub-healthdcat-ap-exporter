@@ -6,6 +6,11 @@ Recherche pour l'issue #137 : remplacer les placeholders provisoires de
 chaque nomenclature, émis comme valeur de `healthdcatap:hasCodingSystem` dans l'export
 RDF HealthDCAT-AP.
 
+> **Mise à jour du 2026-12-22 (#220, ADR-0007 § 4).** La Release 8 réserve
+> `hasCodingSystem` au vocabulaire européen. Les URI de l'ANS retenues ici restent
+> valables, mais sont émises en texte dans `healthdcatap:hasCodeValues` ; CCAM et NABM
+> déclarent en plus `PROC-CODES-NAT` dans `hasCodingSystem`.
+
 Périmètre : `CIP13`, `UCD`, `CCAM`, `NFS`. Les autres entrées du vocab (`SNOMED-CT`,
 `LOINC`, `ICD-10`, `ICD-11`, `ATC`) sont hors périmètre.
 

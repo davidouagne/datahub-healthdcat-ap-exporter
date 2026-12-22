@@ -153,7 +153,7 @@
 # --- Provenance et standards -----------------------------------------------
 - name: coding
   display_name: "Systèmes de codage utilisés"
-  description: "healthdcatap:hasCodingSystem — terminologies utilisées dans le jeu de données"
+  description: "healthdcatap:hasCodingSystem — terminologies utilisées dans le jeu de données ; les terminologies nationales sont aussi émises en texte dans healthdcatap:hasCodeValues"
   type: string
   cardinality: MULTIPLE
   entity_types: [dataProduct]

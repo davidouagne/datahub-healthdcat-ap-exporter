@@ -181,6 +181,7 @@ class HealthDataset:
     population_coverage: str | None = None
     retention_period: PeriodOfTime | None = None
     coding_system: tuple[str, ...] = ()
+    code_values: tuple[str, ...] = ()  # healthdcatap:hasCodeValues (texte)
 
     # Temporel / cycle de vie
     issued: date | None = None  # dct:issued — la SP `issued` est un date, émis en xsd:date

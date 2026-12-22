@@ -2,7 +2,8 @@
 
 Documentation vivante du mapping implémenté par `src/dh_healthdcat/`. Reflète
 le code réel, vérifié par `pyshacl` contre les shapes réelles du HDH
-(`shapes/ehds/hdap-validator-sensitivity-shape.ttl`, copie conforme de
+(`shapes/ehds/hdap-validator-sensitivity-shape.ttl`, copie, sauf la règle
+`hasCodeValues` adaptée à la Release 8, de
 `hdh/catalogue-de-metadonnees/api/shacl-validator/validator/resources/ehds/shapes/hdap-validator-sensitivity-shape.ttl`).
 
 ## Principe
@@ -69,7 +70,8 @@ vérifié par le SHACL de base · `⚙️` = dérivé/calculé, pas une saisie.
 | `healthdcatap:numberOfRecords`/`numberOfUniqueIndividuals`/`min|maxTypicalAge` | | `number` | |
 | `healthdcatap:populationCoverage` | | `healthdcatap.populationCoverage` | |
 | `healthdcatap:retentionPeriod` | | `retentionPeriodStart`/`End` → `dct:PeriodOfTime` | |
-| `healthdcatap:hasCodingSystem` | | `coding` → `CodingSystem` (vocabulaire d'auteur) | |
+| `healthdcatap:hasCodingSystem` | | `coding` → `CodingSystem` (vocabulaire d'auteur), URI du vocabulaire européen ; `CCAM` et `NABM` → `PROC-CODES-NAT`, émis une seule fois ; `CIP13` et `UCD` → rien | dataproduct.py |
+| `healthdcatap:hasCodeValues` (texte) | | `coding`, terminologies nationales (`CCAM`, `NABM`, `CIP13`, `UCD`) : nom et URI de l'ANS, avec un WARNING (ADR-0007 § 4) | dataproduct.py |
 | `dpv:hasLegalBasis` | | `legalBasis` → `LegalBasis` (vocabulaire d'auteur) | |
 | `dpv:hasPersonalData` | | `healthdcatap.personalData` → `PersonalData` | |
 | `healthdcatap:hasStructuredData` (`xsd:boolean`, R7 1..1) | | dérivé : `true` ssi ≥1 asset porte un `schemaMetadata` (→ `csvw:Table`) | `model.py::HealthDataset.has_structured_data` ; toujours émis, `false` compris ; validateur HDH indifférent |
@@ -124,8 +126,9 @@ d'auteur :
 - **`LegalBasis.yml`** — mapping des 12 codes `eu-gdpr:A6-1-*`/`eu-gdpr:A9-2-*`
   vers l'extension GDPR du DPV (`https://w3id.org/dpv/legal/eu/gdpr#`).
 - **`CodingSystem.yml`** — les 9 codes de `healthdcatap.coding`
-  (SNOMED-CT, LOINC, ICD-10/11, ATC : URIs canoniques stables ; CIP13, UCD,
-  CCAM, NABM : `CodeSystem.url` du Serveur Multi-Terminologies de l'ANS,
+  (SNOMED-CT, LOINC, ICD-10/11, ATC : vocabulaire européen « Coding System » de la
+  Release 8, vérifié le 2026-12-22 ; CIP13, UCD, CCAM, NABM : texte avec la
+  `CodeSystem.url` du Serveur Multi-Terminologies de l'ANS,
   `https://smt.esante.gouv.fr/terminologie-*`, CIP13 et UCD partageant celle du
   référentiel CIP/UCD ; vérifiées le 2026-10-29, cf.
   `docs/research/coding-system-uris.md`).
@@ -160,7 +163,7 @@ détail exact.
 
 | Sujet | Portée | Priorité |
 |---|---|---|
-| `healthdcatap:analytics`, `healthdcatap:hasCodeValues` | Non exportés | P2 |
+| `healthdcatap:analytics` | Non exporté | P2 |
 | `locn:address` (pays du HDAB) | `Agent.country` est lu et résolu mais jamais câblé dans `mapping/agent.py` (non exigé par le SHACL) | P2 |
 | `prov:qualifiedAttribution` (dataController/dataProcessor) | Propriétés existantes non reprises, pas d'équivalent HealthDCAT-AP direct | P2 |
 | `dqv:hasQualityAnnotation` | Entités `ASSERTION` (quality-layer) non lues | P2 |

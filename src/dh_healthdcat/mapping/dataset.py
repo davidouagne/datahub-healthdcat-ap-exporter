@@ -273,11 +273,13 @@ def _add_quantitative_metadata(graph: Graph, uri: URIRef, dataset: HealthDataset
 
 
 def _add_semantic_and_legal(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
-    """healthdcatap:hasCodingSystem, dpv:hasLegalBasis / hasPersonalData,
+    """healthdcatap:hasCodingSystem / hasCodeValues, dpv:hasLegalBasis / hasPersonalData,
     healthdcatap:hasStructuredData (toujours émis, `false` compris — R7)."""
 
     for coding in dataset.coding_system:
         graph.add((uri, HEALTHDCATAP.hasCodingSystem, URIRef(coding)))
+    for text in dataset.code_values:
+        graph.add((uri, HEALTHDCATAP.hasCodeValues, Literal(text)))
     for basis in dataset.legal_basis:
         graph.add((uri, DPV.hasLegalBasis, URIRef(basis)))
     for pd in dataset.personal_data:

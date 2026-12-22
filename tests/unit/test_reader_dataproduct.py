@@ -14,7 +14,7 @@ import pytest
 from rdflib import XSD, Literal, URIRef
 
 from dh_healthdcat.mapping.dataset import dataset_to_graph
-from dh_healthdcat.mapping.namespaces import DCAT, DCT, FOAF
+from dh_healthdcat.mapping.namespaces import DCAT, DCT, FOAF, HEALTHDCATAP
 from dh_healthdcat.model import Severity
 from dh_healthdcat.reader.dataproduct import read_data_product
 from dh_healthdcat.validate.shacl import validate_graph
@@ -64,6 +64,62 @@ def test_reference_specification_codes_resolve_to_canonical_uris_local_fallback_
     assert not [
         i for i in dataset.issues if i.datahub_field == "healthdcatap.referenceSpecification"
     ]
+
+
+EU_CODING_SYSTEM = "https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system"
+ANS = "https://smt.esante.gouv.fr"
+
+
+@pytest.mark.parametrize(
+    ("codes", "systems", "code_values"),
+    [
+        (
+            ["SNOMED-CT", "LOINC", "ICD-10", "ICD-11", "ATC"],
+            ["SNOMED-CT", "LOINC", "ICD-10", "ICD-11", "ATC"],
+            [],
+        ),
+        (
+            ["CCAM", "NABM"],
+            ["PROC-CODES-NAT"],
+            [
+                f"Classification commune des actes médicaux (CCAM) : {ANS}/terminologie-ccam",
+                f"Nomenclature des actes de biologie médicale (NABM) : {ANS}/terminologie-nabm",
+            ],
+        ),
+        (
+            ["CIP13", "UCD"],
+            [],
+            [
+                f"Code CIP13 : {ANS}/terminologie-cip_ucd",
+                f"Code UCD (unité commune de dispensation) : {ANS}/terminologie-cip_ucd",
+            ],
+        ),
+    ],
+)
+def test_coding_systems_take_the_release_8_form(codes, systems, code_values):
+    """#220 : URI européenne quand elle existe ; les terminologies nationales
+    sont gardées en texte dans hasCodeValues, avec un WARNING (ADR-0007 §4)."""
+
+    ctx = build_context()
+    ctx.graph._entities[DATAPRODUCT_URN]["structuredProperties"].properties.append(
+        NS(propertyUrn="urn:li:structuredProperty:healthdcatap.coding", values=codes)
+    )
+
+    dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
+
+    graph = dataset_to_graph(dataset)
+    uri = URIRef(f"dataset:{dataset.dataset_id}")
+    assert set(graph.objects(uri, HEALTHDCATAP.hasCodingSystem)) == {
+        URIRef(f"{EU_CODING_SYSTEM}/{system}") for system in systems
+    }
+    assert set(graph.objects(uri, HEALTHDCATAP.hasCodeValues)) == {
+        Literal(text) for text in code_values
+    }
+    issues = [i for i in dataset.issues if i.datahub_field == "healthdcatap.coding"]
+    assert [i.severity for i in issues] == [Severity.WARNING] * len(code_values)
+    # La validation embarquée ne doit pas exclure un export conforme à la Release 8.
+    result = validate_graph(graph)
+    assert result.conforms, result.report_text
 
 
 def test_bare_dois_in_is_referenced_by_are_normalised_to_https_doi_org():

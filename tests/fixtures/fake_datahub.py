@@ -288,6 +288,7 @@ _DECLARED_QUALIFIED_NAMES = [
     "healthdcatap.healthCategory",
     "healthdcatap.healthTheme",
     "healthdcatap.spatialCoverage",
+    "healthdcatap.coding",
     "healthdcatap.provenance",
     "healthdcatap.purpose",
     "healthdcatap.contactPointName",

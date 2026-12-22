@@ -638,8 +638,9 @@
         sh:severity sh:Violation
     ], [
         # HealthDCAT-AP
-        sh:nodeKind sh:BlankNodeOrIRI ;
-        sh:node :HasCodeValues_Shape;
+        # Adapté par dh-healthdcat (2026-12-22, #220) : la Release 8 exige un littéral,
+        # la version du HDH exigeait un nœud conforme à :HasCodeValues_Shape.
+        sh:nodeKind sh:Literal ;
         sh:path healthdcatap:hasCodeValues ;
         sh:severity sh:Violation
     ], [
@@ -703,26 +704,6 @@
             sh:datatype xsd:gYearMonth
         ]
     ) .
-
-:HasCodeValues_Shape
-    a sh:NodeShape ;
-    rdfs:label "hasCodeValue"@en ;
-    sh:property [
-        sh:minCount 1 ;
-        sh:nodeKind sh:Literal ;
-        sh:path dct:identifier ;
-        sh:datatype xsd:anyURI ;
-        sh:message "It is mandatory to reference an identifier for each healthdcatap:hasCodeValue." ;
-        sh:severity sh:Violation
-    ], [
-        sh:minCount 1 ;
-        sh:path skos:inScheme ;
-        sh:nodeKind sh:IRI ;
-        sh:message "It is mandatory to reference a skos:ConceptScheme through skos:inScheme for each healthdcatap:hasCodeValue." ;
-        sh:severity sh:Violation
-    ] .
-
-
 
 :DcatResource_Shape
     a sh:NodeShape ;

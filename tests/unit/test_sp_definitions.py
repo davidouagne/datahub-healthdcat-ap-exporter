@@ -132,7 +132,7 @@ class TestUpsertFormat:
                 assert "allowed_values" not in entry, definition.name
                 continue
             vocabulary = vocabularies.load(definition.vocabulary)
-            assert [v["value"] for v in entry["allowed_values"]] == list(vocabulary.code_to_uri)
+            assert [v["value"] for v in entry["allowed_values"]] == vocabulary.codes
 
     def test_reference_specification_is_not_restricted(self):
         """Le reader accepte tout code grâce au repli dct:conformsTo local."""
