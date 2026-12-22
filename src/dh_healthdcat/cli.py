@@ -8,6 +8,8 @@ sortie du processus."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -15,6 +17,7 @@ import typer
 from rdflib import Graph
 
 from dh_healthdcat import pipeline
+from dh_healthdcat.emit.files import ExportFormat, FileReport, write_export
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
 from dh_healthdcat.reader.graph import ReadContext, from_env
 from dh_healthdcat.selection import TagMode, select_data_product_urns
@@ -159,34 +162,46 @@ def _select_or_exit(
     return selected
 
 
-def _write_one(graph: Graph, dataset: HealthDataset, output: Path, *, fmt: str) -> bool:
-    """Écrit un jeu dans son propre fichier (`--split-per-dataset`). False si le
-    fichier ne peut pas être écrit : les jeux suivants doivent l'être quand même."""
+@dataclass
+class _ExportTally:
+    """Bilan d'`export-file`, rempli au fil des outcomes puis des fichiers écrits."""
 
-    from dh_healthdcat.emit.turtle import FORMAT_TO_EXTENSION, file_stem, write_graph
-
-    out_path = output / f"{file_stem(dataset.dataset_id)}{FORMAT_TO_EXTENSION[fmt]}"
-    try:
-        write_graph(graph, out_path, fmt=fmt)
-    except OSError as exc:  # nom trop long, droits, disque plein…
-        typer.secho(f'  -> "{dataset.title}" non écrit : {exc}', fg=typer.colors.RED, err=True)
-        return False
-    typer.echo(f"  -> {out_path}")
-    return True
+    excluded: int = 0
+    invalid: bool = False  # au moins un jeu illisible, en erreur ou non conforme
+    forceable: bool = False  # au moins un jeu exclu que `--no-strict` écrirait
+    write_failed: bool = False
 
 
-def _write_merged(graphs: list[Graph], output: Path, *, fmt: str) -> Graph:
-    """Écrit tous les jeux dans un seul fichier et renvoie le graphe écrit."""
+def _echo_and_keep(
+    outcomes: Iterable[pipeline.Outcome], tally: _ExportTally
+) -> Iterator[tuple[HealthDataset, Graph]]:
+    """Affiche chaque outcome, et ne rend que les jeux à écrire."""
 
-    from dh_healthdcat.emit.turtle import write_graph
-    from dh_healthdcat.mapping.namespaces import bind_prefixes
+    for outcome in outcomes:
+        if isinstance(outcome, pipeline.Unreadable):
+            typer.secho(f"IGNORÉ {outcome.urn} : {outcome.reason}", fg=typer.colors.RED, err=True)
+            tally.invalid = True
+            tally.excluded += 1
+            continue
 
-    merged = Graph()
-    for graph in graphs:
-        merged += graph
-    bind_prefixes(merged)
-    write_graph(merged, output, fmt=fmt)
-    return merged
+        dataset = outcome.dataset
+        _echo_issues(outcome.issues)
+        if has_errors(outcome.issues) or not outcome.shacl.conforms:
+            tally.invalid = True
+        _echo_shacl_violation(dataset, outcome.shacl)
+
+        if isinstance(outcome, pipeline.Rejected):
+            tally.forceable = tally.forceable or outcome.writable
+            hint = " (--no-strict pour forcer)" if outcome.writable else ""
+            typer.secho(
+                f'  -> "{dataset.title}" exclu de l\'export : erreurs ci-dessus{hint}',
+                fg=typer.colors.YELLOW,
+                err=True,
+            )
+            tally.excluded += 1
+            continue
+
+        yield dataset, outcome.graph
 
 
 @app.command("export-file")
@@ -212,7 +227,7 @@ def export_file(
     exclude_tag: list[str] = typer.Option(
         [], "--exclude-tag", help="Exclut les DataProducts portant ce tag (urn ou nom, répétable)"
     ),
-    fmt: str = typer.Option("turtle", "--format", help="turtle | json-ld | n-triples"),
+    fmt: ExportFormat = typer.Option(ExportFormat.TURTLE, "--format", help="Format RDF"),
     split_per_dataset: bool = typer.Option(
         False, "--split-per-dataset", help="Un fichier par DataProduct dans --output (dossier)"
     ),
@@ -257,68 +272,41 @@ def export_file(
         ctx, urn=urn, domain=domain, tag=tag, tag_mode=tag_mode, exclude_tag=exclude_tag
     )
 
-    graphs: list[Graph] = []
-    any_error = False
-    any_shacl_violation = False
-    write_failed = False
-    any_forceable = False
-    excluded = 0
-
-    for outcome in pipeline.prepare(ctx, selected, base_uri=resolved_base_uri, strict=strict):
-        if isinstance(outcome, pipeline.Unreadable):
-            typer.secho(f"IGNORÉ {outcome.urn} : {outcome.reason}", fg=typer.colors.RED, err=True)
-            any_error = True
-            excluded += 1
+    tally = _ExportTally()
+    outcomes = pipeline.prepare(ctx, selected, base_uri=resolved_base_uri, strict=strict)
+    written: list[FileReport] = []
+    for report in write_export(
+        _echo_and_keep(outcomes, tally), output, fmt=fmt, split=split_per_dataset
+    ):
+        if report.error is None:
+            written.append(report)
+            if split_per_dataset:
+                typer.echo(f"  -> {report.path}")
             continue
+        tally.write_failed = True
+        tally.excluded += len(report.titles)
+        subject = (
+            f'  -> "{report.titles[0]}" non écrit' if split_per_dataset else "Export non écrit"
+        )
+        typer.secho(f"{subject} : {report.error}", fg=typer.colors.RED, err=True)
 
-        dataset = outcome.dataset
-        _echo_issues(outcome.issues)
-
-        if has_errors(outcome.issues):
-            any_error = True
-        if not outcome.shacl.conforms:
-            any_shacl_violation = True
-        _echo_shacl_violation(dataset, outcome.shacl)
-
-        if isinstance(outcome, pipeline.Rejected):
-            any_forceable = any_forceable or outcome.writable
-            hint = " (--no-strict pour forcer)" if outcome.writable else ""
-            typer.secho(
-                f'  -> "{dataset.title}" exclu de l\'export : erreurs ci-dessus{hint}',
-                fg=typer.colors.YELLOW,
-                err=True,
-            )
-            excluded += 1
-            continue
-
-        graph = outcome.graph
-        if split_per_dataset and not _write_one(graph, dataset, output, fmt=fmt):
-            write_failed = True
-            excluded += 1
-            continue
-        graphs.append(graph)
-
-    suffix = f", {excluded} exclu(s)" if excluded else ""
+    suffix = f", {tally.excluded} exclu(s)" if tally.excluded else ""
+    count = f"{sum(len(report.titles) for report in written)}/{len(selected)} jeu(x)"
 
     if split_per_dataset:
-        typer.echo(f"{len(graphs)}/{len(selected)} jeu(x) écrit(s) dans {output}{suffix}")
-    else:
-        if not graphs:
-            typer.secho(
-                "Export non écrit : aucun DataProduct valide dans la sélection"
-                + (" (--no-strict pour forcer)." if any_forceable else "."),
-                fg=typer.colors.RED,
-                err=True,
-            )
-            raise typer.Exit(code=1)
-
-        merged = _write_merged(graphs, output, fmt=fmt)
-        typer.echo(
-            f"Écrit : {output} ({len(merged)} triplets, "
-            f"{len(graphs)}/{len(selected)} jeu(x){suffix})"
+        typer.echo(f"{count} écrit(s) dans {output}{suffix}")
+    elif written:
+        typer.echo(f"Écrit : {output} ({written[0].triples} triplets, {count}{suffix})")
+    elif not tally.write_failed:
+        typer.secho(
+            "Export non écrit : aucun DataProduct valide dans la sélection"
+            + (" (--no-strict pour forcer)." if tally.forceable else "."),
+            fg=typer.colors.RED,
+            err=True,
         )
+        raise typer.Exit(code=1)
 
-    if write_failed or (strict and (any_error or any_shacl_violation)):
+    if tally.write_failed or (strict and tally.invalid):
         raise typer.Exit(code=1)
 
 
@@ -346,10 +334,10 @@ def properties(
 @app.command("validate")
 def validate(
     file: Path = typer.Argument(..., help="Fichier RDF à valider (Turtle, JSON-LD, N-Triples...)"),
-    fmt: str | None = typer.Option(
+    fmt: ExportFormat | None = typer.Option(
         None,
         "--format",
-        help="Format RDF (turtle|json-ld|n-triples). Déduit de l'extension si omis.",
+        help="Format RDF. Déduit de l'extension si omis.",
     ),
 ) -> None:
     """Valide un graphe RDF avec les règles officielles de HealthDCAT-AP Release 8.
@@ -360,15 +348,10 @@ def validate(
     Utile pour un fichier .ttl obtenu autrement qu'via `export-file` (édité à
     la main, produit par un autre outil, récupéré du HDH...)."""
 
-    from dh_healthdcat.emit.turtle import FORMAT_TO_RDFLIB
-
-    rdflib_format = FORMAT_TO_RDFLIB.get(fmt) if fmt else None
     graph = Graph()
     try:
-        if rdflib_format:
-            graph.parse(str(file), format=rdflib_format)
-        else:
-            graph.parse(str(file))  # rdflib devine le format depuis l'extension
+        # Sans format, rdflib le devine depuis l'extension.
+        graph.parse(str(file), format=fmt.rdflib_name if fmt else None)
     except Exception as exc:
         typer.secho(f"Impossible de lire {file} : {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2) from exc

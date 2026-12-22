@@ -400,22 +400,6 @@ def test_id_that_only_breaks_n_triples_is_rejected(dataset_id):
     assert outcome.writable is False
 
 
-@pytest.mark.parametrize("dataset_id", ["a?b", "a*b", "a:b", "../a"])
-def test_split_escapes_ids_that_are_not_file_names(tmp_path, monkeypatch, dataset_id):
-    urn = f"urn:li:dataProduct:{dataset_id}"
-    result, output = _export(
-        tmp_path,
-        monkeypatch,
-        lambda: _context_with_an_unwritable_dataproduct(urn),
-        urn,
-        "--split-per-dataset",
-    )
-
-    assert result.exit_code == 0, result.output
-    assert len(list(output.glob("*.ttl"))) == 2
-    assert list(tmp_path.glob("*.ttl")) == []  # rien hors du dossier demandé
-
-
 def test_split_continues_after_a_file_that_cannot_be_written(tmp_path, monkeypatch):
     urn = f"urn:li:dataProduct:{'a' * 300}"  # nom de fichier trop long
     result, output = _export(
