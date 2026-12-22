@@ -35,10 +35,9 @@ def _read_base_agent(sps: SpReader, *, prefix: str) -> Agent | None:
     Retourne None si aucune des trois n'est renseignée (rôle non utilisé sur
     ce DataProduct — ex. `dct:creator`, souvent absent)."""
 
-    creator = prefix == "creator"
     name = sps.text(f"{prefix}Name")
-    homepage = sps.iri(f"{prefix}Homepage", "foaf:homepage" if creator else "cv:contactPage")
-    email = sps.email(f"{prefix}Email", "foaf:mbox" if creator else "cv:email")
+    homepage = sps.iri(f"{prefix}Homepage")
+    email = sps.email(f"{prefix}Email")
     if not (name or homepage or email):
         return None
     return Agent(name=name or "", homepage=homepage or "", mbox=email or "")
@@ -74,8 +73,8 @@ def read_contact_point(sps: SpReader) -> ContactPoint | None:
     Sans nom, il prend celui du jeu ; None si aucune valeur utilisable."""
 
     name = sps.text("contactPointName")
-    email = sps.email("contactPointEmail", "vcard:hasEmail")
-    url = sps.iri("contactPointUrl", "vcard:hasURL")
+    email = sps.email("contactPointEmail")
+    url = sps.iri("contactPointUrl")
     if not (name or email or url):
         return None
     return ContactPoint(name=name or sps.report.dataset_name, email=email, url=url)

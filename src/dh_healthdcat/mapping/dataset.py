@@ -323,7 +323,8 @@ def _add_distributions(graph: Graph, uri: URIRef, dataset: HealthDataset) -> Non
                 dataset.title,
                 sample.source_urn,
                 "adms:sample",
-                f"{sp.qualified('accessUrl')} (Dataset {sample.title})",
+                sp.qualified("accessUrl"),
+                asset=sample.title,
             )
     for sample in dataset.exported_samples:
         _, table_node = distribution_mapping.add_distribution(

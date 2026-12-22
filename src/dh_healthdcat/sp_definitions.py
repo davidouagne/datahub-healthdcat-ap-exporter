@@ -1,8 +1,8 @@
 """Définitions canoniques des structured properties lues par l'exporteur.
 
 Ce dépôt en est la source de vérité (ADR-0005 §3) : `sp_definitions.yml`,
-embarqué dans le paquet, porte les noms locaux, types, cardinalités et types
-d'entités. `write()` les sérialise au format natif de `datahub properties
+embarqué dans le paquet, porte les noms locaux, propriétés RDF, types,
+cardinalités et types d'entités. `write()` les sérialise au format natif de `datahub properties
 upsert -f`, en ajoutant le préfixe de `sp.py` et en générant les valeurs
 autorisées depuis le vocabulaire nommé, sauf s'il admet aussi des URI : elles
 ne peuvent pas diverger de ce que le reader résout. L'exporteur reste en
@@ -28,6 +28,7 @@ DEFAULT_FILE_NAME = "structured-properties.yml"
 @dataclass(frozen=True, slots=True)
 class Definition:
     name: str
+    rdf_property: str  # citée dans les avertissements, ex. "dct:license"
     display_name: str
     description: str
     type: str  # string | rich_text | number | date

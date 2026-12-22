@@ -106,7 +106,6 @@ def _load(name: str) -> Vocabulary:
 
 ACCESS_RIGHTS = _load("AccessRights")
 DATASET_TYPE = _load("DatasetType")
-FILE_TYPE = _load("FileType")
 COUNTRY = _load("PublicationsEuropAuthorityCountry")
 CODING_SYSTEM = _load("CodingSystem")
 DISTRIBUTION_STATUS = _load("DistributionStatus")
@@ -124,7 +123,12 @@ FILE_TYPE_NDJSON_FALLBACK = "JSON"
 
 
 def resolve_or_warn(
-    vocab: Vocabulary, code: str | None, datahub_field: str, report: IssueReport
+    vocab: Vocabulary,
+    code: str | None,
+    report: IssueReport,
+    *,
+    rdf_property: str,
+    datahub_field: str,
 ) -> str | None:
     """`vocab.resolve(code)`, mais un code inconnu devient un WARNING dans
     `report` (pas une exception) : un seul code hors vocabulaire ne doit pas
@@ -135,12 +139,5 @@ def resolve_or_warn(
     try:
         return vocab.resolve(code)
     except UnknownVocabularyValueError as exc:
-        report.warn("(vocabulaire)", datahub_field, str(exc))
+        report.warn(rdf_property, datahub_field, str(exc))
         return None
-
-
-def resolve_many_or_warn(
-    vocab: Vocabulary, codes: tuple[str, ...], datahub_field: str, report: IssueReport
-) -> tuple[str, ...]:
-    resolved = (resolve_or_warn(vocab, code, datahub_field, report) for code in codes)
-    return tuple(uri for uri in resolved if uri is not None)

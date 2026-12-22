@@ -2,8 +2,9 @@
 
 `SpReader` rend la valeur finale d'une SP : valeur brute, coercition, vocabulaire,
 contrôle d'IRI ou d'email. La méthode appelée dit la nature de la valeur attendue ;
-`sp_definitions.yml` dit le type, la cardinalité, les entités et le vocabulaire. Une
-lecture qui contredit la définition est un bug de l'exporteur (`SpContractError`).
+`sp_definitions.yml` dit le type, la cardinalité, les entités, le vocabulaire et la
+propriété RDF que citent les avertissements. Une lecture qui contredit la définition
+est un bug de l'exporteur (`SpContractError`).
 
 La coercition est tolérante : `PrimitivePropertyValue` (le type PDL sur le fil) n'est
 qu'une union `string | double`, une SP `number` ou `date` peut donc arriver en chaîne
@@ -14,10 +15,10 @@ avertissement, pas un échec (P0-3).
 from __future__ import annotations
 
 import datetime as dt
-from typing import TypeVar
+from typing import TypedDict, TypeVar
 
 from dh_healthdcat import sp, sp_definitions
-from dh_healthdcat.mapping import vocabularies
+from dh_healthdcat.mapping.vocabularies import Vocabulary, load, resolve_or_warn
 from dh_healthdcat.model import IssueReport
 from dh_healthdcat.reader.addresses import absolute_iri_or_warn, email_or_warn
 from dh_healthdcat.reader.graph import SemitypedEntity, entity_type_of
@@ -26,7 +27,11 @@ STRUCTURED_PROPERTY_PREFIX = "urn:li:structuredProperty:"
 
 _T = TypeVar("_T")
 _TEXT = ("string", "rich_text")
-_COERCION = "(coercition)"
+
+
+class _Cited(TypedDict):
+    rdf_property: str
+    datahub_field: str
 
 
 class SpContractError(Exception):
@@ -47,11 +52,11 @@ class SpReader:
     # --- Texte saisi, y compris pour une SP à vocabulaire ----------------------
 
     def text(self, name: str) -> str | None:
-        self._check(name, _TEXT, "SINGLE")
+        self._definition(name, _TEXT, "SINGLE")
         return _first(self._entered_texts(name))
 
     def texts(self, name: str) -> tuple[str, ...]:
-        self._check(name, _TEXT, "MULTIPLE")
+        self._definition(name, _TEXT, "MULTIPLE")
         return self._entered_texts(name)
 
     # --- Code traduit par le vocabulaire de la définition ----------------------
@@ -59,65 +64,80 @@ class SpReader:
     def uri(self, name: str) -> str | None:
         """URI du code saisi ; un code inconnu est ignoré avec un avertissement."""
 
-        vocabulary = self._vocabulary(name, "SINGLE")
-        code = _first(self._entered_texts(name))
-        return vocabularies.resolve_or_warn(vocabulary, code, sp.qualified(name), self.report)
+        return self.resolve(name, self.text(name))
 
     def uris(self, name: str) -> tuple[str, ...]:
-        vocabulary = self._vocabulary(name, "MULTIPLE")
-        codes = self._entered_texts(name)
-        return vocabularies.resolve_many_or_warn(vocabulary, codes, sp.qualified(name), self.report)
+        self._vocabulary(name)  # erreur de contrat même sans aucune valeur
+        resolved = (self.resolve(name, code) for code in self.texts(name))
+        return tuple(uri for uri in resolved if uri is not None)
 
     # --- Valeurs libres contrôlées ---------------------------------------------
 
-    def iri(self, name: str, rdf_property: str, *, field_suffix: str = "") -> str | None:
-        """IRI absolue, sinon None. `rdf_property` et `field_suffix` ne servent qu'à
-        l'avertissement."""
+    def iri(self, name: str) -> str | None:
+        return self.check_iri(name, self.text(name))
 
-        return absolute_iri_or_warn(
-            self.text(name),
-            self.report,
-            rdf_property=rdf_property,
-            datahub_field=sp.qualified(name) + field_suffix,
-        )
-
-    def email(self, name: str, rdf_property: str) -> str | None:
-        return email_or_warn(
-            self.text(name),
-            self.report,
-            rdf_property=rdf_property,
-            datahub_field=sp.qualified(name),
-        )
+    def email(self, name: str) -> str | None:
+        return email_or_warn(self.text(name), self.report, **self._cited(name))
 
     # --- Nombres et dates ------------------------------------------------------
 
     def integer(self, name: str) -> int | None:
-        self._check(name, ("number",), "SINGLE")
-        return _first(_integers(self._raw(name), sp.qualified(name), self.report))
+        self._definition(name, ("number",), "SINGLE")
+        return _first(self._integers(name))
 
     def date(self, name: str) -> dt.date | None:
-        self._check(name, ("date",), "SINGLE")
-        return _first(_dates(self._raw(name), sp.qualified(name), self.report))
+        self._definition(name, ("date",), "SINGLE")
+        return _first(self._dates(name))
+
+    # --- Pour les SP qui ont leur propre règle : valeur choisie par l'appelant ---
+
+    def resolve(self, name: str, code: str | None) -> str | None:
+        """URI de `code` dans le vocabulaire de la SP, sinon None et un avertissement."""
+
+        return resolve_or_warn(self._vocabulary(name), code, self.report, **self._cited(name))
+
+    def check_iri(
+        self, name: str, value: str | None, expected: str = "IRI absolue attendue"
+    ) -> str | None:
+        """`value` si c'est une IRI absolue, sinon None et un avertissement."""
+
+        self._definition(name, _TEXT)
+        return absolute_iri_or_warn(value, self.report, expected=expected, **self._cited(name))
+
+    def warn(self, name: str, message: str) -> None:
+        self.report.warn(**self._cited(name), message=message)
 
     # --- Interne ---------------------------------------------------------------
 
-    def _check(self, name: str, types: tuple[str, ...], cardinality: str) -> None:
+    def _definition(
+        self, name: str, types: tuple[str, ...] | None = None, cardinality: str | None = None
+    ) -> sp_definitions.Definition:
+        """Définition de la SP, si elle permet cette lecture."""
+
         definition = sp_definitions.by_name().get(name)
         if definition is None:
             raise SpContractError(f"{name} : aucune définition dans sp_definitions.yml")
-        if definition.type not in types:
+        if types is not None and definition.type not in types:
             raise SpContractError(f"{name} est de type {definition.type}, pas {' ou '.join(types)}")
-        if definition.cardinality != cardinality:
+        if cardinality is not None and definition.cardinality != cardinality:
             raise SpContractError(f"{name} est {definition.cardinality}, pas {cardinality}")
         if self._entity_type not in definition.entity_types:
             raise SpContractError(f"{name} n'est pas déclarée pour l'entité {self._entity_type}")
+        return definition
 
-    def _vocabulary(self, name: str, cardinality: str) -> vocabularies.Vocabulary:
-        self._check(name, _TEXT, cardinality)
-        vocabulary = sp_definitions.by_name()[name].vocabulary
+    def _vocabulary(self, name: str) -> Vocabulary:
+        vocabulary = self._definition(name, _TEXT).vocabulary
         if vocabulary is None:
             raise SpContractError(f"{name} n'a pas de vocabulaire dans sp_definitions.yml")
-        return vocabularies.load(vocabulary)
+        return load(vocabulary)
+
+    def _cited(self, name: str) -> _Cited:
+        """Ce qu'un avertissement sur cette SP désigne."""
+
+        return {
+            "rdf_property": self._definition(name).rdf_property,
+            "datahub_field": sp.qualified(name),
+        }
 
     def _raw(self, name: str) -> list[str | float]:
         aspect = self._entity.get("structuredProperties")
@@ -130,42 +150,36 @@ class SpReader:
         """Converties une seule fois : lire le code puis l'URI n'avertit pas deux fois."""
 
         if name not in self._texts:
-            self._texts[name] = _strings(self._raw(name), sp.qualified(name), self.report)
+            values = self._raw(name)
+            for v in values:
+                if not isinstance(v, str):
+                    self.warn(name, f"attendu texte, reçu nombre ({v!r}) — converti tel quel")
+            self._texts[name] = tuple(str(v) for v in values)
         return self._texts[name]
+
+    def _integers(self, name: str) -> tuple[int, ...]:
+        out: list[int] = []
+        for v in self._raw(name):
+            try:
+                number = int(float(v)) if isinstance(v, str) else int(v)
+            except (ValueError, OverflowError):  # OverflowError : infini (#255)
+                self.warn(name, f"valeur non numérique ignorée ({v!r})")
+                continue
+            out.append(number)
+            if isinstance(v, str):
+                self.warn(name, f"attendu nombre, reçu texte ({v!r}) — converti")
+        return tuple(out)
+
+    def _dates(self, name: str) -> tuple[dt.date, ...]:
+        out: list[dt.date] = []
+        for v in self._raw(name):
+            text = str(v)
+            try:
+                out.append(dt.date.fromisoformat(text[:10]))
+            except ValueError:
+                self.warn(name, f"date non ISO-8601 ignorée ({text!r})")
+        return tuple(out)
 
 
 def _first(values: tuple[_T, ...]) -> _T | None:
     return values[0] if values else None
-
-
-def _strings(values: list[str | float], field: str, report: IssueReport) -> tuple[str, ...]:
-    for v in values:
-        if not isinstance(v, str):
-            message = f"attendu texte, reçu nombre ({v!r}) — converti tel quel"
-            report.warn(_COERCION, field, message)
-    return tuple(str(v) for v in values)
-
-
-def _integers(values: list[str | float], field: str, report: IssueReport) -> tuple[int, ...]:
-    out: list[int] = []
-    for v in values:
-        try:
-            number = int(float(v)) if isinstance(v, str) else int(v)
-        except (ValueError, OverflowError):  # OverflowError : infini (#255)
-            report.warn(_COERCION, field, f"valeur non numérique ignorée ({v!r})")
-            continue
-        out.append(number)
-        if isinstance(v, str):
-            report.warn(_COERCION, field, f"attendu nombre, reçu texte ({v!r}) — converti")
-    return tuple(out)
-
-
-def _dates(values: list[str | float], field: str, report: IssueReport) -> tuple[dt.date, ...]:
-    out: list[dt.date] = []
-    for v in values:
-        text = str(v)
-        try:
-            out.append(dt.date.fromisoformat(text[:10]))
-        except ValueError:
-            report.warn(_COERCION, field, f"date non ISO-8601 ignorée ({text!r})")
-    return tuple(out)

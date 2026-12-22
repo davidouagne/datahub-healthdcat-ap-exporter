@@ -26,7 +26,13 @@ def test_resolve_unknown_code_raises():
 def test_resolve_or_warn_degrades_gracefully():
     issues: list[ValidationIssue] = []
     report = IssueReport("Test", "urn:li:dataProduct:test", issues)
-    result = v.resolve_or_warn(v.ACCESS_RIGHTS, "NOPE", "healthdcatap.accessRights", report)
+    result = v.resolve_or_warn(
+        v.ACCESS_RIGHTS,
+        "NOPE",
+        report,
+        rdf_property="dct:accessRights",
+        datahub_field="healthdcatap.accessRights",
+    )
     assert result is None
     assert len(issues) == 1
     assert issues[0].datahub_field == "healthdcatap.accessRights"

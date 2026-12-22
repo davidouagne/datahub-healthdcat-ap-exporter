@@ -70,7 +70,7 @@ def test_invalid_address_is_ignored_with_a_warning(urn, name, value):
     assert warning.dataset_urn == urn
     assert repr(value) in warning.message
     if urn == ASSET_URN:  # le message affiché doit dire quel asset corriger
-        assert "(Dataset Patient.ndjson)" in str(warning)
+        assert 'asset "Patient.ndjson"' in str(warning)
 
 
 @pytest.mark.parametrize(("urn", "name"), ADDRESS_FIELDS)

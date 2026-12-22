@@ -189,5 +189,5 @@ d'auteur :
 Toute résolution échoue explicitement (`UnknownVocabularyValueError`) plutôt
 que de retomber sur un `skos:prefLabel "NA"@en` silencieux comme le fait le
 HDH à l'ingestion (`resolve()`) ; le reader dégrade ces échecs en
-`Severity.WARNING` via `resolve_or_warn()`/`resolve_many_or_warn()` pour ne
+`Severity.WARNING` via `resolve_or_warn()` pour ne
 pas faire échouer tout l'export d'un DataProduct par ailleurs valide.

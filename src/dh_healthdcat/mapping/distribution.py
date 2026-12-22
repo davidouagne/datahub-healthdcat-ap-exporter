@@ -83,7 +83,8 @@ def _add_distribution_properties(
             dataset_name,
             dataset_urn_or_source(distribution),
             "dcat:accessURL",
-            f"{sp.qualified('accessUrl')} (Dataset {distribution.title})",
+            sp.qualified("accessUrl"),
+            asset=distribution.title,
         )
 
     # Prédicats optionnels pointant vers une IRI unique.
@@ -140,7 +141,8 @@ def _report_missing_fields(
             dataset_name,
             urn,
             "dcatap:applicableLegislation",
-            f"hérité du DataProduct — vérifier {sp.qualified('applicableLegislation')}",
+            f"{sp.qualified('applicableLegislation')} (héritée du DataProduct)",
+            asset=distribution.title,
         )
     if not distribution.format_uri:
         report_missing(
@@ -148,7 +150,8 @@ def _report_missing_fields(
             dataset_name,
             urn,
             "dct:format",
-            f"{sp.qualified('distributionFormat')} (Dataset {distribution.title})",
+            sp.qualified("distributionFormat"),
+            asset=distribution.title,
         )
 
 
@@ -211,9 +214,10 @@ def _add_table(
                 dataset_urn=distribution.source_urn,
                 rdf_property="csvw:column / dct:description",
                 datahub_field="editableSchemaMetadata.editableSchemaFieldInfo[].description "
-                f"ou schemaMetadata.fields[].description (Dataset {table.title})",
+                "ou schemaMetadata.fields[].description",
                 message=f"{undescribed} colonne(s) sur {len(table.columns)} sans description, "
                 "remplacée par le titre de la colonne",
+                asset=distribution.title,
             )
         )
 
