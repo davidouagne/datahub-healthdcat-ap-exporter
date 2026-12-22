@@ -908,9 +908,10 @@
         sh:message "If present, dct:description must be a literal for the column."
     ], [
         sh:minCount 1 ;
-        sh:path csvw:titles ;
+        # Adapté à la Release 8 (#222) : csvw:title, pas csvw:titles.
+        sh:path csvw:title ;
         sh:nodeKind sh:Literal ;
-        sh:message "Each csvw:Column must have at least one title (csvw:titles) as a literal."
+        sh:message "Each csvw:Column must have at least one title (csvw:title) as a literal."
     ], [
         sh:minCount 1 ;
         sh:path csvw:datatype ;

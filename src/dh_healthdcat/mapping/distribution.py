@@ -10,7 +10,8 @@ Contraintes SHACL (shapes/ehds/hdap-validator-sensitivity-shape.ttl) :
   → un adms:sample n'a donc besoin que d'une dcat:accessURL pour être valide ;
     un dcat:distribution a des exigences bien plus strictes.
 - `:CSVWTableShape` : dct:title ≥1, csvw:column ≥1.
-- `:CSVWColumnShape` : csvw:name ≥1, csvw:titles ≥1, csvw:datatype ≥1.
+- `:CSVWColumnShape` (Release 8, #222) : csvw:name =1, csvw:title ≥1,
+  dct:description ≥1, csvw:datatype =1.
 """
 
 from __future__ import annotations
@@ -74,7 +75,7 @@ def add_distribution(
 
     table_node = None
     if distribution.table is not None:
-        table_node = _add_table(graph, node, distribution, distribution.table)
+        table_node = _add_table(graph, node, distribution, distribution.table, dataset_name, issues)
 
     return node, table_node
 
@@ -192,14 +193,22 @@ def dataset_urn_or_source(distribution: Distribution) -> str:
 
 
 def _add_table(
-    graph: Graph, distribution_node: URIRef, distribution: Distribution, table: Table
+    graph: Graph,
+    distribution_node: URIRef,
+    distribution: Distribution,
+    table: Table,
+    dataset_name: str,
+    issues: list[ValidationIssue],
 ) -> URIRef:
     """csvw:Table. Aucun prédicat Distribution→Table n'est défini par les shapes HDH
     (:CSVWTableShape cible juste `csvw:Table` en isolation) ; on relie table et
     distribution par le même `csvw:url` que `dcat:accessURL` plutôt que
     d'inventer un prédicat. Le rattachement R7 se fait en amont, au niveau
     `dcat:Dataset` : `mapping/dataset.py` regroupe le nœud renvoyé ici sous un
-    `csvw:TableGroup` porté par `healthdcatap:hasVariables`."""
+    `csvw:TableGroup` porté par `healthdcatap:hasVariables`.
+
+    La description d'une colonne est obligatoire en Release 8 : à défaut, son nom
+    en tient lieu, avec un seul WARNING par table (#222)."""
 
     table_node = node_uri("table", str(distribution_node))
     graph.add((table_node, RDF.type, CSVW.Table))
@@ -216,9 +225,25 @@ def _add_table(
         graph.add((table_node, CSVW.column, column_node))
         graph.add((column_node, RDF.type, CSVW.Column))
         graph.add((column_node, CSVW.name, Literal(column.name)))
-        graph.add((column_node, CSVW.titles, Literal(column.name)))
+        # Pas `CSVW.title` : ce serait la méthode `str.title`.
+        graph.add((column_node, CSVW["title"], Literal(column.name)))
         graph.add((column_node, CSVW.datatype, Literal(column.datatype)))
-        if column.description:
-            graph.add((column_node, DCT.description, Literal(column.description, lang="fr")))
+        description = (
+            Literal(column.description, lang="fr") if column.description else Literal(column.name)
+        )
+        graph.add((column_node, DCT.description, description))
+
+    if undescribed := sum(not column.description for column in table.columns):
+        issues.append(
+            ValidationIssue(
+                severity=Severity.WARNING,
+                dataset_name=dataset_name,
+                dataset_urn=distribution.source_urn,
+                rdf_property="csvw:column / dct:description",
+                datahub_field=f"schemaMetadata.fields[].description (Dataset {table.title})",
+                message=f"{undescribed} colonne(s) sur {len(table.columns)} sans description, "
+                "remplacée par le nom de la colonne",
+            )
+        )
 
     return table_node

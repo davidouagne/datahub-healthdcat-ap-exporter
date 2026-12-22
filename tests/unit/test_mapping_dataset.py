@@ -273,6 +273,50 @@ def test_has_variables_groups_every_csvw_table_under_one_tablegroup():
     assert len(grouped) == 1
 
 
+def _with_columns(*columns: Column) -> HealthDataset:
+    dataset = _fully_conformant_dataset()
+    (sample,) = dataset.samples
+    dataset.samples = (replace(sample, table=Table(title="Patient", columns=columns)),)
+    return dataset
+
+
+def test_tables_and_columns_have_the_titles_required_by_release_8():
+    """#222 : dct:title sur le TableGroup (titre du jeu), csvw:title sur la colonne."""
+
+    dataset = _with_columns(Column(name="id", description="Identifiant", datatype="string"))
+    graph = dataset_to_graph(dataset)
+
+    (group,) = graph.subjects(RDF.type, CSVW.TableGroup)
+    assert graph.value(group, DCT.title) == Literal("Venues et sejours des patients", lang="fr")
+    (column,) = graph.subjects(RDF.type, CSVW.Column)
+    assert graph.value(column, CSVW["title"]) == Literal("id")
+    assert (column, CSVW.titles, None) not in graph
+    assert dataset.issues == []
+
+
+def test_column_without_description_takes_its_name_with_one_warning_per_table():
+    dataset = _with_columns(
+        Column(name="id", description="Identifiant", datatype="string"),
+        Column(name="sexe", description=None, datatype="string"),
+        Column(name="age", description="", datatype="integer"),
+    )
+    graph = dataset_to_graph(dataset)
+
+    descriptions = {
+        str(graph.value(column, CSVW.name)): graph.value(column, DCT.description)
+        for column in graph.subjects(RDF.type, CSVW.Column)
+    }
+    assert descriptions == {
+        "id": Literal("Identifiant", lang="fr"),
+        "sexe": Literal("sexe"),
+        "age": Literal("age"),
+    }
+    (issue,) = dataset.issues
+    assert issue.severity is Severity.WARNING
+    assert issue.dataset_urn == dataset.samples[0].source_urn
+    assert "2 colonne(s) sur 3" in issue.message
+
+
 def test_no_tablegroup_when_no_asset_carries_a_schema():
     """R7 interdit healthdcatap:hasVariables quand hasStructuredData est faux :
     aucune table → aucun csvw:TableGroup, aucun hasVariables."""

@@ -27,7 +27,8 @@ Conséquences (écarts R7 résiduels, voir _Reporté_) :
   validateur : le validateur du Catalogue HDH cible `csvw:Table` / `csvw:Column` en
   isolation (`targetClass`), pas via `hasVariables`, et R7 n'est pas dans le CI ;
 - `:CSVWColumnShape` (R7) exige `dct:description` par colonne ; l'exporteur ne l'émet que
-  si la colonne en porte une dans `schemaMetadata`.
+  si la colonne en porte une dans `schemaMetadata`. *Réglé le 2026-12-22 (#222) : à défaut,
+  le nom de la colonne, avec un WARNING.*
 
 ## 2. Politique d'URI `dct:conformsTo` / `referenceSpecification`
 

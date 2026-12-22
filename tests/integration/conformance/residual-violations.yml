@@ -6,32 +6,8 @@
 # défaut ; sans `exports`, l'entrée vaut pour tous les exports de référence.
 
 - issue: 222
-  focus: "column:*"
-  path: http://www.w3.org/ns/csvw#title
-  constraint: MinCount
-  count: 4
-
-- issue: 222
-  focus: "dataset:dhhc-verify-venues"
-  path: http://healthdataportal.eu/ns/health#hasVariables
-  constraint: Node
-  value: "tablegroup:*"
-
-- issue: 222
   focus: "relationship:*"
   path: http://purl.org/dc/terms/relation
   constraint: Node
   value: "https://example.org/dataset/dhhc-verify-parcours"
   exports: [datahub-1.10.ttl, datahub-1.8.ttl, datahub-1.9.ttl]
-
-- issue: 222
-  focus: "table:*"
-  path: http://www.w3.org/ns/csvw#column
-  constraint: Node
-  value: "column:*"
-  count: 4
-
-- issue: 222
-  focus: "tablegroup:*"
-  path: http://purl.org/dc/terms/title
-  constraint: MinCount

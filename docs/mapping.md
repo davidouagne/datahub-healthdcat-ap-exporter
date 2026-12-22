@@ -75,7 +75,7 @@ vérifié par le SHACL de base · `⚙️` = dérivé/calculé, pas une saisie.
 | `dpv:hasLegalBasis` | | `legalBasis` → `LegalBasis` (vocabulaire d'auteur) | |
 | `dpv:hasPersonalData` | | `healthdcatap.personalData` → `PersonalData` | Termes du DPV PD v2.3 (vérifiés le 2026-12-22), sous le préfixe `dpv-pd#` imposé par la Release 8 (#227) |
 | `healthdcatap:hasStructuredData` (`xsd:boolean`, R7 1..1) | | dérivé : `true` ssi ≥1 asset porte un `schemaMetadata` (→ `csvw:Table`) | `model.py::HealthDataset.has_structured_data` ; toujours émis, `false` compris ; validateur HDH indifférent |
-| `healthdcatap:hasVariables` → `csvw:TableGroup` (R7, `minCount 1` si `hasStructuredData`) | | ⚙️ regroupe par `csvw:table` toutes les `csvw:Table` du dataset (distributions + samples) | `dataset.py` ; émis ssi ≥1 `csvw:Table` ; nœud `<tablegroup:{uuid}>` ; validateur HDH indifférent (pas de `:CSVWTableGroup_Shape`) |
+| `healthdcatap:hasVariables` → `csvw:TableGroup` (R7, `minCount 1` si `hasStructuredData`) | | ⚙️ regroupe par `csvw:table` toutes les `csvw:Table` du dataset (distributions + samples) | `dataset.py` ; émis ssi ≥1 `csvw:Table` ; nœud `<tablegroup:{uuid}>`, `dct:title` = titre du jeu |
 | `dcat:landingPage` | | `dataProductProperties.externalUrl` ; valeur qui n'est pas une IRI absolue → WARNING, ignorée | dataproduct.py |
 | `foaf:page` | | `institutionalMemory.elements[].url`, un par lien, sans doublon ; valeur qui n'est pas une IRI absolue → WARNING, ignorée | dataproduct.py |
 | `dcat:qualifiedRelation` → `dcat:Relationship` | | `dataProductProperties.parentDataProduct` (serveur 1.8+) : `dct:relation` = `{base_uri}/dataset/{id du parent}` (son `dct:identifier`), `dcat:hadRole` = `http://www.iana.org/assignments/relation/up` ; parent direct seulement, émis même si le parent n'est pas sélectionné ; absent (serveur 1.7, client 1.7.0) → rien n'est émis ; valeur qui n'est pas un URN de DataProduct → WARNING, ignorée (ADR-0006). Le HDH conserve la relation mais réémet sa cible en `dcat:DataService` (`docs/research/hdh-healthdcat-ap-gaps.md`) | dataproduct.py (lecture via `graph.parent_data_product`), dataset.py ; nœud `<relationship:{uuid}>` |
@@ -126,7 +126,7 @@ valide avec la seule `dcat:accessURL`.
 | `dcatap:applicableLegislation` | M | — | hérité du DataProduct si l'asset n'en a pas |
 | `dct:title` / `dct:description` | | | `datasetProperties.name`/`.description`, fusion `editableDatasetProperties` |
 | `adms:status` | | | `healthdcatap.distributionStatus` → `DistributionStatus` ; `deprecation.deprecated` écrase en `WITHDRAWN` |
-| `csvw:Table` → `csvw:column` | | | `schemaMetadata.fields` |
+| `csvw:Table` → `csvw:column` | | | `schemaMetadata.fields` ; `csvw:name` et `csvw:title` = nom de la colonne ; `dct:description` obligatoire en Release 8 : à défaut, le nom de la colonne, avec un WARNING par table (#222) |
 
 ## Vocabulaires (`mapping/vocab/`)
 

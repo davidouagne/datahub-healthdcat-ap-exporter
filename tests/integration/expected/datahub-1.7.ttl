@@ -59,25 +59,25 @@
     dct:description "Identifiant"@fr ;
     csvw:datatype "string" ;
     csvw:name "id" ;
-    csvw:titles "id" .
+    csvw:title "id" .
 
 <column:ceb67f31-0f78-5bd2-b36c-5c278f8dc07c> a csvw:Column ;
     dct:description "Sexe"@fr ;
     csvw:datatype "string" ;
     csvw:name "gender" ;
-    csvw:titles "gender" .
+    csvw:title "gender" .
 
 <column:e4203440-020a-5b81-ab2b-02e551a2470c> a csvw:Column ;
     dct:description "Sexe"@fr ;
     csvw:datatype "string" ;
     csvw:name "gender" ;
-    csvw:titles "gender" .
+    csvw:title "gender" .
 
 <column:e561c30b-3f57-5459-8975-70e81ecb3324> a csvw:Column ;
     dct:description "Identifiant"@fr ;
     csvw:datatype "string" ;
     csvw:name "id" ;
-    csvw:titles "id" .
+    csvw:title "id" .
 
 <contact:5fdc253d-a384-5f9f-aa59-abc9fc9eabe3> a vcard:Kind ;
     vcard:fn "Coordination EDS" ;
@@ -174,6 +174,7 @@ dpvpd:Identifying a dpv:PersonalData .
     csvw:url <https://s3.example.org/dhhc-verify/Patient_sample.ndjson> .
 
 <tablegroup:0cc5c754-fcdb-537d-a43c-2ee568ba3ef9> a csvw:TableGroup ;
+    dct:title "Venues et sejours des patients"@fr ;
     csvw:table <table:da9d9d10-1afb-56e6-9773-4d05de54b044>,
         <table:f4f963c6-7ca6-51e2-9f1d-87edf57074a5> .
 
