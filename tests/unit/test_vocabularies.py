@@ -4,7 +4,9 @@ repli silencieux façon "NA"@en — voir mapping/vocabularies.py)."""
 from __future__ import annotations
 
 import pytest
+import yaml
 
+from dh_healthdcat import sp_definitions
 from dh_healthdcat.mapping import vocabularies as v
 from dh_healthdcat.model import ValidationIssue
 
@@ -207,6 +209,42 @@ def test_personal_data_resolves_to_existing_dpv_terms_under_the_release_8_prefix
         datahub_code_by_dpv_term.get(term, term): f"https://w3id.org/dpv/dpv-pd#{term}"
         for term in DPV_PERSONAL_DATA_TERMS
     }
+
+
+# Libellés HDH qui ne correspondaient pas au terme du DPV (#239), relus le 2026-12-22
+# contre les définitions du DPV PD 2.3 (`2.3/pd/pd.ttl`, dépôt w3c/dpv).
+CORRECTED_PERSONAL_DATA_LABELS = {
+    "Domicile": "Domicile (ex. : région ou pays)",
+    "Identifying": "Information identifiante (unique ou presque)",
+    "AccountIdentifier": "Identifiant de compte financier",
+    "PersonalDocuments": "Documents personnels (ex. : journal intime, carnets)",
+    "VehicalLicenseNumber": "Numéro d'immatriculation du véhicule",
+    "BirthPlace": "Lieu de naissance",
+    "PhysicalAddress": "Adresse physique (ex. : résidence)",
+    "OfficialID": "Identifiant ou document officiel (ex. : NIR, carte d'identité)",
+    "MedicalHealth": "Santé, état médical ou soins",
+    "Sexual": "Sexualité (dont orientation et vie sexuelles)",
+    "Gender": "Genre ou sexe",
+    "MaritalStatus": "Situation matrimoniale",
+    "CriminalConviction": "Condamnation pénale",
+}
+
+
+def test_corrected_personal_data_labels_describe_the_datahub_values():
+    # Contrôlés dans la définition à appliquer dans DataHub : un libellé faux y fait
+    # choisir une valeur pour une autre. Une resynchronisation HDH ne doit pas les écraser.
+    [definition] = [d for d in sp_definitions.definitions() if d.name == "personalData"]
+    allowed = sp_definitions.to_upsert(definition)["allowed_values"]
+    labels = {entry["value"]: entry["description"] for entry in allowed}
+    assert {code: labels[code] for code in CORRECTED_PERSONAL_DATA_LABELS} == (
+        CORRECTED_PERSONAL_DATA_LABELS
+    )
+
+
+def test_identifying_is_not_labelled_initials_in_english():
+    # Les libellés anglais ne sont pas chargés par `Vocabulary` : lus dans le fichier.
+    raw = yaml.safe_load((v.VOCAB_DIR / "PersonalData.yml").read_text(encoding="utf-8"))
+    assert raw["PersonalData"]["en"]["Identifying"] == "Identifying"
 
 
 # Codes de la Release 8, lus le 2026-12-22 dans `catalogue/publisher-type.rdf`, publié
