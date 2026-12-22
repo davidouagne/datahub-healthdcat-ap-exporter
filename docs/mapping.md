@@ -135,6 +135,8 @@ email ni URL et un échantillon sans `dcat:accessURL` (il est omis avec sa table
 Un jeu que rdflib refuse encore d'écrire (identifiant de DataProduct avec une espace, par
 exemple) est exclu avec une ERROR, même avec `--no-strict`. Avec `--split-per-dataset`, les
 caractères réservés de l'identifiant sont encodés dans le nom du fichier (`a?b` → `a%3Fb.ttl`).
+Si deux noms ne diffèrent que par la casse, seul le premier jeu est écrit et le second est
+signalé en échec : Windows et macOS confondraient les deux fichiers.
 
 ### Note — `dcat:theme`
 
