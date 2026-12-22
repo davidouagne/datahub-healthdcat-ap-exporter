@@ -35,7 +35,6 @@ from rdflib import Graph, URIRef
 
 from dh_healthdcat.emit.hdh_client import HdhClientError, HdhTarget
 from dh_healthdcat.emit.state import PushState
-from dh_healthdcat.emit.turtle import serialization_error
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
 from dh_healthdcat.reader.addresses import is_absolute_iri
@@ -142,12 +141,19 @@ def prepare(
 def _unwritable_reason(graph: Graph) -> str | None:
     """Pourquoi `graph` ne peut pas être écrit puis relu, ou None. rdflib
     n'écarte pas toutes les IRI invalides : avec un saut de ligne, il écrit un
-    N-Triples illisible, d'où le contrôle de chaque nœud en plus de l'essai."""
+    N-Triples illisible, d'où le contrôle de chaque nœud en plus de l'essai.
+
+    L'essai se fait en Turtle quel que soit le format demandé : le JSON-LD accepte
+    d'écrire une IRI invalide, que le destinataire ne saurait pas relire."""
 
     for node in graph.all_nodes():
         if isinstance(node, URIRef) and not is_absolute_iri(str(node)):
             return f"IRI invalide : {str(node)!r}"
-    return serialization_error(graph)
+    try:
+        graph.serialize(format="turtle", encoding="utf-8")
+    except Exception as exc:  # rdflib lève une `Exception` nue sur une IRI invalide
+        return str(exc)
+    return None
 
 
 def _assets_shared_outside_selection(
