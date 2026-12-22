@@ -94,7 +94,11 @@ def read_distribution(
     # un displayName sans extension et faisait systématiquement échouer la
     # détection de .ndjson/.csv/etc.
     technical_name = urns.dataset_name(dataset_urn)
-    title = (text_or_none(dp.name) if dp else None) or technical_name
+    title = (
+        (text_or_none(editable.name) if editable else None)
+        or (text_or_none(dp.name) if dp else None)
+        or technical_name
+    )
     report = dataset_report.about(dataset_urn, title)
     sps = SpReader(entity, report)
     description = (text_or_none(editable.description) if editable else None) or (

@@ -263,6 +263,42 @@ def test_missing_dataset_profile_is_not_an_issue():
     assert "dcat:byteSize" not in {i.rdf_property for i in issues}
 
 
+@pytest.mark.parametrize(
+    ("edited", "ingested", "expected"),
+    [
+        ("Patients hospitalisés", "Patient.ndjson", "Patients hospitalisés"),
+        (None, "Patient.ndjson", "Patient.ndjson"),
+        ("  ", "Patient.ndjson", "Patient.ndjson"),
+        ("Patients hospitalisés", " ", "Patients hospitalisés"),
+        (" ", " ", None),  # nom technique
+    ],
+)
+@pytest.mark.parametrize(
+    ("urn", "technical_name"),
+    [
+        (ASSET_URN, "sharing_layer_Patient.ndjson"),
+        (SAMPLE_URN, "sharing_layer_Patient_sample.ndjson"),
+    ],
+)
+def test_asset_title_edited_in_datahub_wins(urn, technical_name, edited, ingested, expected):
+    """#285 : titre de l'interface, sinon de l'ingestion, sinon nom technique."""
+
+    ctx = build_context()
+    ctx.graph.asset(urn).set_title(ingested)
+    ctx.graph.asset(urn).set_edited_title(edited)
+
+    dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
+
+    [asset] = [d for d in (*dataset.distributions, *dataset.samples) if d.source_urn == urn]
+    title = expected or technical_name
+    assert asset.title == title
+    # Le format vient du nom technique, et l'anomalie de repli cite l'asset par son titre.
+    assert asset.format_uri is not None
+    assert asset.format_uri.endswith("/JSON")
+    [issue] = [i for i in dataset.reading_issues if i.dataset_urn == urn]
+    assert issue.asset == title
+
+
 def test_modified_is_the_latest_distribution_modified():
     """#143 : dataProductProperties n'a pas de lastModified ; dct:modified du
     dcat:Dataset est la plus récente modification de ses distributions. Un
