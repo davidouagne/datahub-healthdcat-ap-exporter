@@ -30,9 +30,12 @@ from typing import Any, Protocol
 
 import httpx
 
+_EXCERPT_LENGTH = 200  # d'une réponse illisible, citée dans le message d'erreur
+
 
 class HdhClientError(Exception):
-    """Erreur HTTP côté HDH, avec assez de contexte pour agir sans relire le code."""
+    """Échec d'un appel au HDH (statut d'erreur, transport, réponse illisible),
+    avec assez de contexte pour agir sans relire le code."""
 
     def __init__(self, status_code: int, detail: str) -> None:
         self.status_code = status_code
@@ -99,8 +102,7 @@ class HdhClient:
             )
         )
         self._raise_for_status(response)
-        payload: dict[str, Any] = response.json()
-        return payload
+        return _json_object(response)
 
     def create_dataset(self, turtle: str) -> str:
         response = self._send(
@@ -112,8 +114,14 @@ class HdhClient:
             )
         )
         self._raise_for_status(response)
-        payload: dict[str, Any] = response.json()
-        return str(payload["id"])
+        try:
+            return _dataset_id(response)
+        except HdhClientError as exc:
+            raise HdhClientError(
+                exc.status_code,
+                f"{exc.detail} — le jeu a peut-être été créé : le vérifier dans le Catalogue "
+                "avant de relancer, sinon il risque d'être créé en double",
+            ) from exc
 
     def update_dataset(self, original_id: str, turtle: str) -> str:
         response = self._send(
@@ -126,8 +134,7 @@ class HdhClient:
             )
         )
         self._raise_for_status(response)
-        payload: dict[str, Any] = response.json()
-        return str(payload["id"])
+        return _dataset_id(response)
 
     def delete_dataset(self, dataset_id: str) -> None:
         response = self._send(
@@ -149,6 +156,31 @@ class HdhClient:
         if response.status_code == HTTPStatus.NOT_FOUND:
             raise HdhNotFoundError(response.status_code, detail)
         raise HdhClientError(response.status_code, detail)
+
+
+def _json_object(response: httpx.Response) -> dict[str, Any]:
+    """Corps d'une réponse de succès. Illisible (page HTML d'un proxy, corps vide…), il
+    donne une `HdhClientError` : toute autre exception arrêterait l'envoi du lot (#269)."""
+
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict):
+        raise _unreadable(response, "objet JSON attendu")
+    return payload
+
+
+def _dataset_id(response: httpx.Response) -> str:
+    dataset_id = _json_object(response).get("id")
+    if not isinstance(dataset_id, str) or not dataset_id.strip():
+        raise _unreadable(response, "« id » absent ou invalide")
+    return dataset_id
+
+
+def _unreadable(response: httpx.Response, reason: str) -> HdhClientError:
+    excerpt = response.text[:_EXCERPT_LENGTH]
+    return HdhClientError(response.status_code, f"réponse illisible, {reason} : {excerpt!r}")
 
 
 def _extract_detail(response: httpx.Response) -> str:

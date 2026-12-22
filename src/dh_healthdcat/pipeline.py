@@ -231,8 +231,8 @@ class Planned:
 
 @dataclass(frozen=True, slots=True)
 class PushFailed:
-    """Échec HDH (statut d'erreur ou de transport) sur ce jeu précis ; les
-    jeux suivants du lot ne sont pas affectés (story 13)."""
+    """Échec HDH (statut d'erreur, transport ou réponse illisible) sur ce jeu
+    précis ; les jeux suivants du lot ne sont pas affectés (story 13)."""
 
     urn: str
     dataset: HealthDataset

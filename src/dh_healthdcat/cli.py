@@ -467,7 +467,7 @@ def push_hdh(
     import os
 
     from dh_healthdcat.emit import state as state_module
-    from dh_healthdcat.emit.hdh_client import HdhClient, HdhClientError
+    from dh_healthdcat.emit.hdh_client import HdhAuthError, HdhClient, HdhClientError
 
     resolved = _resolve_target_or_exit(
         cli_url=hdh_url, cli_profile=profile, cli_config=config, cli_api_key_env=api_key_env
@@ -489,11 +489,12 @@ def push_hdh(
     try:
         who = client.whoami()
     except HdhClientError as exc:
-        typer.secho(
-            f"Clé API invalide ou rôle data-provider manquant : {exc}",
-            fg=typer.colors.RED,
-            err=True,
+        reason = (
+            "Clé API invalide ou rôle data-provider manquant"
+            if isinstance(exc, HdhAuthError)
+            else "Vérification de la clé API impossible"
         )
+        typer.secho(f"{reason} : {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
     profile_label = f" (profil {resolved.profile_name})" if resolved.profile_name else ""
     typer.echo(f"Connecté à {resolved.url}{profile_label} ({who}).")
