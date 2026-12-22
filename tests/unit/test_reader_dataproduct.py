@@ -550,6 +550,7 @@ def test_client_without_parent_field_emits_no_relation():
     l'attribut `parentDataProduct` du tout."""
 
     ctx = build_context()
+    ctx.graph.data_product().remove_parent_attribute()
     assert not ctx.graph.data_product().has_parent_attribute
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)

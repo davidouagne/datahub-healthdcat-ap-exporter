@@ -1,10 +1,12 @@
 """Double minimal de DataHub : un DataProduct entièrement renseigné, deux
 assets (une distribution, un échantillon), publisher et HDAB portés par des
 structured properties plates sur le DataProduct lui-même (pas de CorpGroup —
-voir reader/agents.py pour pourquoi). Reproduit la forme exacte de
-`get_entity_semityped()` avec des `SimpleNamespace` plutôt que les vraies
-classes `acryl-datahub` — suffisant puisque le reader n'accède qu'à des
-attributs, jamais au typage.
+voir reader/agents.py pour pourquoi).
+
+Les aspects sont faits avec les classes du client `acryl-datahub`, comme ceux que
+rend `get_entity_semityped()` : un attribut faux, ou renommé dans une version du
+client, fait échouer les tests (#287). Le constructeur de ces classes refuse un
+attribut inconnu, mais pas l'affectation : modifier un aspect par `_set`.
 
 Fixture partagée par les tests qui lisent DataHub : reader, pipeline, push et CLI.
 Un test adapte ce catalogue par `ctx.graph.data_product()` et `ctx.graph.asset(urn)`,
@@ -17,7 +19,11 @@ Pas de réseau, pas d'instance DataHub : conforme à P0-1/G3 (le mapping doit
 from __future__ import annotations
 
 import copy
-from types import SimpleNamespace as NS
+from importlib.metadata import version
+from types import SimpleNamespace
+from typing import Any
+
+from datahub.metadata import schema_classes as dh
 
 from dh_healthdcat import sp, sp_definitions
 from dh_healthdcat.reader.graph import PropertyDefinition, ReadContext
@@ -49,41 +55,90 @@ NONCONFORMING_DATAPRODUCT_URN = "urn:li:dataProduct:nonconforming"
 ALL_DATAPRODUCT_URNS = [DATAPRODUCT_URN, UNREADABLE_DATAPRODUCT_URN, NONCONFORMING_DATAPRODUCT_URN]
 
 
-def _sp(name: str, *values: str | float) -> NS:
-    return NS(propertyUrn=f"urn:li:structuredProperty:{name}", values=list(values))
+# Le client 1.7.0 ne connaît ni l'aspect `dataProducts` ni `parentDataProduct` ; un
+# client plus récent, si : là, leur absence doit faire échouer les tests.
+_CLIENT_1_7 = version("acryl-datahub").startswith("1.7.")
+
+_STAMP = dh.AuditStampClass(time=0, actor="urn:li:corpuser:test")
 
 
-def _member_of(*dataproduct_urns: str) -> NS:
+def _set(aspect: Any, **values: Any) -> None:
+    """Modifie des attributs d'un aspect, à condition que sa classe les déclare."""
+
+    for name, value in values.items():
+        assert hasattr(type(aspect), name), f"{type(aspect).__name__} n'a pas d'attribut {name!r}"
+        setattr(aspect, name, value)
+
+
+def _entity(*aspects: Any) -> dict[str, Any]:
+    """Aspects d'une entité, sous le nom que leur donne le client."""
+
+    return {aspect.get_aspect_name(): aspect for aspect in aspects}
+
+
+def _sp(name: str, *values: str | float) -> dh.StructuredPropertyValueAssignmentClass:
+    return dh.StructuredPropertyValueAssignmentClass(
+        propertyUrn=f"urn:li:structuredProperty:{name}", values=list(values)
+    )
+
+
+def _tags(*urns: str) -> dh.GlobalTagsClass:
+    return dh.GlobalTagsClass(tags=[dh.TagAssociationClass(tag=urn) for urn in urns])
+
+
+def _association(urn: str) -> dh.DataProductAssociationClass:
+    return dh.DataProductAssociationClass(destinationUrn=urn, outputPort=False)
+
+
+def _member_of(*dataproduct_urns: str) -> dict[str, Any]:
     """Aspect asset `dataProducts` (serveur 1.8+) : DataProducts dont l'asset est membre."""
 
-    return NS(dataProducts=[NS(destinationUrn=u, outputPort=False) for u in dataproduct_urns])
+    associations = [_association(urn) for urn in dataproduct_urns]
+    if _CLIENT_1_7:
+        return {"dataProducts": SimpleNamespace(dataProducts=associations)}
+    return _entity(dh.DataProductsClass(dataProducts=associations))
 
 
-def _entities() -> dict[str, dict]:
+def _column(path: str, description: str | None, *, key: bool = False) -> dh.SchemaFieldClass:
+    return dh.SchemaFieldClass(
+        fieldPath=path,
+        type=dh.SchemaFieldDataTypeClass(type=dh.StringTypeClass()),
+        nativeDataType="string",
+        description=description,
+        isPartOfKey=key,
+    )
+
+
+def _schema(*columns: dh.SchemaFieldClass) -> dh.SchemaMetadataClass:
+    return dh.SchemaMetadataClass(
+        schemaName="test",
+        platform="urn:li:dataPlatform:s3",
+        version=0,
+        hash="",
+        platformSchema=dh.OtherSchemaClass(rawSchema=""),
+        fields=list(columns),
+    )
+
+
+def _entities() -> dict[str, dict[str, Any]]:
     return {
-        DATAPRODUCT_URN: {
-            "dataProductProperties": NS(
+        DATAPRODUCT_URN: _entity(
+            dh.DataProductPropertiesClass(
                 name="Venues et sejours des patients",
                 description="Enregistrements de venues et sejours.",
-                assets=[
-                    NS(destinationUrn=ASSET_URN, outputPort=False),
-                    NS(destinationUrn=SAMPLE_URN, outputPort=False),
-                ],
-                externalUrl=None,
+                assets=[_association(ASSET_URN), _association(SAMPLE_URN)],
             ),
-            "ownership": NS(
+            dh.OwnershipClass(
                 owners=[
-                    NS(
-                        owner="urn:li:corpuser:antoine.sansegundo",
-                        typeUrn=None,
-                        type="TECHNICAL_OWNER",
+                    dh.OwnerClass(
+                        owner="urn:li:corpuser:antoine.sansegundo", type="TECHNICAL_OWNER"
                     )
                 ]
             ),
-            "globalTags": NS(tags=[NS(tag="urn:li:tag:aphp:access")]),
-            "glossaryTerms": NS(terms=[]),
-            "domains": NS(domains=["urn:li:domain:9306fe49bb1f70f491a712ff19b8d972"]),
-            "structuredProperties": NS(
+            _tags("urn:li:tag:aphp:access"),
+            dh.GlossaryTermsClass(terms=[], auditStamp=_STAMP),
+            dh.DomainsClass(domains=["urn:li:domain:9306fe49bb1f70f491a712ff19b8d972"]),
+            dh.StructuredPropertiesClass(
                 properties=[
                     _sp("healthdcatap.datasetType", "PERSONAL_DATA"),
                     _sp("healthdcatap.accessRights", "NON_PUBLIC"),
@@ -134,86 +189,67 @@ def _entities() -> dict[str, dict]:
                     _sp("healthdcatap.hdabEmail", "contact@health-data-hub.fr"),
                 ]
             ),
-        },
+        ),
         ASSET_URN: {
-            "datasetProperties": NS(
-                name="Patient.ndjson",
-                description="Ressources FHIR Patient",
-                externalUrl=None,
-                created=None,
-                lastModified=None,
+            **_entity(
+                dh.DatasetPropertiesClass(
+                    name="Patient.ndjson", description="Ressources FHIR Patient"
+                ),
+                _schema(
+                    _column("id", "Identifiant", key=True),
+                    _column("gender", "Sexe"),
+                ),
+                _tags(),
+                dh.StructuredPropertiesClass(
+                    properties=[
+                        _sp(
+                            "healthdcatap.accessUrl",
+                            "https://s3.aphp.fr/sharing-layer/Patient.ndjson",
+                        ),
+                        _sp("healthdcatap.distributionStatus", "COMPLETED"),
+                    ]
+                ),
             ),
-            "editableDatasetProperties": None,
-            "schemaMetadata": NS(
-                fields=[
-                    NS(
-                        fieldPath="id",
-                        nativeDataType="string",
-                        description="Identifiant",
-                        isPartOfKey=True,
-                    ),
-                    NS(
-                        fieldPath="gender",
-                        nativeDataType="string",
-                        description="Sexe",
-                        isPartOfKey=False,
-                    ),
-                ]
-            ),
-            "deprecation": None,
-            "dataProducts": _member_of(DATAPRODUCT_URN),
-            "globalTags": NS(tags=[]),
-            "structuredProperties": NS(
-                properties=[
-                    _sp(
-                        "healthdcatap.accessUrl",
-                        "https://s3.aphp.fr/sharing-layer/Patient.ndjson",
-                    ),
-                    _sp("healthdcatap.distributionStatus", "COMPLETED"),
-                ]
-            ),
+            **_member_of(DATAPRODUCT_URN),
         },
         SAMPLE_URN: {
-            "datasetProperties": NS(
-                name="Patient_sample.ndjson",
-                description="Echantillon FHIR Patient",
-                externalUrl=None,
-                created=None,
-                lastModified=None,
+            **_entity(
+                dh.DatasetPropertiesClass(
+                    name="Patient_sample.ndjson", description="Echantillon FHIR Patient"
+                ),
+                _schema(),
+                _tags("urn:li:tag:dcat:sample"),
+                dh.StructuredPropertiesClass(
+                    properties=[
+                        _sp(
+                            "healthdcatap.accessUrl",
+                            "https://s3.aphp.fr/sharing-layer/Patient_sample.ndjson",
+                        )
+                    ]
+                ),
             ),
-            "editableDatasetProperties": None,
-            "schemaMetadata": NS(fields=[]),
-            "deprecation": None,
-            "dataProducts": _member_of(DATAPRODUCT_URN),
-            "globalTags": NS(tags=[NS(tag="urn:li:tag:dcat:sample")]),
-            "structuredProperties": NS(
-                properties=[
-                    _sp(
-                        "healthdcatap.accessUrl",
-                        "https://s3.aphp.fr/sharing-layer/Patient_sample.ndjson",
-                    )
-                ]
-            ),
+            **_member_of(DATAPRODUCT_URN),
         },
-        UNREADABLE_DATAPRODUCT_URN: {
-            "dataProductProperties": None,
-        },
-        NONCONFORMING_DATAPRODUCT_URN: {
-            "dataProductProperties": NS(
+        UNREADABLE_DATAPRODUCT_URN: {},
+        NONCONFORMING_DATAPRODUCT_URN: _entity(
+            dh.DataProductPropertiesClass(
                 name="DataProduct en cours de peuplement",
                 description="Squelette sans propriétés HealthDCAT-AP renseignées.",
                 assets=[],
-                externalUrl=None,
             ),
-        },
+        ),
     }
+
+
+def _profile(size: int) -> dh.DatasetProfileClass:
+    return dh.DatasetProfileClass(timestampMillis=0, sizeInBytes=size)
 
 
 # Profil (aspect timeseries datasetProfile) : renseigné uniquement pour
 # ASSET_URN (la distribution), pas SAMPLE_URN — un adms:sample n'exige pas
 # dcat:byteSize, inutile de lui en fournir un pour que les tests restent
 # significatifs sur ce point.
-_PROFILES = {ASSET_URN: NS(sizeInBytes=123456)}
+_PROFILES = {ASSET_URN: _profile(123456)}
 
 
 class _RequestedAspects(dict):
@@ -239,6 +275,11 @@ class _FakeEntity:
     def __init__(self, aspects: dict) -> None:
         self._aspects = aspects
 
+    def _put(self, aspect: Any) -> None:
+        """Ajoute ou remplace un aspect."""
+
+        self._aspects.update(_entity(aspect))
+
     def set_sp(self, name: str, *values: str | float) -> None:
         """Remplace les valeurs de la SP de nom local `name` ; sans valeur, la retire."""
 
@@ -249,86 +290,113 @@ class _FakeEntity:
             properties.append(assignment)
 
 
+class _PropertiesWithoutParent(dh.DataProductPropertiesClass):
+    """`dataProductProperties` tel que le client 1.7.0 le déclare."""
+
+    parentDataProduct = property()  # sans lecture : AttributeError, comme un attribut absent
+
+
 class FakeDataProduct(_FakeEntity):
     @property
-    def _properties(self) -> NS:
+    def _properties(self) -> Any:
         return self._aspects["dataProductProperties"]
 
     def set_title(self, title: str) -> None:
-        self._properties.name = title
+        _set(self._properties, name=title)
 
     def set_description(self, description: str | None) -> None:
-        self._properties.description = description
+        _set(self._properties, description=description)
 
     def set_documentation(self, *, external_url: str | None, links: list[str]) -> None:
-        self._properties.externalUrl = external_url
-        self._aspects["institutionalMemory"] = NS(
-            elements=[NS(url=url, description="doc") for url in links]
+        _set(self._properties, externalUrl=external_url)
+        self._put(
+            dh.InstitutionalMemoryClass(
+                elements=[
+                    dh.InstitutionalMemoryMetadataClass(
+                        url=url, description="doc", createStamp=_STAMP
+                    )
+                    for url in links
+                ]
+            )
         )
 
     def set_tags(self, *urns: str) -> None:
-        self._aspects["globalTags"] = NS(tags=[NS(tag=urn) for urn in urns])
+        self._put(_tags(*urns))
 
     def set_glossary_terms(self, *urns: str) -> None:
-        self._aspects["glossaryTerms"] = NS(terms=[NS(urn=urn) for urn in urns])
+        self._put(
+            dh.GlossaryTermsClass(
+                terms=[dh.GlossaryTermAssociationClass(urn=urn) for urn in urns], auditStamp=_STAMP
+            )
+        )
 
     def set_parent(self, urn: str | None) -> None:
-        self._properties.parentDataProduct = urn
+        if _CLIENT_1_7:
+            self._properties.parentDataProduct = urn
+        else:
+            _set(self._properties, parentDataProduct=urn)
+
+    def remove_parent_attribute(self) -> None:
+        """Attribut `parentDataProduct` absent, comme avec le client 1.7.0."""
+
+        self._properties.__class__ = _PropertiesWithoutParent
 
     @property
     def has_parent_attribute(self) -> bool:
-        """Faux tant que `set_parent` n'a pas été appelé, comme avec le client 1.7.0."""
-
         return hasattr(self._properties, "parentDataProduct")
 
     def add_asset(self, urn: str) -> None:
-        self._properties.assets.append(NS(destinationUrn=urn, outputPort=False))
+        self._properties.assets.append(_association(urn))
 
     def set_output_ports(self, *urns: str) -> None:
         """Ces assets, et eux seuls, sont des output ports."""
 
         for association in self._properties.assets:
-            association.outputPort = association.destinationUrn in urns
+            _set(association, outputPort=association.destinationUrn in urns)
 
     def replace_asset(self, old_urn: str, new_urn: str) -> None:
         for association in self._properties.assets:
             if association.destinationUrn == old_urn:
-                association.destinationUrn = new_urn
+                _set(association, destinationUrn=new_urn)
 
 
 class FakeAsset(_FakeEntity):
-    def _edited_properties(self) -> NS:
+    @property
+    def _properties(self) -> Any:
+        return self._aspects["datasetProperties"]
+
+    @property
+    def _edited_properties(self) -> Any:
         """Propriétés saisies dans l'interface DataHub, vides au départ."""
 
-        if self._aspects["editableDatasetProperties"] is None:
-            self._aspects["editableDatasetProperties"] = NS(description=None, name=None)
-        return self._aspects["editableDatasetProperties"]
+        aspect_class = dh.EditableDatasetPropertiesClass
+        return self._aspects.setdefault(aspect_class.get_aspect_name(), aspect_class())
 
     def set_title(self, title: str) -> None:
-        self._aspects["datasetProperties"].name = title
+        _set(self._properties, name=title)
 
     def set_edited_title(self, title: str | None) -> None:
         """Titre saisi dans l'interface."""
 
-        self._edited_properties().name = title
+        _set(self._edited_properties, name=title)
 
     def set_external_url(self, url: str) -> None:
-        self._aspects["datasetProperties"].externalUrl = url
+        _set(self._properties, externalUrl=url)
 
     def set_descriptions(self, *, ingested: str | None, edited: str | None) -> None:
         """Description de l'ingestion, et celle saisie dans l'interface."""
 
-        self._aspects["datasetProperties"].description = ingested
-        self._edited_properties().description = edited
+        _set(self._properties, description=ingested)
+        _set(self._edited_properties, description=edited)
 
     def set_created(self, millis: int) -> None:
-        self._aspects["datasetProperties"].created = NS(time=millis)
+        _set(self._properties, created=dh.TimeStampClass(time=millis))
 
     def set_last_modified(self, millis: int) -> None:
-        self._aspects["datasetProperties"].lastModified = NS(time=millis)
+        _set(self._properties, lastModified=dh.TimeStampClass(time=millis))
 
     def clear_sps(self) -> None:
-        self._aspects["structuredProperties"] = NS(properties=[])
+        self._put(dh.StructuredPropertiesClass(properties=[]))
 
     def set_columns(
         self,
@@ -338,21 +406,21 @@ class FakeAsset(_FakeEntity):
         """Colonnes et leur description : celle de l'ingestion, puis celles saisies dans
         l'interface (None : aspect absent)."""
 
-        self._aspects["schemaMetadata"] = NS(
-            fields=[
-                NS(fieldPath=path, description=text, nativeDataType="string", isPartOfKey=False)
-                for path, text in ingested.items()
-            ]
-        )
+        self._put(_schema(*(_column(path, text) for path, text in ingested.items())))
         if edited is not None:
-            self._aspects["editableSchemaMetadata"] = NS(
-                editableSchemaFieldInfo=[NS(fieldPath=p, description=text) for p, text in edited]
+            self._put(
+                dh.EditableSchemaMetadataClass(
+                    editableSchemaFieldInfo=[
+                        dh.EditableSchemaFieldInfoClass(fieldPath=path, description=text)
+                        for path, text in edited
+                    ]
+                )
             )
 
     def add_membership(self, dataproduct_urn: str) -> None:
         """L'aspect `dataProducts` de l'asset cite aussi ce DataProduct."""
 
-        self._aspects["dataProducts"].dataProducts.extend(_member_of(dataproduct_urn).dataProducts)
+        self._aspects["dataProducts"].dataProducts.append(_association(dataproduct_urn))
 
     def remove_memberships(self) -> None:
         """Aspect `dataProducts` absent, comme sur un serveur 1.7."""
@@ -414,10 +482,12 @@ class FakeGraph:
     def set_size(self, size: int, urn: str = ASSET_URN) -> None:
         """Taille en octets du profil de l'asset."""
 
-        self._profiles[urn] = NS(sizeInBytes=size)
+        self._profiles[urn] = _profile(size)
 
     def add_glossary_term(self, urn: str, label: str) -> None:
-        self._entities[urn] = {"glossaryTermInfo": NS(name=label)}
+        self._entities[urn] = _entity(
+            dh.GlossaryTermInfoClass(definition="", termSource="INTERNAL", name=label)
+        )
 
     def get_entity_semityped(self, urn: str, aspects: list[str] | None = None) -> dict:
         """Comme DataHub, ne renvoie que les aspects demandés : un aspect lu
