@@ -84,6 +84,18 @@
     csvw:name "id" ;
     csvw:title "id" .
 
+<column:734ba037-63d7-5bea-b126-044fb8480559> a csvw:Column ;
+    dct:description "Ville de résidence"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "[version=2.0].[type=struct].[type=struct].adresse.[type=string].ville" ;
+    csvw:title "adresse.ville" .
+
+<column:b1aa8fc3-8065-5744-b98c-bf83b7010782> a csvw:Column ;
+    dct:description "Ville de résidence"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "[version=2.0].[type=struct].[type=struct].adresse.[type=string].ville" ;
+    csvw:title "adresse.ville" .
+
 <contact:acfd3fee-b7ab-5f9e-acff-9561f79510d2> a vcard:Kind ;
     vcard:fn "Contact" ;
     vcard:hasEmail <mailto:aide@example.org> ;
@@ -188,14 +200,16 @@ dpvpd:Age a dpv:PersonalData .
 <table:3ecf0cb9-01c0-5587-b9ee-e36e9c557680> a csvw:Table ;
     dct:title "patients" ;
     csvw:column <column:01b46220-fde0-5300-947c-ae4e659899b1>,
-        <column:1c5643db-2a86-5443-9b14-52a733cc605e> ;
+        <column:1c5643db-2a86-5443-9b14-52a733cc605e>,
+        <column:734ba037-63d7-5bea-b126-044fb8480559> ;
     csvw:primaryKey "id" ;
     csvw:url <https://data.example.org/patients> .
 
 <table:812486a9-ea42-5d0e-87cb-4fc90898c304> a csvw:Table ;
     dct:title "patients_echantillon" ;
     csvw:column <column:0f912067-04d0-5843-8896-ae1c53f079a6>,
-        <column:509a4b34-7425-5386-86b8-47dd74a86887> ;
+        <column:509a4b34-7425-5386-86b8-47dd74a86887>,
+        <column:b1aa8fc3-8065-5744-b98c-bf83b7010782> ;
     csvw:primaryKey "id" ;
     csvw:url <https://data.example.org/patients_echantillon> .
 

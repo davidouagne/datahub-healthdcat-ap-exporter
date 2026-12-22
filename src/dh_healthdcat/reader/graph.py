@@ -25,6 +25,7 @@ réseau, et cantonne ici toute adaptation entre versions DataHub (ADR-0004 §4).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
@@ -152,6 +153,7 @@ ASPECTS_READ: dict[str, tuple[str, ...]] = {
         "datasetProperties",
         "editableDatasetProperties",
         "schemaMetadata",
+        "editableSchemaMetadata",
         "deprecation",
         "globalTags",
         "structuredProperties",
@@ -174,6 +176,23 @@ def data_products_of(entity: SemitypedEntity) -> tuple[str, ...]:
     aspect = entity.get("dataProducts")
     associations = getattr(aspect, "dataProducts", None) or ()
     return tuple(a.destinationUrn for a in associations)
+
+
+# Annotations d'un `fieldPath` v2 : `[version=2.0]`, `[key=True]`, `[type=…]`.
+_V2_ANNOTATION = re.compile(r"\[(?:version|key|type)=[^\]]*\]\.?")
+
+
+def readable_field_path(field_path: str) -> str:
+    """`fieldPath` v2 → chemin lisible (`[version=2.0]…adresse.[type=string].ville`
+    → `adresse.ville`). Un autre chemin est inchangé, comme un chemin v2 qui ne
+    nomme aucun champ. Deux colonnes peuvent avoir le même chemin lisible.
+
+    Ne passe pas par `get_simple_field_path_from_v2_field_path` d'acryl-datahub,
+    qui perd les noms finissant par `]` (`adresse.codes[0]` → `adresse`)."""
+
+    if not field_path.startswith("[version=2.0]"):
+        return field_path
+    return _V2_ANNOTATION.sub("", field_path).strip(".") or field_path
 
 
 def parent_data_product(properties: Any) -> str | None:

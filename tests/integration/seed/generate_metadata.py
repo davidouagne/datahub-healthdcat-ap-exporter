@@ -21,6 +21,8 @@ from datahub.metadata.schema_classes import (
     DatasetProfileClass,
     DatasetPropertiesClass,
     DomainPropertiesClass,
+    EditableSchemaFieldInfoClass,
+    EditableSchemaMetadataClass,
     GlobalTagsClass,
     OtherSchemaClass,
     SchemaFieldClass,
@@ -57,7 +59,9 @@ def _sps(**values: str | float | list[str | float]) -> StructuredPropertiesClass
     return StructuredPropertiesClass(properties=assignments)
 
 
-def _dataset(urn: str, name: str, description: str) -> list[MetadataChangeProposalWrapper]:
+def _dataset(
+    urn: str, name: str, description: str, extra_fields: tuple[SchemaFieldClass, ...] = ()
+) -> list[MetadataChangeProposalWrapper]:
     return [
         MetadataChangeProposalWrapper(
             entityUrn=urn,
@@ -92,6 +96,7 @@ def _dataset(urn: str, name: str, description: str) -> list[MetadataChangePropos
                         nativeDataType="string",
                         description="Sexe",
                     ),
+                    *extra_fields,
                 ],
             ),
         ),
@@ -104,7 +109,31 @@ def build() -> list[MetadataChangeProposalWrapper]:
             entityUrn=DOMAIN_URN,
             aspect=DomainPropertiesClass(name="Contrôle Docker dh-healthdcat"),
         ),
-        *_dataset(ASSET_URN, "Patient.ndjson", "Ressources FHIR Patient"),
+        # `birthDate` : décrite seulement dans l'interface DataHub (#241).
+        *_dataset(
+            ASSET_URN,
+            "Patient.ndjson",
+            "Ressources FHIR Patient",
+            (
+                SchemaFieldClass(
+                    fieldPath="birthDate",
+                    type=SchemaFieldDataTypeClass(type=StringTypeClass()),
+                    nativeDataType="string",
+                ),
+            ),
+        ),
+        MetadataChangeProposalWrapper(
+            entityUrn=ASSET_URN,
+            aspect=EditableSchemaMetadataClass(
+                editableSchemaFieldInfo=[
+                    EditableSchemaFieldInfoClass(
+                        fieldPath="birthDate", description="Date de naissance"
+                    )
+                ],
+                created=AuditStampClass(time=CREATED_MS, actor=ACTOR),
+                lastModified=AuditStampClass(time=MODIFIED_MS, actor=ACTOR),
+            ),
+        ),
         MetadataChangeProposalWrapper(
             entityUrn=ASSET_URN,
             aspect=_sps(
@@ -116,7 +145,7 @@ def build() -> list[MetadataChangeProposalWrapper]:
         MetadataChangeProposalWrapper(
             entityUrn=ASSET_URN,
             aspect=DatasetProfileClass(
-                timestampMillis=MODIFIED_MS, rowCount=1000, columnCount=2, sizeInBytes=123456
+                timestampMillis=MODIFIED_MS, rowCount=1000, columnCount=3, sizeInBytes=123456
             ),
         ),
         *_dataset(SAMPLE_URN, "Patient_sample.ndjson", "Echantillon FHIR Patient"),

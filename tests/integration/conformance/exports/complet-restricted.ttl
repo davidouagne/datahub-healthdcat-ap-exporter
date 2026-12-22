@@ -66,6 +66,12 @@
     csvw:name "sexe" ;
     csvw:title "sexe" .
 
+<column:17314a2f-d546-5e6f-bdcf-b821b14b870f> a csvw:Column ;
+    dct:description "Ville de résidence"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "[version=2.0].[type=struct].[type=struct].adresse.[type=string].ville" ;
+    csvw:title "adresse.ville" .
+
 <column:2186aa6d-e769-577b-80ea-fe662ca9041f> a csvw:Column ;
     dct:description "Identifiant"@fr ;
     csvw:datatype "string" ;
@@ -77,6 +83,12 @@
     csvw:datatype "string" ;
     csvw:name "id" ;
     csvw:title "id" .
+
+<column:e002ecbe-640a-5c95-8e4f-cc2c0175a5e9> a csvw:Column ;
+    dct:description "Ville de résidence"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "[version=2.0].[type=struct].[type=struct].adresse.[type=string].ville" ;
+    csvw:title "adresse.ville" .
 
 <column:e5acf195-8b4d-5446-9396-630b3aaf4dfa> a csvw:Column ;
     dct:description "sexe" ;
@@ -188,6 +200,7 @@ dpvpd:Age a dpv:PersonalData .
 <table:a0884f5d-344a-5884-8edc-bb6bdbc7e97a> a csvw:Table ;
     dct:title "patients_echantillon" ;
     csvw:column <column:2186aa6d-e769-577b-80ea-fe662ca9041f>,
+        <column:e002ecbe-640a-5c95-8e4f-cc2c0175a5e9>,
         <column:e5acf195-8b4d-5446-9396-630b3aaf4dfa> ;
     csvw:primaryKey "id" ;
     csvw:url <https://data.example.org/patients_echantillon> .
@@ -195,6 +208,7 @@ dpvpd:Age a dpv:PersonalData .
 <table:c60a6960-b1d2-54db-a58a-e63a6ff48e90> a csvw:Table ;
     dct:title "patients" ;
     csvw:column <column:01ffecf2-f658-5c9f-b781-7847ffda5132>,
+        <column:17314a2f-d546-5e6f-bdcf-b821b14b870f>,
         <column:47dee076-031f-5382-a81a-c5092faae60d> ;
     csvw:primaryKey "id" ;
     csvw:url <https://data.example.org/patients> .

@@ -207,8 +207,10 @@ def _add_table(
     `dcat:Dataset` : `mapping/dataset.py` regroupe le nœud renvoyé ici sous un
     `csvw:TableGroup` porté par `healthdcatap:hasVariables`.
 
-    La description d'une colonne est obligatoire en Release 8 : à défaut, son nom
-    en tient lieu, avec un seul WARNING par table (#222)."""
+    La description d'une colonne est obligatoire en Release 8 : à défaut, son titre
+    en tient lieu, avec un seul WARNING par table (#222). Le titre est lisible mais
+    peut se répéter ; l'IRI du nœud, `csvw:name` et `csvw:primaryKey` viennent donc
+    du nom brut (#241)."""
 
     table_node = node_uri("table", str(distribution_node))
     graph.add((table_node, RDF.type, CSVW.Table))
@@ -225,11 +227,12 @@ def _add_table(
         graph.add((table_node, CSVW.column, column_node))
         graph.add((column_node, RDF.type, CSVW.Column))
         graph.add((column_node, CSVW.name, Literal(column.name)))
+        title = column.title or column.name
         # Pas `CSVW.title` : ce serait la méthode `str.title`.
-        graph.add((column_node, CSVW["title"], Literal(column.name)))
+        graph.add((column_node, CSVW["title"], Literal(title)))
         graph.add((column_node, CSVW.datatype, Literal(column.datatype)))
         description = (
-            Literal(column.description, lang="fr") if column.description else Literal(column.name)
+            Literal(column.description, lang="fr") if column.description else Literal(title)
         )
         graph.add((column_node, DCT.description, description))
 
@@ -240,9 +243,10 @@ def _add_table(
                 dataset_name=dataset_name,
                 dataset_urn=distribution.source_urn,
                 rdf_property="csvw:column / dct:description",
-                datahub_field=f"schemaMetadata.fields[].description (Dataset {table.title})",
+                datahub_field="editableSchemaMetadata.editableSchemaFieldInfo[].description "
+                f"ou schemaMetadata.fields[].description (Dataset {table.title})",
                 message=f"{undescribed} colonne(s) sur {len(table.columns)} sans description, "
-                "remplacée par le nom de la colonne",
+                "remplacée par le titre de la colonne",
             )
         )
 

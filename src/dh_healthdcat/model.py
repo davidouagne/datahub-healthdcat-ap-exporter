@@ -57,10 +57,11 @@ class Agent:
 class Column:
     """csvw:Column."""
 
-    name: str
+    name: str  # `fieldPath` DataHub brut, unique dans la table
     description: str | None
     datatype: str  # ex. "string", "integer" — vocabulaire csvw
     is_primary_key: bool = False
+    title: str | None = None  # nom lisible, pas forcément unique ; à défaut `name`
 
 
 @dataclass(frozen=True, slots=True)

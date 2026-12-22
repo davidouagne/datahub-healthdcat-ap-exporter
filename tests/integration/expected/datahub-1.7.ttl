@@ -55,6 +55,12 @@
         dpvpd:Identifying ;
     dpv:hasPurpose <purpose:5fdc253d-a384-5f9f-aa59-abc9fc9eabe3> .
 
+<column:19c95e7f-8752-5b99-a675-4e8c8969e9f7> a csvw:Column ;
+    dct:description "Date de naissance"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "birthDate" ;
+    csvw:title "birthDate" .
+
 <column:8b718cc1-fdb3-541b-ad66-9d095d096c5d> a csvw:Column ;
     dct:description "Identifiant"@fr ;
     csvw:datatype "string" ;
@@ -161,7 +167,8 @@ dpvpd:Identifying a dpv:PersonalData .
 
 <table:da9d9d10-1afb-56e6-9773-4d05de54b044> a csvw:Table ;
     dct:title "Patient.ndjson" ;
-    csvw:column <column:ceb67f31-0f78-5bd2-b36c-5c278f8dc07c>,
+    csvw:column <column:19c95e7f-8752-5b99-a675-4e8c8969e9f7>,
+        <column:ceb67f31-0f78-5bd2-b36c-5c278f8dc07c>,
         <column:e561c30b-3f57-5459-8975-70e81ecb3324> ;
     csvw:primaryKey "id" ;
     csvw:url <https://s3.example.org/dhhc-verify/Patient.ndjson> .

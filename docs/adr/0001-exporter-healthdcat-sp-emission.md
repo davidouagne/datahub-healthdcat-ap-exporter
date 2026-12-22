@@ -28,7 +28,8 @@ Conséquences (écarts R7 résiduels, voir _Reporté_) :
   isolation (`targetClass`), pas via `hasVariables`, et R7 n'est pas dans le CI ;
 - `:CSVWColumnShape` (R7) exige `dct:description` par colonne ; l'exporteur ne l'émet que
   si la colonne en porte une dans `schemaMetadata`. *Réglé le 2026-12-22 (#222) : à défaut,
-  le nom de la colonne, avec un WARNING.*
+  le titre de la colonne, avec un WARNING. Celle saisie dans l'interface
+  (`editableSchemaMetadata`) est lue aussi, en priorité (#241).*
 
 ## 2. Politique d'URI `dct:conformsTo` / `referenceSpecification`
 
