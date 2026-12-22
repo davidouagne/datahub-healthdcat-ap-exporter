@@ -469,6 +469,22 @@ def test_parent_data_product_is_linked_by_a_direct_relation():
     assert validate_graph(graph).conforms is True
 
 
+def test_id_containing_a_colon_is_kept_whole_for_the_dataset_and_its_children():
+    """#268 : le lien vers le parent reste égal au dct:identifier du parent (ADR-0006 §4)."""
+
+    ctx = build_context()
+    parent_urn = "urn:li:dataProduct:cardio:venues"
+    ctx.graph.copy_data_product(parent_urn, title="Venues en cardiologie")
+    ctx.graph.data_product().set_parent(parent_urn)
+
+    parent = read_data_product(ctx, parent_urn, base_uri=BASE_URI)
+    child = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
+
+    assert parent.dataset_id == "cardio:venues"
+    assert parent.identifier == "https://example.org/dataset/cardio:venues"
+    assert child.parent_iri == "https://example.org/dataset/cardio:venues"
+
+
 def test_no_parent_emits_no_relation():
     ctx = build_context()
     ctx.graph.data_product().set_parent(None)
