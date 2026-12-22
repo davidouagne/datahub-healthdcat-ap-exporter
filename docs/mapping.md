@@ -21,7 +21,8 @@ voir `docs/research/datahub-1.8-dataproduct.md`, § 3 (#194).
 Un asset membre de plusieurs DataProducts reçoit une distribution distincte
 dans chacun, avec un WARNING :
 
-- partage entre deux DataProducts sélectionnés : sur le second (#144) ;
+- partage entre deux DataProducts sélectionnés : sur le second (#144), sauf si le
+  premier est exclu de l'export (#286) ;
 - partage avec un DataProduct hors sélection : d'après l'aspect asset
   `dataProducts` (serveur 1.8+, absent en 1.7 : rien n'est signalé), #189.
 

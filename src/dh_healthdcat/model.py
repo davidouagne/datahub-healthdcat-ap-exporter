@@ -256,9 +256,15 @@ class HealthDataset:
         return tuple(sample for sample in self.samples if sample.access_url)
 
     @property
+    def exported_assets(self) -> tuple[Distribution, ...]:
+        """Assets émis : les distributions, puis les échantillons complets."""
+
+        return (*self.distributions, *self.exported_samples)
+
+    @property
     def has_structured_data(self) -> bool:
         """healthdcatap:hasStructuredData — `true` ssi au moins un asset
         émis (distribution ou échantillon) porte un schéma, c.-à-d. une `Table`
         dérivée de `schemaMetadata` par le reader."""
 
-        return any(d.table is not None for d in (*self.distributions, *self.exported_samples))
+        return any(d.table is not None for d in self.exported_assets)
