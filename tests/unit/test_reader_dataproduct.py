@@ -12,7 +12,7 @@ import pytest
 from rdflib import XSD, Literal, URIRef
 
 from dh_healthdcat.mapping.dataset import map_dataset
-from dh_healthdcat.mapping.namespaces import DCAT, DCT, FOAF, HEALTHDCATAP
+from dh_healthdcat.mapping.namespaces import ADMS, DCAT, DCT, FOAF, HEALTHDCATAP
 from dh_healthdcat.model import Severity, has_errors
 from dh_healthdcat.reader.dataproduct import read_data_product
 from dh_healthdcat.validate.shacl import validate_graph
@@ -174,6 +174,30 @@ def test_distribution_status_is_resolved_to_publications_office_uri():
         distribution.status_uri
         == "http://publications.europa.eu/resource/authority/distribution-status/COMPLETED"
     )
+
+
+@pytest.mark.parametrize(
+    ("deprecated", "entered", "expected"),
+    [
+        pytest.param(True, ["COMPLETED"], "WITHDRAWN", id="déprécié, statut saisi"),
+        pytest.param(True, [], "WITHDRAWN", id="déprécié, sans statut"),
+        pytest.param(False, ["COMPLETED"], "COMPLETED", id="dépréciation annulée"),
+    ],
+)
+def test_deprecation_overrides_the_entered_distribution_status(deprecated, entered, expected):
+    """#291 : la dépréciation DataHub l'emporte sur `distributionStatus`."""
+
+    ctx = build_context()
+    asset = ctx.graph.asset()
+    asset.set_sp("distributionStatus", *entered)
+    asset.set_deprecated(deprecated)
+
+    graph = map_dataset(read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)).graph
+
+    [distribution] = graph.objects(None, DCAT.distribution)
+    assert list(graph.objects(distribution, ADMS.status)) == [
+        URIRef(f"http://publications.europa.eu/resource/authority/distribution-status/{expected}")
+    ]
 
 
 def test_type_coercion_warns_but_does_not_fail():
