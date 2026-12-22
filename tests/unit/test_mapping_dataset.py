@@ -68,6 +68,7 @@ def _fully_conformant_dataset() -> HealthDataset:
         title="Echantillon Patient",
         is_sample=True,
         access_url="https://s3.aphp.fr/sharing-layer/Patient.sample.ndjson",
+        applicable_legislation=dist.applicable_legislation,
         source_urn="urn:li:dataset:(urn:li:dataPlatform:s3,sharing_layer_Patient_sample.ndjson,PROD)",
         table=table,
     )
@@ -81,6 +82,7 @@ def _fully_conformant_dataset() -> HealthDataset:
         keywords=("EDS", "ORBIS"),
         theme=(v.DATA_THEME_HEALTH,),
         dataset_type=v.DATASET_TYPE.resolve("PERSONAL_DATA"),
+        dataset_type_label=v.DATASET_TYPE.label("PERSONAL_DATA"),
         access_rights=v.ACCESS_RIGHTS.resolve("NON_PUBLIC"),
         applicable_legislation=(
             v.APPLICABLE_REGULATIONS.resolve("COMMISSION IMPLEMENTING REGULATION (EU) 2023/138"),
@@ -118,7 +120,6 @@ def _with_every_cited_resource() -> HealthDataset:
     (dist,) = dataset.distributions
     return replace(
         dataset,
-        dataset_type_label="Données personnelles",
         conforms_to=(v.REFERENCE_SPECIFICATION.resolve("HL7-FHIR-R4"),),
         coding_system=(v.CODING_SYSTEM.resolve("SNOMED-CT"),),
         legal_basis=(v.LEGAL_BASIS.resolve("eu-gdpr:A9-2-j"),),
@@ -348,9 +349,8 @@ def test_issued_is_emitted_as_xsd_date_not_datetime():
 
 
 def test_distribution_requires_stricter_fields_than_sample():
-    """:healthDistribution_Shape n'impose byteSize/format/rights/applicableLegislation
-    qu'aux dcat:distribution, pas aux adms:sample — un sample avec seule une
-    accessURL doit rester valide."""
+    """byteSize/format/rights ne sont exigés que d'une dcat:distribution, pas d'un
+    adms:sample."""
 
     dataset = _fully_conformant_dataset()
     # Retire les champs stricts de la distribution mais garde le sample minimal.

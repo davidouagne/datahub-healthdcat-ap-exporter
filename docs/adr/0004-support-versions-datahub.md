@@ -22,7 +22,8 @@ supportées est une promesse faite à des utilisateurs dont on ignore les serveu
 
 3. **Contrôle Docker local, pas en CI.** Une mineure se vérifie avec
    `scripts/verify-datahub-version.sh <version>` : serveur en Docker, seed minimal propre au
-   dépôt (outils natifs `acryl-datahub` seulement), export, sensitivity shape, puis
+   dépôt (outils natifs `acryl-datahub` seulement), export, validation embarquée (la
+   sensitivity shape jusqu'à #221), puis
    comparaison par isomorphisme RDF à une référence commitée. En CI, seule une matrice de
    tests unitaires `lowest-direct` / `highest` (doubles de test) vérifie la surface cliente.
    Les patchs restent en auto-merge.

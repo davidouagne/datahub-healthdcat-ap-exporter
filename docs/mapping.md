@@ -1,10 +1,8 @@
 # Mapping DataHub ↔ HealthDCAT-AP
 
 Documentation vivante du mapping implémenté par `src/dh_healthdcat/`. Reflète
-le code réel, vérifié par `pyshacl` contre les shapes réelles du HDH
-(`shapes/ehds/hdap-validator-sensitivity-shape.ttl`, copie, sauf les règles
-adaptées à la Release 8 (`docs/research/hdh-healthdcat-ap-gaps.md`), de
-`hdh/catalogue-de-metadonnees/api/shacl-validator/validator/resources/ehds/shapes/hdap-validator-sensitivity-shape.ttl`).
+le code réel, vérifié par les règles officielles de HealthDCAT-AP Release 8
+(`src/dh_healthdcat/validate/release8/`, ADR-0007).
 
 ## Principe
 
@@ -33,8 +31,12 @@ Alignés sur `queries.yaml:prefixes_ttl` côté HDH. `DCT` est un alias de
 
 ## Correspondance DataProduct → `dcat:Dataset`
 
-`M` = obligatoire (SHACL `sh:Violation`, `minCount ≥ 1`) · `R` = recommandé, non
-vérifié par le SHACL de base · `⚙️` = dérivé/calculé, pas une saisie.
+`M` = obligatoire pour l'exporteur : son absence exclut le jeu · `R` = recommandé ·
+`⚙️` = dérivé/calculé, pas une saisie.
+
+Les champs `M` viennent des règles du HDH, plus strictes que la Release 8. Celle-ci
+n'exige par exemple ni `dct:spatial`, ni `adms:sample`, ni `dcat:byteSize`, et
+n'impose `dct:provenance` qu'aux jeux `NON_PUBLIC` (comparé le 2026-12-22, #221).
 
 | Propriété | | Source DataHub | Module |
 |---|---|---|---|
@@ -129,9 +131,9 @@ n'est nécessaire tant qu'aucun besoin de thème secondaire n'est identifié.
 
 ## Correspondance Dataset DataHub → `dcat:Distribution` / `adms:sample`
 
-`:healthDistribution_Shape` (étend `:Distribution_Shape`) n'impose ses
-exigences renforcées **qu'aux `dcat:distribution`** — un `adms:sample` reste
-valide avec la seule `dcat:accessURL`.
+Un `adms:sample` n'a besoin que d'une `dcat:accessURL` et de
+`dcatap:applicableLegislation`, que la Release 8 exige aussi pour lui. Les autres
+champs `M` ne valent que pour les `dcat:distribution`.
 
 | Propriété | Distribution | Sample | Source |
 |---|---|---|---|
@@ -139,7 +141,7 @@ valide avec la seule `dcat:accessURL`.
 | `dcat:byteSize` (`xsd:nonNegativeInteger`) | M, =1 | — | `datasetProfile.sizeInBytes` (aspect **timeseries**, lu via `ReadContext.get_dataset_profile` → `graph.get_latest_timeseries_value`) |
 | `dct:format` | M, =1 | — | `healthdcatap.distributionFormat`, sinon déduit de l'extension du **nom technique** du dataset (jamais du displayName, qui ne la porte pas) |
 | `dct:rights` (nœud `dct:RightsStatement`, pas un littéral direct — exigé `sh:BlankNodeOrIRI`) | M, =1 | — | texte de `healthdcatap.license` du DataProduct, URI ou texte libre |
-| `dcatap:applicableLegislation` | M | — | hérité du DataProduct si l'asset n'en a pas |
+| `dcatap:applicableLegislation` | M | M | hérité du DataProduct |
 | `dct:title` / `dct:description` | | | `datasetProperties.name`/`.description`, fusion `editableDatasetProperties` |
 | `adms:status` | | | `healthdcatap.distributionStatus` → `DistributionStatus` ; `deprecation.deprecated` écrase en `WITHDRAWN` |
 | `csvw:Table` → `csvw:column` | | | `schemaMetadata.fields` ; `csvw:name` = `fieldPath` brut ; `csvw:title` = chemin lisible (`adresse.ville` pour une colonne imbriquée) ; `dct:description` = description saisie dans l'interface (`editableSchemaMetadata`), sinon celle de l'ingestion (`schemaMetadata`). Obligatoire en Release 8 : à défaut, le titre de la colonne, avec un WARNING par table (#222, #241) |
@@ -193,7 +195,7 @@ détail exact.
 | Sujet | Portée | Priorité |
 |---|---|---|
 | `healthdcatap:analytics` | Non exporté | P2 |
-| `locn:address` (pays du HDAB) | `Agent.country` est lu et résolu mais jamais câblé dans `mapping/agent.py` (non exigé par le SHACL) | P2 |
+| `locn:address` (pays du HDAB) | `Agent.country` est lu et résolu mais jamais câblé dans `mapping/agent.py` (non exigé par la Release 8) | P2 |
 | `prov:qualifiedAttribution` (dataController/dataProcessor) | Propriétés existantes non reprises, pas d'équivalent HealthDCAT-AP direct | P2 |
 | `dqv:hasQualityAnnotation` | Entités `ASSERTION` (quality-layer) non lues | P2 |
 | `healthdcatap.publishingFrequency` allowedValue `IRREGULAR` | Le vocabulaire HDH `Frequency` attend `IRREG` — écart détecté par `resolve_or_warn` (dégradé en avertissement, pas d'échec) | à corriger dans `assets.yml` |

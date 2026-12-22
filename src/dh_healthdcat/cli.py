@@ -352,7 +352,10 @@ def validate(
         help="Format RDF (turtle|json-ld|n-triples). Déduit de l'extension si omis.",
     ),
 ) -> None:
-    """Valide un graphe RDF contre les shapes SHACL du HDH, indépendamment de DataHub.
+    """Valide un graphe RDF avec les règles officielles de HealthDCAT-AP Release 8.
+
+    Sans DataHub, sans réseau et sans Docker. Chaque jeu est validé avec le profil de
+    son dct:accessRights (PUBLIC, RESTRICTED ou NON_PUBLIC).
 
     Utile pour un fichier .ttl obtenu autrement qu'via `export-file` (édité à
     la main, produit par un autre outil, récupéré du HDH...)."""
@@ -372,7 +375,8 @@ def validate(
 
     result = validate_graph(graph)
     if result.conforms:
-        typer.secho(f"Conforme ({len(graph)} triplets).", fg=typer.colors.GREEN)
+        typer.secho(result.report_text, fg=typer.colors.GREEN)
+        typer.echo(f"{len(graph)} triplets lus.")
         return
 
     typer.secho("Non conforme :", fg=typer.colors.RED, err=True)

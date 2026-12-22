@@ -65,16 +65,17 @@ _Avoid_: organisme d'accès, autorité EHDS
 
 ### Profils & validation
 
-**Sensitivity shape**:
-`shapes/ehds/hdap-validator-sensitivity-shape.ttl` — la shape SHACL qu'applique le
-validateur du Catalogue HDH (profil EHDS données sensibles). Encore utilisée par la
-validation embarquée et les tests, elle ne prouve pas la conformité (ADR-0007).
-_Avoid_: shape HDH, fichier SHACL, validateur
+**Validation embarquée**:
+Le contrôle SHACL fait par l'exporteur avant tout envoi et par `dh-healthdcat validate`,
+sans réseau ni Docker, avec les règles du validateur officiel. Elle doit relever les mêmes
+violations que lui, sans le remplacer comme arbitre (ADR-0007). Avant #221, elle appliquait
+la « sensitivity shape » du HDH, retirée depuis.
+_Avoid_: sensitivity shape, shape HDH, validation SHACL locale
 
 **Validateur officiel**:
 Le validateur HealthData@EU de la Commission européenne, exécuté avec la configuration
 publiée pour la release cible. Seul arbitre de la conformité d'un export (ADR-0007).
-_Avoid_: validateur HDH, pyshacl, validateur SHACL (ambigu)
+_Avoid_: validateur HDH, pyshacl, validateur SHACL (ambigu), validation embarquée
 
 **Release cible**:
 La version de HealthDCAT-AP que l'exporteur vise : la **Release 8** (projet de spécification

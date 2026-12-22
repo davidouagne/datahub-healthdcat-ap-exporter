@@ -164,4 +164,33 @@ def test_les_trois_profils_sont_valides_par_defaut() -> None:
     profiles = {ov.select_profile(path.read_text(encoding="utf-8")) for path in files}
 
     assert profiles == {"public", "restricted", "non-public"}
-    assert {ov.REFERENCE_DIR, ov.COMPLETE_DIR} == {path.parent for path in files}
+    assert {path.parent for path in files} == {
+        ov.REFERENCE_DIR,
+        ov.COMPLETE_DIR,
+        ov.NON_CONFORMING_DIR,
+    }
+
+
+def test_desaccord_de_la_validation_embarquee_signale_dans_les_deux_sens() -> None:
+    turtle = _dataset("PUBLIC").replace(" .\n", " ; a <http://www.w3.org/ns/dcat#Dataset> .\n")
+    embedded = ov.violations(ov.validate_graph(Graph().parse(data=turtle)).report)
+    assert embedded
+    assert ov.compare_embedded(turtle, embedded) == []
+
+    [missed] = ov.compare_embedded(turtle, embedded + Counter({TITLE: 1}))
+    assert missed.startswith("violation manquée par la validation embarquée (1)")
+
+    first = next(iter(embedded))
+    [extra] = ov.compare_embedded(turtle, embedded - Counter({first: 1}))
+    assert extra.startswith("violation relevée par la validation embarquée seule (1)")
+
+
+def test_export_non_conforme_sans_violation_ne_prouve_rien(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ov.example_path(tmp_path).write_text(_dataset("NON_PUBLIC"), encoding="utf-8")
+    monkeypatch.setattr(ov, "request_report", lambda *args: _report())
+    monkeypatch.setattr(ov, "compare_embedded", lambda *args: [])
+    export = ov.NON_CONFORMING_DIR / "vide.ttl"
+    assert ov.main(["check", str(tmp_path), "http://validateur", str(export)]) == 1
+    assert "ne prouve plus rien" in capsys.readouterr().out

@@ -6,7 +6,7 @@ rend testables sans instance DataHub et sans réseau (voir tests/fixtures/).
 
 Toute valeur `Optional` correspond à un champ HealthDCAT-AP non obligatoire ou
 non renseigné dans DataHub — c'est au mapping de décider si son absence est
-tolérable (cf. shapes/ehds/hdap-validator-sensitivity-shape.ttl) et de le
+tolérable (docs/mapping.md) et de le
 signaler via `ValidationIssue`.
 """
 
@@ -76,10 +76,9 @@ class Table:
 class Distribution:
     """dcat:Distribution ou adms:sample selon `is_sample`.
 
-    Le SHACL HDH exige, pour une distribution (pas un sample) :
-    dcat:byteSize (=1, nonNegativeInteger), dct:format (=1), dct:rights (=1),
-    dcatap:applicableLegislation (≥1) — voir :healthDistribution_Shape.
-    Ces exigences supplémentaires ne s'appliquent PAS aux adms:sample.
+    L'exporteur exige, pour une distribution (pas un sample) :
+    dcat:byteSize (=1, nonNegativeInteger), dct:format (=1), dct:rights (=1).
+    dcatap:applicableLegislation (≥1) vaut pour les deux.
     """
 
     node_id: str  # UUID stable pour <distribution:{id}> / <sample:{id}>

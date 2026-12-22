@@ -139,7 +139,7 @@ jobs:
       - name: Fumée CLI (dh-healthdcat --help)
         run: .venv-wheel/bin/dh-healthdcat --help
 
-      - name: Fumée données embarquées (vocabulaires + shapes SHACL)
+      - name: Fumée données embarquées (vocabulaires + règles SHACL)
         run: |
           .venv-wheel/bin/python -c "
           from rdflib import Graph
@@ -149,12 +149,13 @@ jobs:
           # Échoue si mapping/vocab/AccessRights.yml n'a pas été empaqueté.
           assert ACCESS_RIGHTS.resolve('PUBLIC').startswith('http://publications.europa.eu/')
 
-          # Échoue si validate/shapes/hdap-validator-sensitivity-shape.ttl
-          # n'a pas été empaqueté (pyshacl ne trouverait aucune shape à charger).
-          result = validate_graph(Graph())
-          assert result.conforms
-          print('Données embarquées (vocab + shapes SHACL) chargées avec succès.')
+          # Échoue si validate/release8/rules n'a pas été empaqueté : sans règle,
+          # un graphe vide passerait.
+          assert not validate_graph(Graph()).conforms
+          print('Données embarquées (vocabulaires + règles SHACL) chargées avec succès.')
           "
+          # Échoue si validate/release8/vocabularies.json n'a pas été empaqueté.
+          .venv-wheel/bin/dh-healthdcat validate tests/integration/conformance/exports/complet-public.ttl
 
   ci-status:
     name: CI status

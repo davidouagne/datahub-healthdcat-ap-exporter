@@ -108,6 +108,6 @@ réécrit. `dct:relation`, `dct:isPartOf` et `dcat:inSeries` y sont perdus ;
   description, assets). L'évolution est suivie sur #146 et #147, pas sur le dépôt frère.
 - Dans le catalogue HDH, le lien vers le parent est perdu depuis #222. Avant, il
   apparaissait comme une relation vers un « service » dont l'URL est celle du parent.
-- La validation SHACL locale (shape sensibilité) continue de s'appliquer : un Data Product
+- La validation embarquée continue de s'appliquer : un Data Product
   dont tous les ports sont des échantillons n'a aucune `dcat:distribution`, signalé comme
   aujourd'hui.

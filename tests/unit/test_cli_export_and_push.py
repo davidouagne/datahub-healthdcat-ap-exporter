@@ -21,6 +21,7 @@ from tests.fixtures.fake_datahub import (
     NONCONFORMING_DATAPRODUCT_URN,
     build_context,
 )
+from tests.fixtures.full_dataset import export
 
 runner = CliRunner()
 
@@ -186,13 +187,24 @@ def test_export_file_no_match_exits_1_and_writes_nothing(tmp_path, monkeypatch):
 
 
 def test_validate_conformant_file_exits_0(tmp_path):
-    path = tmp_path / "empty.ttl"
-    path.write_text("# graphe vide : conforme trivialement\n", encoding="utf-8")
+    path = tmp_path / "complet.ttl"
+    export("PUBLIC").serialize(path, format="turtle")
 
     result = runner.invoke(cli_module.app, ["validate", str(path)])
 
-    assert result.exit_code == 0
-    assert "Conforme" in result.output
+    assert result.exit_code == 0, result.output
+    assert "Conforme à HealthDCAT-AP Release 8" in result.output
+    assert "avertissement(s), non bloquant(s)" in result.output
+
+
+def test_validate_empty_file_exits_1(tmp_path):
+    path = tmp_path / "vide.ttl"
+    path.write_text("# aucun jeu de données\n", encoding="utf-8")
+
+    result = runner.invoke(cli_module.app, ["validate", str(path)])
+
+    assert result.exit_code == 1
+    assert "dcat:Dataset" in result.output
 
 
 def test_validate_nonconformant_file_exits_1(tmp_path):

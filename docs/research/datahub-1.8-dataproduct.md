@@ -88,7 +88,7 @@ faux aspect. Indépendant de la version.
 
 ## 2. Nouveaux alignements possibles
 
-Termes vérifiés dans `shapes/ehds/hdap-validator-sensitivity-shape.ttl`.
+Termes vérifiés dans `shapes/ehds/hdap-validator-sensitivity-shape.ttl` (retirée depuis, #221).
 
 | Source DataHub | Dispo | Cible HealthDCAT-AP | Contrainte SHACL | Remarque |
 |---|---|---|---|---|

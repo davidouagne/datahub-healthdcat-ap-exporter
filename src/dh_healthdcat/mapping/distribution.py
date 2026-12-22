@@ -1,15 +1,12 @@
 """dcat:Distribution / adms:sample / csvw:Table → triples RDF.
 
-Contraintes SHACL (shapes/ehds/hdap-validator-sensitivity-shape.ttl) :
+Contraintes :
 
-- `:Distribution_Shape` (base, s'applique aussi aux adms:sample) :
-  dcat:accessURL ≥1 (BlankNodeOrIRI).
-- `:healthDistribution_Shape` (dcat:distribution UNIQUEMENT, pas les samples) :
-  étend Distribution_Shape avec dcatap:applicableLegislation ≥1 IRI,
+- Release 8, dcat:distribution et adms:sample : dcat:accessURL ≥1,
+  dcatap:applicableLegislation ≥1 IRI.
+- HDH, en plus, pour une dcat:distribution seulement :
   dcat:byteSize =1 xsd:nonNegativeInteger, dct:format =1, dct:rights =1.
-  → un adms:sample n'a donc besoin que d'une dcat:accessURL pour être valide ;
-    un dcat:distribution a des exigences bien plus strictes.
-- `:CSVWTableShape` : dct:title ≥1, csvw:column ≥1.
+- `:CSVWTable_Shape` : dct:title ≥1, csvw:column ≥1.
 - `:CSVWColumnShape` (Release 8, #222) : csvw:name =1, csvw:title ≥1,
   dct:description ≥1, csvw:datatype =1.
 """
@@ -147,8 +144,10 @@ def _add_distribution_rights(graph: Graph, node: URIRef, rights: str) -> None:
 def _check_health_distribution_required(
     distribution: Distribution, dataset_name: str, issues: list[ValidationIssue]
 ) -> None:
-    """:healthDistribution_Shape impose applicableLegislation / byteSize /
-    format / rights aux `dcat:distribution` seulement, pas aux `adms:sample`."""
+    """applicableLegislation / byteSize / format / rights d'une `dcat:distribution`.
+
+    La Release 8 exige applicableLegislation d'un `adms:sample` aussi. Comme elle est
+    héritée du DataProduct, l'erreur de celui-ci suffit."""
 
     urn = dataset_urn_or_source(distribution)
     if not distribution.applicable_legislation:
