@@ -9,7 +9,7 @@ import socket
 from pathlib import Path
 
 import pytest
-from rdflib import DCAT, DCTERMS, RDF, SH, Graph, URIRef
+from rdflib import DCAT, DCTERMS, RDF, SH, XSD, Graph, Literal, URIRef
 from rdflib.compare import isomorphic, to_isomorphic
 
 from dh_healthdcat.mapping.namespaces import HEALTHDCATAP
@@ -83,6 +83,35 @@ def test_validated_graph_is_left_unchanged():
     validate_graph(graph)
 
     assert to_isomorphic(graph) == before
+
+
+def _with_number_of_records(value: float) -> Graph:
+    """Export complet, avec ce nombre construit comme le mapping le ferait."""
+
+    graph = export("NON_PUBLIC")
+    literal = Literal(value, datatype=XSD.nonNegativeInteger)
+    graph.set((_dataset(graph), HEALTHDCATAP.numberOfRecords, literal))
+    return graph
+
+
+@pytest.mark.parametrize("value", [-5, 1.5])
+def test_ill_typed_literal_is_refused_in_memory_as_in_the_written_file(value):
+    """#281 : rdflib ne contrôle pas un littéral construit depuis une valeur Python."""
+
+    graph = _with_number_of_records(value)
+    before = to_isomorphic(graph)
+
+    in_memory = validate_graph(graph)
+    written = validate_graph(Graph().parse(data=graph.serialize(format="turtle")))
+
+    assert not in_memory.conforms
+    assert _paths(in_memory.report) == {HEALTHDCATAP.numberOfRecords}
+    assert in_memory.report_text == written.report_text
+    assert to_isomorphic(graph) == before
+
+
+def test_well_typed_literal_built_from_a_python_value_is_accepted():
+    assert validate_graph(_with_number_of_records(5)).conforms
 
 
 def test_validation_does_not_use_the_network(monkeypatch):

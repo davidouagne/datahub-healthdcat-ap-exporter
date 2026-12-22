@@ -103,15 +103,29 @@ def load_vocabularies() -> _Vocabularies:
     return _Vocabularies(concepts, frozenset(raw["schemes"]), instances, subclasses)
 
 
+def _type_checked(node: Node) -> Node:
+    """`node`, dont rdflib a contrôlé la valeur si c'est un littéral typé.
+
+    Il ne contrôle pas un littéral construit depuis une valeur Python, comme
+    `Literal(-5, datatype=XSD.nonNegativeInteger)` : `ill_typed` reste à None et
+    pyshacl l'accepte. Reconstruit depuis son texte, il est contrôlé (#281)."""
+
+    if isinstance(node, Literal) and node.datatype is not None and node.ill_typed is None:
+        return Literal(str(node), datatype=node.datatype)
+    return node
+
+
 def with_vocabularies(data: Graph) -> Graph:
     """Copie de `data`, avec ce que les vocabulaires officiels disent des nœuds cités.
+    La valeur de ses littéraux typés est contrôlée, comme à la lecture d'un fichier.
 
     Un concept officiel a toujours un libellé, et un vocabulaire un titre ; ils ne
     sont pas embarqués, le code et l'URI en tiennent lieu."""
 
     vocabularies = load_vocabularies()
     merged = Graph()
-    merged += data
+    for subject, predicate, value in data:
+        merged.add((subject, predicate, _type_checked(value)))
     merged += vocabularies.subclasses
     cited = {n for n in data.all_nodes() if isinstance(n, URIRef)}
     schemes = {n for n in cited if str(n) in vocabularies.schemes}
