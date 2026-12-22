@@ -12,6 +12,7 @@ from typing import Any
 
 from dh_healthdcat.mapping import vocabularies as v
 from dh_healthdcat.model import Column, Distribution, IssueReport, Table
+from dh_healthdcat.reader import urns
 from dh_healthdcat.reader.addresses import absolute_iri_or_warn
 from dh_healthdcat.reader.graph import (
     ReadContext,
@@ -20,8 +21,6 @@ from dh_healthdcat.reader.graph import (
     readable_field_path,
 )
 from dh_healthdcat.reader.props import SpReader
-
-SAMPLE_TAG_URN = "urn:li:tag:dcat:sample"
 
 
 def _millis_to_datetime(millis: int | None) -> datetime | None:
@@ -35,7 +34,7 @@ def is_sample_asset(ctx: ReadContext, dataset_urn: str) -> bool:
     tags = entity.get("globalTags")
     if tags is None:
         return False
-    return any(t.tag == SAMPLE_TAG_URN for t in tags.tags)
+    return any(urns.is_sample_tag(t.tag) for t in tags.tags)
 
 
 def _infer_format_code(dataset_name: str) -> str | None:
@@ -102,7 +101,7 @@ def read_distribution(
     # trouvé en testant contre une instance DataHub réelle, où `dp.name` était
     # un displayName sans extension et faisait systématiquement échouer la
     # détection de .ndjson/.csv/etc.
-    technical_name = dataset_urn.rsplit(",", 2)[-2] if "," in dataset_urn else dataset_urn
+    technical_name = urns.dataset_name(dataset_urn)
     title = dp.name if dp and dp.name else technical_name
     report = dataset_report.about(dataset_urn, title)
     sps = SpReader(entity, report)

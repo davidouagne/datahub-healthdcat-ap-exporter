@@ -50,7 +50,7 @@ class TestBuildSelectionQuery:
 
     def test_short_names_are_normalized_to_urns(self):
         # "eds" (pas une URN complète) : DataHub exige urn:li:tag:..., voir
-        # normalize_tag/normalize_domain — appliqués avant construction du filtre.
+        # reader/urns.py (tag_urn, domain_urn) — appliqués avant construction du filtre.
         query = build_selection_query(domains=["Biologie"], tags=["eds"])
         assert query.domains == ("urn:li:domain:Biologie",)
         assert query.tags == ("urn:li:tag:eds",)

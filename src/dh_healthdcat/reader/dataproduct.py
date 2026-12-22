@@ -20,23 +20,17 @@ from dh_healthdcat.mapping.vocabularies import UnknownVocabularyValueError
 from dh_healthdcat.model import Distribution, HealthDataset, IssueReport, PeriodOfTime
 from dh_healthdcat.reader import agents as agents_reader
 from dh_healthdcat.reader import dataset as dataset_reader
+from dh_healthdcat.reader import urns
 from dh_healthdcat.reader.addresses import absolute_iri_or_warn
 from dh_healthdcat.reader.graph import ReadContext, SemitypedEntity, parent_data_product
-from dh_healthdcat.reader.props import STRUCTURED_PROPERTY_PREFIX, SpReader
-
-DATAPRODUCT_URN_PREFIX = "urn:li:dataProduct:"
-DATASET_URN_PREFIX = "urn:li:dataset:"
-
-
-def _dataset_id_from_urn(urn: str) -> str:
-    return urn.rsplit(":", 1)[-1]
+from dh_healthdcat.reader.props import SpReader
 
 
 def _stable_iri(base_uri: str, dataproduct_urn: str) -> str:
     """IRI stable d'un DataProduct, `{base_uri}/dataset/{id}` : son
     dct:identifier, et la cible des liens vers lui (ADR-0006 §4)."""
 
-    return f"{base_uri}/dataset/{_dataset_id_from_urn(dataproduct_urn)}"
+    return f"{base_uri}/dataset/{urns.last_segment(dataproduct_urn)}"
 
 
 def _read_parent_iri(dp: Any, base_uri: str, report: IssueReport) -> str | None:
@@ -49,7 +43,7 @@ def _read_parent_iri(dp: Any, base_uri: str, report: IssueReport) -> str | None:
     if not parent_urn:
         return None
     field = "dataProductProperties.parentDataProduct"
-    if parent_urn.startswith(DATAPRODUCT_URN_PREFIX):
+    if urns.is_data_product(parent_urn):
         return absolute_iri_or_warn(
             _stable_iri(base_uri, parent_urn),
             report,
@@ -77,7 +71,7 @@ def _warn_undeclared_properties(
         return
     known = ctx.property_definitions
     for assignment in aspect.properties:
-        qualified_name = assignment.propertyUrn.removeprefix(STRUCTURED_PROPERTY_PREFIX)
+        qualified_name = urns.structured_property_name(assignment.propertyUrn)
         if qualified_name not in known:
             report.warn(
                 "(référentiel)",
@@ -148,16 +142,13 @@ def _read_keywords(ctx: ReadContext, entity: SemitypedEntity) -> list[str]:
     keywords: list[str] = []
     tags = entity.get("globalTags")
     if tags:
-        for t in tags.tags:
-            local = t.tag.rsplit(":", 1)[-1]
-            if local not in ("dcat:sample",):
-                keywords.append(local)
+        keywords += [urns.last_segment(t.tag) for t in tags.tags]
     glossary = entity.get("glossaryTerms")
     if glossary:
         for term in glossary.terms:
             term_entity = ctx.get_entity(term.urn)
             info = term_entity.get("glossaryTermInfo")
-            keywords.append(info.name if info and info.name else term.urn.rsplit(":", 1)[-1])
+            keywords.append(info.name if info and info.name else urns.last_segment(term.urn))
     return keywords
 
 
@@ -227,7 +218,7 @@ def _read_assets(
     distributions: list[Distribution] = []
     samples: list[Distribution] = []
     for association in associations:
-        is_dataset = association.destinationUrn.startswith(DATASET_URN_PREFIX)
+        is_dataset = urns.is_dataset(association.destinationUrn)
         if (
             has_ports
             and not association.outputPort
@@ -262,7 +253,7 @@ def read_data_product(
             "— DataProduct invalide ou introuvable"
         )
 
-    dataset_id = _dataset_id_from_urn(dataproduct_urn)
+    dataset_id = urns.last_segment(dataproduct_urn)
     title = dp.name
     description = dp.description or ""
     report = IssueReport(title, dataproduct_urn, [])
