@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace as NS
-
 import pytest
 from rdflib import URIRef
 
@@ -30,16 +28,8 @@ def _prepare(asset_urn: str, *, declared: str | None = None, new_urn: str = TABL
     """Remplace un asset du jeu, par défaut par une table au nom sans extension."""
 
     ctx = build_context()
-    entities = ctx.graph._entities
-    entities[new_urn] = asset_entity = entities.pop(asset_urn)
-    for asset in entities[DATAPRODUCT_URN]["dataProductProperties"].assets:
-        if asset.destinationUrn == asset_urn:
-            asset.destinationUrn = new_urn
-    format_urn = f"urn:li:structuredProperty:{sp.qualified('distributionFormat')}"
-    properties = asset_entity["structuredProperties"].properties
-    properties[:] = [p for p in properties if p.propertyUrn != format_urn]
-    if declared:
-        properties.append(NS(propertyUrn=format_urn, values=[declared]))
+    asset = ctx.graph.rename_asset(asset_urn, new_urn)
+    asset.set_sp("distributionFormat", *([declared] if declared else []))
     [outcome] = prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI)
     return outcome
 
@@ -51,7 +41,6 @@ def _format_warnings(outcome) -> list[str]:
         if i.severity is Severity.WARNING
         and i.dataset_urn == TABLE_URN
         and i.datahub_field.startswith(sp.qualified("distributionFormat"))
-        and i.rdf_property != "(référentiel)"
     ]
 
 

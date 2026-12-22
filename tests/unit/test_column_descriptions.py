@@ -4,8 +4,6 @@ l'interface DataHub (`editableSchemaMetadata`) prime sur celle de l'ingestion
 
 from __future__ import annotations
 
-from types import SimpleNamespace as NS
-
 import pytest
 from rdflib import Graph, Literal
 from rdflib.namespace import DCTERMS, RDF
@@ -24,17 +22,7 @@ def _export(ingested: dict[str, str | None], edited: list[tuple[str, str | None]
     descriptions de l'ingestion, puis de l'interface (None : aspect absent)."""
 
     ctx = build_context()
-    entity = ctx.graph._entities[ASSET_URN]
-    entity["schemaMetadata"] = NS(
-        fields=[
-            NS(fieldPath=path, description=text, nativeDataType="string", isPartOfKey=False)
-            for path, text in ingested.items()
-        ]
-    )
-    if edited is not None:
-        entity["editableSchemaMetadata"] = NS(
-            editableSchemaFieldInfo=[NS(fieldPath=p, description=text) for p, text in edited]
-        )
+    ctx.graph.asset(ASSET_URN).set_columns(ingested, edited)
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
     return dataset, dataset_to_graph(dataset)
 
