@@ -44,7 +44,7 @@ def _distribution(name: str, *, is_sample: bool) -> Distribution:
         description="Fichier CSV",
         access_url=f"https://data.example.org/{name}",
         download_url=f"https://data.example.org/{name}.csv",
-        format_uri=v.FILE_TYPE.resolve("CSV"),
+        format_uri=v.load("FileType").resolve("CSV"),
         media_type_uri="http://www.iana.org/assignments/media-types/text/csv",
         byte_size=123456,
         rights="https://example.org/licence",

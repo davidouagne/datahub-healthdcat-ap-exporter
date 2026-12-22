@@ -56,7 +56,7 @@ def _fully_conformant_dataset() -> HealthDataset:
         is_sample=False,
         access_url="https://s3.aphp.fr/sharing-layer/Patient.ndjson",
         byte_size=123456,
-        format_uri=v.FILE_TYPE.resolve("JSON"),
+        format_uri=v.load("FileType").resolve("JSON"),
         rights="Usage restreint EDS",
         license="https://eds.aphp.fr/licence",
         applicable_legislation=(

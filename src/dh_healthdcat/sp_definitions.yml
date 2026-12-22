@@ -3,16 +3,20 @@
 # ajoute celui de `sp.py` et génère les valeurs autorisées à partir du
 # vocabulaire nommé (`mapping/vocab/<vocabulary>.yml`), sauf s'il admet aussi
 # des URI (`accepted_uris`). Le reader traduit les codes avec ce même vocabulaire.
+# `rdf_property` est la propriété qui porte directement la valeur, citée dans les
+# avertissements ; elle n'est pas écrite dans le fichier destiné à DataHub.
 # Reprises du registre AP-HP (datahub-data-gov-registry, 2026-09-21).
 
 # --- Identification --------------------------------------------------------
 - name: acronym
+  rdf_property: dct:alternative
   display_name: "Acronyme"
   description: "dct:alternative"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: datasetType
+  rdf_property: dct:type
   display_name: "Type de jeu de données"
   description: "dct:type — vocabulaire EU Publications Office dataset-type"
   type: string
@@ -20,6 +24,7 @@
   entity_types: [dataProduct]
   vocabulary: DatasetType
 - name: healthCategory
+  rdf_property: healthdcatap:healthCategory
   display_name: "Catégorie de données de santé"
   description: "healthdcatap:healthCategory — vocabulaire EHDS (17 catégories, Annexe II du règlement EHDS)"
   type: string
@@ -27,6 +32,7 @@
   entity_types: [dataProduct]
   vocabulary: HealthCategories
 - name: healthTheme
+  rdf_property: healthdcatap:healthTheme
   display_name: "Thème de santé"
   description: "healthdcatap:healthTheme — vocabulaire EHDS"
   type: string
@@ -34,18 +40,21 @@
   entity_types: [dataProduct]
   vocabulary: HealthTheme
 - name: isReferencedBy
+  rdf_property: dct:isReferencedBy
   display_name: "Référencé par"
   description: "dct:isReferencedBy — URI absolue de publication associée (un DOI nu doit être préfixé https://doi.org/)"
   type: string
   cardinality: MULTIPLE
   entity_types: [dataProduct]
 - name: issued
+  rdf_property: dct:issued
   display_name: "Date de publication"
   description: "dct:issued"
   type: date
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: language
+  rdf_property: dct:language
   display_name: "Langue"
   description: "dct:language — vocabulaire EU Publications Office"
   type: string
@@ -53,8 +62,9 @@
   entity_types: [dataProduct]
   vocabulary: PublicationsEuropAuthorityLanguage
 - name: publishingFrequency
+  rdf_property: dct:accrualPeriodicity
   display_name: "Fréquence de mise à jour"
-  description: "dcat:accrualPeriodicity — valeurs EU Publications Office"
+  description: "dct:accrualPeriodicity — valeurs EU Publications Office"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
@@ -62,48 +72,56 @@
 
 # --- Couverture ------------------------------------------------------------
 - name: maxTypicalAge
+  rdf_property: healthdcatap:maxTypicalAge
   display_name: "Âge maximal typique (années)"
   description: "healthdcatap:maxTypicalAge — entier positif"
   type: number
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: minTypicalAge
+  rdf_property: healthdcatap:minTypicalAge
   display_name: "Âge minimal typique (années)"
   description: "healthdcatap:minTypicalAge — entier positif"
   type: number
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: numberOfRecords
+  rdf_property: healthdcatap:numberOfRecords
   display_name: "Nombre d'enregistrements"
   description: "healthdcatap:numberOfRecords — entier positif"
   type: number
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: numberOfUniqueIndividuals
+  rdf_property: healthdcatap:numberOfUniqueIndividuals
   display_name: "Nombre d'individus uniques"
   description: "healthdcatap:numberOfUniqueIndividuals — entier positif"
   type: number
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: populationCoverage
+  rdf_property: healthdcatap:populationCoverage
   display_name: "Couverture de population"
   description: "healthdcatap:populationCoverage — description de la population couverte par le jeu de données"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: spatialCoverage
+  rdf_property: dct:spatial
   display_name: "Couverture géographique"
   description: "dct:spatial — URI absolue (GeoNames https://sws.geonames.org/…, NAL EU country / place) ou code pays du vocabulaire EU Publications Office country, pas un libellé régional nu"
   type: string
   cardinality: MULTIPLE
   entity_types: [dataProduct]
 - name: temporalCoverageEnd
+  rdf_property: dcat:endDate
   display_name: "Fin de couverture temporelle"
   description: "dct:temporal / dcat:endDate"
   type: date
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: temporalCoverageStart
+  rdf_property: dcat:startDate
   display_name: "Début de couverture temporelle"
   description: "dct:temporal / dcat:startDate"
   type: date
@@ -112,6 +130,7 @@
 
 # --- Cadre légal -----------------------------------------------------------
 - name: applicableLegislation
+  rdf_property: dcatap:applicableLegislation
   display_name: "Législation applicable"
   description: "dcatap:applicableLegislation"
   type: string
@@ -119,6 +138,7 @@
   entity_types: [dataProduct]
   vocabulary: ApplicableRegulations
 - name: legalBasis
+  rdf_property: dpv:hasLegalBasis
   display_name: "Base légale (RGPD)"
   description: "dpv:hasLegalBasis — base légale justifiant le traitement. Valeurs issues du vocabulaire DPV EU-GDPR : https://w3id.org/dpv/legal/eu/gdpr"
   type: string
@@ -126,6 +146,7 @@
   entity_types: [dataProduct]
   vocabulary: LegalBasis
 - name: personalData
+  rdf_property: dpv:hasPersonalData
   display_name: "Catégories de données personnelles"
   description: "dpv:hasPersonalData — catégories de données personnelles, vocabulaire DPV (dpv-pd)"
   type: string
@@ -133,18 +154,21 @@
   entity_types: [dataProduct]
   vocabulary: PersonalData
 - name: purpose
+  rdf_property: dpv:hasPurpose
   display_name: "Finalité"
   description: "dpv:hasPurpose — description courte de la finalité du traitement"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: retentionPeriodEnd
+  rdf_property: dcat:endDate
   display_name: "Conservation — fin"
   description: "healthdcatap:retentionPeriod (dcat:endDate) — fin de la période de conservation"
   type: date
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: retentionPeriodStart
+  rdf_property: dcat:startDate
   display_name: "Conservation — début"
   description: "healthdcatap:retentionPeriod (dcat:startDate) — début de la période de conservation"
   type: date
@@ -153,6 +177,7 @@
 
 # --- Provenance et standards -----------------------------------------------
 - name: coding
+  rdf_property: healthdcatap:hasCodingSystem
   display_name: "Systèmes de codage utilisés"
   description: "healthdcatap:hasCodingSystem — terminologies utilisées dans le jeu de données ; les terminologies nationales sont aussi émises en texte dans healthdcatap:hasCodeValues"
   type: string
@@ -160,12 +185,14 @@
   entity_types: [dataProduct]
   vocabulary: CodingSystem
 - name: provenance
+  rdf_property: dct:provenance
   display_name: "Provenance"
   description: "dct:provenance"
   type: rich_text
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: referenceSpecification
+  rdf_property: dct:conformsTo
   display_name: "Standard de référence"
   description: "dct:conformsTo — standard du modèle de données. Codes connus : HL7-FHIR-R4, OMOP-CDM-5.4, HL7v2 ; une URI du vocabulaire européen « Standard » est aussi acceptée. Toute autre valeur n'est pas exportée."
   type: string
@@ -175,6 +202,7 @@
 
 # --- Accès et distributions ------------------------------------------------
 - name: accessRights
+  rdf_property: dct:accessRights
   display_name: "Droits d'accès"
   description: "dct:accessRights — vocabulaire EU Publications Office access-right"
   type: string
@@ -182,12 +210,14 @@
   entity_types: [dataProduct]
   vocabulary: AccessRights
 - name: accessUrl
+  rdf_property: dcat:accessURL
   display_name: "URL d'accès"
   description: "dcat:accessURL — au niveau de l'asset (Dataset DataHub), pas du DataProduct. URI absolue exigée"
   type: string
   cardinality: SINGLE
   entity_types: [dataset]
 - name: distributionFormat
+  rdf_property: dct:format
   display_name: "Format de la distribution"
   description: "dct:format — vocabulaire EU Publications Office file-type. Facultatif : à défaut, déduit de l'extension du nom technique de l'asset, si elle est connue. NDJSON n'existe pas dans ce vocabulaire : choisir JSON."
   type: string
@@ -195,6 +225,7 @@
   entity_types: [dataset]
   vocabulary: FileType
 - name: distributionStatus
+  rdf_property: adms:status
   display_name: "Statut de la distribution"
   description: "adms:status — vocabulaire EU Publications Office distribution-status"
   type: string
@@ -202,12 +233,14 @@
   entity_types: [dataset]
   vocabulary: DistributionStatus
 - name: downloadUrl
+  rdf_property: dcat:downloadURL
   display_name: "URL de téléchargement"
   description: "dcat:downloadURL — URI absolue exigée"
   type: string
   cardinality: SINGLE
   entity_types: [dataset]
 - name: license
+  rdf_property: dct:license
   display_name: "Licence"
   description: "dct:license — URI de la licence (ex: https://creativecommons.org/licenses/by/4.0/). Un texte libre n'est exporté que dans dct:rights"
   type: string
@@ -216,18 +249,21 @@
 
 # --- Point de contact ------------------------------------------------------
 - name: contactPointEmail
+  rdf_property: vcard:hasEmail
   display_name: "Point de contact — email"
   description: "dcat:contactPoint (vcard:hasEmail) — adresse email nue (pas de préfixe mailto:)"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: contactPointName
+  rdf_property: vcard:fn
   display_name: "Point de contact — nom"
   description: "dcat:contactPoint (vcard:fn)"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: contactPointUrl
+  rdf_property: vcard:hasURL
   display_name: "Point de contact — URL"
   description: "dcat:contactPoint (vcard:hasURL) — URI absolue exigée"
   type: string
@@ -236,18 +272,21 @@
 
 # --- Créateur --------------------------------------------------------------
 - name: creatorEmail
+  rdf_property: foaf:mbox
   display_name: "Créateur — email"
   description: "dct:creator / foaf:mbox — adresse email nue (pas de préfixe mailto:)"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: creatorHomepage
+  rdf_property: foaf:homepage
   display_name: "Créateur — site web"
   description: "dct:creator / foaf:homepage — URI absolue exigée"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: creatorName
+  rdf_property: foaf:name
   display_name: "Créateur — nom"
   description: "dct:creator / foaf:name — sans lui, le créateur n'est pas exporté"
   type: string
@@ -256,30 +295,35 @@
 
 # --- Éditeur ---------------------------------------------------------------
 - name: publisherEmail
+  rdf_property: cv:email
   display_name: "Éditeur — email"
   description: "dct:publisher / cv:contactPoint / cv:email — sans email ni publisherHomepage, le publisher n'est pas exporté — adresse email nue (pas de préfixe mailto:)"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: publisherHomepage
+  rdf_property: cv:contactPage
   display_name: "Éditeur — site web"
   description: "dct:publisher / cv:contactPoint / cv:contactPage — sans page web ni publisherEmail, le publisher n'est pas exporté — URI absolue exigée"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: publisherName
+  rdf_property: foaf:name
   display_name: "Éditeur — nom"
   description: "dct:publisher / foaf:name — sans lui, le publisher n'est pas exporté"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: publisherNote
+  rdf_property: dct:description
   display_name: "Note sur l'éditeur"
   description: "dct:publisher / dct:description — présentation de l'éditeur, facultative"
   type: rich_text
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: publisherType
+  rdf_property: dct:type
   display_name: "Type d'éditeur"
   description: "dct:publisher / dct:type — type d'éditeur, facultatif. Vocabulaire européen publisher-type (HealthDCAT-AP Release 8)"
   type: string
@@ -289,18 +333,21 @@
 
 # --- HDAB ------------------------------------------------------------------
 - name: hdabEmail
+  rdf_property: cv:email
   display_name: "HDAB — email"
   description: "healthdcatap:hdab / cv:contactPoint / cv:email — obligatoire si hdabHomepage est absent — adresse email nue (pas de préfixe mailto:)"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: hdabHomepage
+  rdf_property: cv:contactPage
   display_name: "HDAB — site web"
   description: "healthdcatap:hdab / cv:contactPoint / cv:contactPage — obligatoire si hdabEmail est absent — URI absolue exigée"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: hdabName
+  rdf_property: foaf:name
   display_name: "HDAB — nom"
   description: "healthdcatap:hdab / foaf:name — obligatoire (foaf:name, minCount 1 dans le nœud)"
   type: string

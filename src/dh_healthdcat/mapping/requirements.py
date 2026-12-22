@@ -47,8 +47,11 @@ def report_missing(
     datahub_field: str,
     *,
     non_public: bool = False,
+    asset: str | None = None,
 ) -> None:
-    """Champ absent. `non_public` ne compte que pour `REQUIRED_IF_NON_PUBLIC`."""
+    """Champ absent, du DataProduct ou de `asset` (son titre).
+
+    `non_public` ne compte que pour `REQUIRED_IF_NON_PUBLIC`."""
 
     severity = _severity_if_absent(rdf_property, non_public=non_public)
     if severity is None:
@@ -61,6 +64,7 @@ def report_missing(
             rdf_property=rdf_property,
             datahub_field=datahub_field,
             message="manquant",
+            asset=asset,
         )
     )
 
@@ -71,6 +75,8 @@ def report_omitted(
     dataset_urn: str,
     rdf_property: str,
     datahub_field: str,
+    *,
+    asset: str | None = None,
 ) -> None:
     """Élément incomplet et non exigé : l'émettre serait une violation, son absence non."""
 
@@ -82,5 +88,6 @@ def report_omitted(
             rdf_property=rdf_property,
             datahub_field=datahub_field,
             message="incomplet, omis de l'export",
+            asset=asset,
         )
     )

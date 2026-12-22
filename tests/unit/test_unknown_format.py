@@ -68,7 +68,7 @@ def test_other_is_ignored_with_a_warning(asset_urn):
     assert isinstance(outcome, Prepared), outcome.shacl.report_text
     [warning] = [i for i in outcome.dataset.issues if 'valeur "Other" absente' in i.message]
     assert warning.dataset_urn == TABLE_URN
-    assert "(Dataset " in warning.datahub_field  # le steward doit savoir quel asset corriger
+    assert warning.asset  # le steward doit savoir quel asset corriger
 
 
 @pytest.mark.parametrize(("extension", "warned"), [("json", False), ("ndjson", True)])
@@ -97,4 +97,6 @@ def test_declared_format_of_a_table_is_exported():
 def test_every_format_offered_in_datahub_is_in_the_european_list():
     official = load_vocabularies().concepts
 
-    assert [code for code, uri in v.FILE_TYPE.code_to_uri.items() if uri not in official] == []
+    assert [
+        code for code, uri in v.load("FileType").code_to_uri.items() if uri not in official
+    ] == []

@@ -110,8 +110,8 @@ class ValidationIssue:
     """Un problème détecté pendant la traduction, avant même l'appel à pyshacl.
 
     C'est ce qui alimente le rapport lisible exigé par G4 / P0-6 :
-    « DataProduct "X" : healthdcatap:healthTheme manquant → renseigner
-    <préfixe SP>healthTheme ».
+    « DataProduct "X", asset "Y" : dct:format manquant → champ DataHub :
+    <préfixe SP>distributionFormat ».
     """
 
     severity: Severity
@@ -120,12 +120,16 @@ class ValidationIssue:
     rdf_property: str  # ex. "healthdcatap:healthTheme"
     datahub_field: str  # nom qualifié complet, ex. sp.qualified("healthTheme")
     message: str
+    # Asset concerné : son titre, ou son URN si ce n'est pas un Dataset DataHub. None :
+    # l'anomalie porte sur le DataProduct.
+    asset: str | None = None
 
-    def __str__(self) -> str:  # pragma: no cover - formatage simple
+    def __str__(self) -> str:
         prefix = "ERREUR" if self.severity is Severity.ERROR else "avertissement"
+        asset = f', asset "{self.asset}"' if self.asset else ""
         return (
-            f'{prefix}: DataProduct "{self.dataset_name}" : {self.rdf_property} '
-            f"{self.message} → renseigner {self.datahub_field}"
+            f'{prefix}: DataProduct "{self.dataset_name}"{asset} : {self.rdf_property} '
+            f"{self.message} → champ DataHub : {self.datahub_field}"
         )
 
 
@@ -137,11 +141,12 @@ class IssueReport:
     dataset_name: str
     dataset_urn: str  # l'entité à corriger : le DataProduct, ou un de ses assets
     issues: list[ValidationIssue]
+    asset: str | None = None  # comme `ValidationIssue.asset`
 
-    def about(self, urn: str) -> IssueReport:
-        """Le même compte rendu, pour une autre entité du jeu."""
+    def about(self, urn: str, asset: str) -> IssueReport:
+        """Le même compte rendu, pour un asset du jeu, affiché sous le nom `asset`."""
 
-        return IssueReport(self.dataset_name, urn, self.issues)
+        return IssueReport(self.dataset_name, urn, self.issues, asset)
 
     def warn(self, rdf_property: str, datahub_field: str, message: str) -> None:
         self.issues.append(
@@ -152,6 +157,7 @@ class IssueReport:
                 rdf_property=rdf_property,
                 datahub_field=datahub_field,
                 message=message,
+                asset=self.asset,
             )
         )
 

@@ -138,7 +138,7 @@ L'URI de base est obligatoire : `--base-uri`, ou `base_uri` dans le profil du fi
 Chaque DataProduct est validé individuellement avec les règles SHACL officielles de HealthDCAT-AP Release 8, embarquées dans le paquet (ni réseau, ni Docker). Le profil dépend du droit d'accès : `PUBLIC`, `RESTRICTED` ou `NON_PUBLIC` ; un jeu invalide (champ exigé par la Release 8 absent, ou violation SHACL) est **exclu de l'export, pas l'export entier** — les autres DataProducts sélectionnés sont écrits normalement (`--no-strict` pour l'inclure quand même malgré ses erreurs, utile en exploration ; un jeu impossible à écrire en RDF, par exemple si son identifiant contient une espace, reste exclu). Sans `--no-strict`, le code de sortie est non nul dès qu'au moins un jeu a été exclu, même si le fichier produit contient les autres. Un jeu invalide produit un message explicite :
 
 ```
-ERREUR: DataProduct "Imagerie médicale" : healthdcatap:healthCategory manquant → renseigner healthdcatap.healthCategory
+ERREUR: DataProduct "Imagerie médicale" : healthdcatap:healthCategory manquant → champ DataHub : healthdcatap.healthCategory
   -> "Imagerie médicale" exclu de l'export : erreurs ci-dessus (--no-strict pour forcer)
 ```
 

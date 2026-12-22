@@ -16,7 +16,7 @@ from typing import Any
 
 from dh_healthdcat import sp
 from dh_healthdcat.mapping import vocabularies as v
-from dh_healthdcat.mapping.vocabularies import UnknownVocabularyValueError, resolve_many_or_warn
+from dh_healthdcat.mapping.vocabularies import UnknownVocabularyValueError
 from dh_healthdcat.model import Distribution, HealthDataset, IssueReport, PeriodOfTime
 from dh_healthdcat.reader import agents as agents_reader
 from dh_healthdcat.reader import dataset as dataset_reader
@@ -94,18 +94,20 @@ def _read_coding(sps: SpReader) -> tuple[tuple[str, ...], tuple[str, ...]]:
     gardée en texte, avec un WARNING. CCAM et NABM déclarent en plus la même
     catégorie européenne, émise une seule fois."""
 
-    vocab, datahub_field = v.CODING_SYSTEM, sp.qualified("coding")
+    vocab = v.CODING_SYSTEM
     codes = sps.texts("coding")
     national = tuple(dict.fromkeys(code for code in codes if code in vocab.code_values))
     for code in national:
         sps.report.warn(
             "healthdcatap:hasCodeValues",
-            datahub_field,
+            sp.qualified("coding"),
             f'terminologie nationale "{code}" absente du vocabulaire européen, émise en texte',
         )
     with_uri = tuple(c for c in codes if c in vocab.code_to_uri or c not in national)
-    uris = resolve_many_or_warn(vocab, with_uri, datahub_field, sps.report)
-    return tuple(dict.fromkeys(uris)), tuple(vocab.code_values[code] for code in national)
+    uris = (sps.resolve("coding", code) for code in with_uri)
+    return tuple(dict.fromkeys(uri for uri in uris if uri)), tuple(
+        vocab.code_values[code] for code in national
+    )
 
 
 def _doi_to_uri(value: str) -> str:
@@ -169,13 +171,7 @@ def _read_spatial(sps: SpReader) -> tuple[str, ...]:
         try:
             spatial.append(v.COUNTRY.resolve(value.strip()))
         except UnknownVocabularyValueError:
-            uri = absolute_iri_or_warn(
-                value,
-                sps.report,
-                rdf_property="dct:spatial",
-                datahub_field=sp.qualified("spatialCoverage"),
-                expected="URI absolue ou code pays attendu",
-            )
+            uri = sps.check_iri("spatialCoverage", value, "URI absolue ou code pays attendu")
             if uri:
                 spatial.append(uri)
     return tuple(spatial)
@@ -185,13 +181,7 @@ def _read_references(sps: SpReader) -> tuple[str, ...]:
     """dct:isReferencedBy : une IRI par valeur valide, DOI normalisés."""
 
     references = (
-        absolute_iri_or_warn(
-            _doi_to_uri(value),
-            sps.report,
-            rdf_property="dct:isReferencedBy",
-            datahub_field=sp.qualified("isReferencedBy"),
-        )
-        for value in sps.texts("isReferencedBy")
+        sps.check_iri("isReferencedBy", _doi_to_uri(value)) for value in sps.texts("isReferencedBy")
     )
     return tuple(reference for reference in references if reference)
 
@@ -245,7 +235,8 @@ def _read_assets(
         ):
             continue
         if not is_dataset:
-            _warn_asset_not_a_dataset(report.about(association.destinationUrn))
+            urn = association.destinationUrn
+            _warn_asset_not_a_dataset(report.about(urn, asset=urn))
             continue
         distribution = replace(
             dataset_reader.read_distribution(ctx, association.destinationUrn, report),
@@ -305,7 +296,7 @@ def read_data_product(
     spatial = _read_spatial(sps)
     conforms_to = sps.uris("referenceSpecification")
     license_text = sps.text("license")
-    license_ = sps.iri("license", "dct:license")
+    license_ = sps.iri("license")
     is_referenced_by = _read_references(sps)
 
     number_of_records = sps.integer("numberOfRecords")
