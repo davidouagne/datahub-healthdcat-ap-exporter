@@ -1,0 +1,158 @@
+# Écarts résiduels (GLOSSARY.md, ADR-0007 § 5) : violations du validateur officiel
+# connues et pas encore corrigées, chacune avec son ticket. Objectif : liste vide.
+#
+# Comparée par scripts/validate-official.sh. Corriger une violation oblige à retirer
+# son entrée. `*` remplace l'UUID d'un nœud interne ; `count` vaut 1 par
+# défaut ; sans `exports`, l'entrée vaut pour tous les exports de référence.
+
+- issue: 219
+  focus: "dataset:dhhc-verify-venues"
+  path: http://healthdataportal.eu/ns/health#healthCategory
+  constraint: Class
+  value: "http://healthdataportal.eu/resource/authority/healthcategories/HRAD"
+
+- issue: 219
+  focus: "dataset:dhhc-verify-venues"
+  path: http://healthdataportal.eu/ns/health#healthCategory
+  constraint: Node
+  value: "http://healthdataportal.eu/resource/authority/healthcategories/HRAD"
+
+- issue: 219
+  focus: "dataset:dhhc-verify-venues"
+  path: http://healthdataportal.eu/ns/health#healthTheme
+  constraint: Class
+  value: "http://healthdataportal.eu/resource/authority/health-theme/HEALTH_SYSTEMS"
+
+- issue: 219
+  focus: "dataset:dhhc-verify-venues"
+  path: http://healthdataportal.eu/ns/health#healthTheme
+  constraint: Node
+  value: "http://healthdataportal.eu/resource/authority/health-theme/HEALTH_SYSTEMS"
+
+- issue: 222
+  focus: "column:*"
+  path: http://www.w3.org/ns/csvw#title
+  constraint: MinCount
+  count: 4
+
+- issue: 222
+  focus: "dataset:dhhc-verify-venues"
+  path: http://healthdataportal.eu/ns/health#hasVariables
+  constraint: Node
+  value: "tablegroup:*"
+
+- issue: 222
+  focus: "dataset:dhhc-verify-venues"
+  path: http://healthdataportal.eu/ns/health#hdab
+  constraint: Node
+  value: "hdab:*"
+
+- issue: 222
+  focus: "dataset:dhhc-verify-venues"
+  path: http://purl.org/dc/terms/publisher
+  constraint: Node
+  value: "publisher:*"
+
+- issue: 222
+  focus: "relationship:*"
+  path: http://purl.org/dc/terms/relation
+  constraint: Node
+  value: "https://example.org/dataset/dhhc-verify-parcours"
+  exports: [datahub-1.10.ttl, datahub-1.8.ttl, datahub-1.9.ttl]
+
+- issue: 222
+  focus: "table:*"
+  path: http://www.w3.org/ns/csvw#column
+  constraint: Node
+  value: "column:*"
+  count: 4
+
+- issue: 222
+  focus: "tablegroup:*"
+  path: http://purl.org/dc/terms/title
+  constraint: MinCount
+
+- issue: 228
+  focus: "dataset:dhhc-verify-venues"
+  path: http://purl.org/dc/terms/conformsTo
+  constraint: Class
+  value: "http://hl7.org/fhir/4.0.1"
+
+- issue: 228
+  focus: "dataset:dhhc-verify-venues"
+  path: http://purl.org/dc/terms/conformsTo
+  constraint: Class
+  value: "https://example.org/conformsTo/OSIRIS"
+
+- issue: 228
+  focus: "dataset:dhhc-verify-venues"
+  path: http://purl.org/dc/terms/conformsTo
+  constraint: Node
+  value: "http://hl7.org/fhir/4.0.1"
+
+- issue: 228
+  focus: "dataset:dhhc-verify-venues"
+  path: http://purl.org/dc/terms/conformsTo
+  constraint: Node
+  value: "https://example.org/conformsTo/OSIRIS"
+
+- issue: 231
+  focus: "dataset:dhhc-verify-venues"
+  path: http://data.europa.eu/r5r/applicableLegislation
+  constraint: Class
+  value: "https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj"
+
+- issue: 231
+  focus: "dataset:dhhc-verify-venues"
+  path: http://purl.org/dc/terms/accessRights
+  constraint: Class
+  value: "http://publications.europa.eu/resource/authority/access-right/NON_PUBLIC"
+
+- issue: 231
+  focus: "dataset:dhhc-verify-venues"
+  path: http://purl.org/dc/terms/accrualPeriodicity
+  constraint: Class
+  value: "http://publications.europa.eu/resource/authority/frequency/DAILY"
+
+- issue: 231
+  focus: "dataset:dhhc-verify-venues"
+  path: http://purl.org/dc/terms/spatial
+  constraint: Class
+  value: "http://publications.europa.eu/resource/authority/country/FRA"
+
+- issue: 231
+  focus: "dataset:dhhc-verify-venues"
+  path: http://purl.org/dc/terms/type
+  constraint: Class
+  value: "http://publications.europa.eu/resource/authority/dataset-type/PERSONAL_DATA"
+
+- issue: 231
+  focus: "distribution:*"
+  path: http://data.europa.eu/r5r/applicableLegislation
+  constraint: Class
+  value: "https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj"
+
+- issue: 231
+  focus: "distribution:*"
+  path: http://purl.org/dc/terms/format
+  constraint: Class
+  value: "http://publications.europa.eu/resource/authority/file-type/JSON"
+
+- issue: 231
+  focus: "relationship:*"
+  path: http://www.w3.org/ns/dcat#hadRole
+  constraint: Class
+  value: "http://www.iana.org/assignments/relation/up"
+  exports: [datahub-1.10.ttl, datahub-1.8.ttl, datahub-1.9.ttl]
+
+- issue: 231
+  focus: "sample:*"
+  path: http://data.europa.eu/r5r/applicableLegislation
+  constraint: Class
+  value: "https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj"
+
+- issue: 231
+  focus: "sample:*"
+  path: http://purl.org/dc/terms/format
+  constraint: Class
+  value: "http://publications.europa.eu/resource/authority/file-type/JSON"
