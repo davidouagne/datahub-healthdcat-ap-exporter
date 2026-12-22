@@ -297,8 +297,20 @@ class FakeDataProduct(_FakeEntity):
 
 
 class FakeAsset(_FakeEntity):
+    def _edited_properties(self) -> NS:
+        """Propriétés saisies dans l'interface DataHub, vides au départ."""
+
+        if self._aspects["editableDatasetProperties"] is None:
+            self._aspects["editableDatasetProperties"] = NS(description=None, name=None)
+        return self._aspects["editableDatasetProperties"]
+
     def set_title(self, title: str) -> None:
         self._aspects["datasetProperties"].name = title
+
+    def set_edited_title(self, title: str | None) -> None:
+        """Titre saisi dans l'interface."""
+
+        self._edited_properties().name = title
 
     def set_external_url(self, url: str) -> None:
         self._aspects["datasetProperties"].externalUrl = url
@@ -307,7 +319,7 @@ class FakeAsset(_FakeEntity):
         """Description de l'ingestion, et celle saisie dans l'interface."""
 
         self._aspects["datasetProperties"].description = ingested
-        self._aspects["editableDatasetProperties"] = NS(description=edited, name=None)
+        self._edited_properties().description = edited
 
     def set_created(self, millis: int) -> None:
         self._aspects["datasetProperties"].created = NS(time=millis)

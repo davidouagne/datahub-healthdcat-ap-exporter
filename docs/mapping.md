@@ -169,7 +169,7 @@ incomplets).
 | `dct:rights` (nœud `dct:RightsStatement`, pas un littéral direct — exigé `sh:BlankNodeOrIRI`) | | | texte de `healthdcatap.license` du DataProduct, URI ou texte libre |
 | `dct:license` | R | R | `healthdcatap.license` héritée du DataProduct, si c'est une URI absolue ; quand elle manque, un seul WARNING par DataProduct, et non un par distribution (#261) |
 | `dcatap:applicableLegislation` | M | M | hérité du DataProduct |
-| `dct:title` / `dct:description` | | | `datasetProperties.name`/`.description`, fusion `editableDatasetProperties` |
+| `dct:title` / `dct:description` | | | valeur saisie dans l'interface (`editableDatasetProperties.name`/`.description`), sinon celle de l'ingestion (`datasetProperties.name`/`.description`) ; à défaut, le titre est le nom technique (#285) |
 | `adms:status` | | | `healthdcatap.distributionStatus` → `DistributionStatus` ; `deprecation.deprecated` écrase en `WITHDRAWN` |
 | `csvw:Table` → `csvw:column` | | | `schemaMetadata.fields` ; `csvw:name` = `fieldPath` brut ; `csvw:title` = chemin lisible (`adresse.ville` pour une colonne imbriquée) ; `dct:description` = description saisie dans l'interface (`editableSchemaMetadata`), sinon celle de l'ingestion (`schemaMetadata`). Obligatoire en Release 8 : à défaut, le titre de la colonne, avec un WARNING par table (#222, #241) |
 
