@@ -21,23 +21,24 @@ from dh_healthdcat import sp
 from dh_healthdcat.mapping.cited import cite
 from dh_healthdcat.mapping.namespaces import ADMS, CSVW, DCAT, DCATAP, DCT
 from dh_healthdcat.mapping.nodes import node_uri
-from dh_healthdcat.mapping.requirements import report_missing
-from dh_healthdcat.model import Distribution, Severity, Table, ValidationIssue
+from dh_healthdcat.mapping.requirements import MappingReport
+from dh_healthdcat.model import Distribution, Table
 
 
 def add_distribution(
     graph: Graph,
     dataset_uri: URIRef,
     distribution: Distribution,
-    dataset_name: str,
-    issues: list[ValidationIssue],
+    report: MappingReport,
 ) -> tuple[URIRef, URIRef | None]:
     """Ajoute un dcat:distribution ou adms:sample selon `distribution.is_sample`.
 
     Renvoie `(nœud distribution, nœud csvw:Table | None)` — l'appelant
     (`mapping/dataset.py`) collecte les nœuds table pour les regrouper sous le
-    `csvw:TableGroup` porté par `healthdcatap:hasVariables`."""
+    `csvw:TableGroup` porté par `healthdcatap:hasVariables`. `report` est le
+    compte rendu du jeu : les anomalies citent l'asset, là où le steward doit corriger."""
 
+    report = report.about(distribution.source_urn, distribution.title)
     kind = "sample" if distribution.is_sample else "distribution"
     # La graine inclut le dataset parent : un asset membre de plusieurs
     # DataProducts (DataHub l'autorise) donne un nœud distinct par
@@ -48,14 +49,14 @@ def add_distribution(
     graph.add((dataset_uri, predicate, node))
     graph.add((node, RDF.type, DCAT.Distribution))
 
-    _add_distribution_properties(graph, node, distribution, dataset_name, issues)
+    _add_distribution_properties(graph, node, distribution, report)
 
     if not distribution.is_sample:
-        _report_missing_fields(distribution, dataset_name, issues)
+        _report_missing_fields(distribution, report)
 
     table_node = None
     if distribution.table is not None:
-        table_node = _add_table(graph, node, distribution, distribution.table, dataset_name, issues)
+        table_node = _add_table(graph, node, distribution, distribution.table, report)
 
     return node, table_node
 
@@ -64,8 +65,7 @@ def _add_distribution_properties(
     graph: Graph,
     node: URIRef,
     distribution: Distribution,
-    dataset_name: str,
-    issues: list[ValidationIssue],
+    report: MappingReport,
 ) -> None:
     """Propriétés scalaires du nœud distribution/sample (dcat:accessURL exigé =1
     par :Distribution_Shape, le reste optionnel à ce niveau)."""
@@ -78,13 +78,9 @@ def _add_distribution_properties(
     if distribution.access_url:
         graph.add((node, DCAT.accessURL, URIRef(distribution.access_url)))
     else:
-        report_missing(
-            issues,
-            dataset_name,
-            dataset_urn_or_source(distribution),
+        report.missing(
             "dcat:accessURL",
             sp.qualified("accessUrl"),
-            asset=distribution.title,
         )
 
     # Prédicats optionnels pointant vers une IRI unique.
@@ -126,40 +122,22 @@ def _add_distribution_rights(graph: Graph, node: URIRef, rights: str) -> None:
     graph.add((rights_node, RDFS.label, Literal(rights, lang="fr")))
 
 
-def _report_missing_fields(
-    distribution: Distribution, dataset_name: str, issues: list[ValidationIssue]
-) -> None:
+def _report_missing_fields(distribution: Distribution, report: MappingReport) -> None:
     """applicableLegislation (exigé) et format (recommandé) d'une `dcat:distribution`.
 
     La Release 8 exige applicableLegislation d'un `adms:sample` aussi. Comme elle est
     héritée du DataProduct, l'erreur de celui-ci suffit."""
 
-    urn = dataset_urn_or_source(distribution)
     if not distribution.applicable_legislation:
-        report_missing(
-            issues,
-            dataset_name,
-            urn,
+        report.missing(
             "dcatap:applicableLegislation",
             f"{sp.qualified('applicableLegislation')} (héritée du DataProduct)",
-            asset=distribution.title,
         )
     if not distribution.format_uri:
-        report_missing(
-            issues,
-            dataset_name,
-            urn,
+        report.missing(
             "dct:format",
             sp.qualified("distributionFormat"),
-            asset=distribution.title,
         )
-
-
-def dataset_urn_or_source(distribution: Distribution) -> str:
-    """Petit raccourci : le message d'erreur doit citer le Dataset DataHub source,
-    pas le DataProduct parent, pour que le steward sache où corriger."""
-
-    return distribution.source_urn
 
 
 def _add_table(
@@ -167,8 +145,7 @@ def _add_table(
     distribution_node: URIRef,
     distribution: Distribution,
     table: Table,
-    dataset_name: str,
-    issues: list[ValidationIssue],
+    report: MappingReport,
 ) -> URIRef:
     """csvw:Table. Aucun prédicat Distribution→Table n'est défini par les shapes HDH
     (:CSVWTableShape cible juste `csvw:Table` en isolation) ; on relie table et
@@ -207,18 +184,12 @@ def _add_table(
         graph.add((column_node, DCT.description, description))
 
     if undescribed := sum(not column.description for column in table.columns):
-        issues.append(
-            ValidationIssue(
-                severity=Severity.WARNING,
-                dataset_name=dataset_name,
-                dataset_urn=distribution.source_urn,
-                rdf_property="csvw:column / dct:description",
-                datahub_field="editableSchemaMetadata.editableSchemaFieldInfo[].description "
-                "ou schemaMetadata.fields[].description",
-                message=f"{undescribed} colonne(s) sur {len(table.columns)} sans description, "
-                "remplacée par le titre de la colonne",
-                asset=distribution.title,
-            )
+        report.warn(
+            "csvw:column / dct:description",
+            "editableSchemaMetadata.editableSchemaFieldInfo[].description "
+            "ou schemaMetadata.fields[].description",
+            f"{undescribed} colonne(s) sur {len(table.columns)} sans description, "
+            "remplacée par le titre de la colonne",
         )
 
     return table_node

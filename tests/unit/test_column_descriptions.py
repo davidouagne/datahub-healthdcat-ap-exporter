@@ -8,7 +8,7 @@ import pytest
 from rdflib import Graph, Literal
 from rdflib.namespace import DCTERMS, RDF
 
-from dh_healthdcat.mapping.dataset import dataset_to_graph
+from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.namespaces import CSVW
 from dh_healthdcat.model import Severity
 from dh_healthdcat.reader.dataproduct import read_data_product
@@ -24,7 +24,8 @@ def _export(ingested: dict[str, str | None], edited: list[tuple[str, str | None]
     ctx = build_context()
     ctx.graph.asset(ASSET_URN).set_columns(ingested, edited)
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
-    return dataset, dataset_to_graph(dataset)
+    mapped = map_dataset(dataset)
+    return mapped.issues, mapped.graph
 
 
 def _columns(graph: Graph) -> list[tuple[str, str, Literal]]:
@@ -40,8 +41,8 @@ def _columns(graph: Graph) -> list[tuple[str, str, Literal]]:
     )
 
 
-def _warnings(dataset) -> list:
-    return [i for i in dataset.issues if i.rdf_property == "csvw:column / dct:description"]
+def _warnings(issues) -> list:
+    return [i for i in issues if i.rdf_property == "csvw:column / dct:description"]
 
 
 @pytest.mark.parametrize(
@@ -59,25 +60,25 @@ def _warnings(dataset) -> list:
     ],
 )
 def test_description_comes_from_the_ui_then_from_ingestion(ingested, edited, expected):
-    dataset, graph = _export({"c": ingested}, edited)
+    issues, graph = _export({"c": ingested}, edited)
 
     assert _columns(graph) == [("c", "c", Literal(expected, lang="fr"))]
-    assert _warnings(dataset) == []
+    assert _warnings(issues) == []
 
 
 @pytest.mark.parametrize("edited", [None, [("c", " ")]])
 @pytest.mark.parametrize("ingested", [None, "", " "])
 def test_undescribed_column_takes_its_name_with_a_warning(ingested, edited):
-    dataset, graph = _export({"c": ingested}, edited)
+    issues, graph = _export({"c": ingested}, edited)
 
     assert _columns(graph) == [("c", "c", Literal("c"))]
-    assert len(_warnings(dataset)) == 1
+    assert len(_warnings(issues)) == 1
 
 
 def test_warning_counts_only_columns_described_nowhere_and_cites_both_places():
-    dataset, _ = _export({"a": None, "b": None, "c": "ingestion"}, [("a", "interface")])
+    issues, _ = _export({"a": None, "b": None, "c": "ingestion"}, [("a", "interface")])
 
-    [warning] = _warnings(dataset)
+    [warning] = _warnings(issues)
     assert warning.severity is Severity.WARNING
     assert warning.message.startswith("1 colonne(s) sur 3 ")
     assert "editableSchemaMetadata" in warning.datahub_field

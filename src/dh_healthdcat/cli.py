@@ -15,7 +15,7 @@ import typer
 from rdflib import Graph
 
 from dh_healthdcat import pipeline
-from dh_healthdcat.model import HealthDataset, Severity
+from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
 from dh_healthdcat.reader.graph import ReadContext, from_env
 from dh_healthdcat.selection import TagMode, select_data_product_urns
 from dh_healthdcat.validate.shacl import ShaclResult, validate_graph
@@ -26,8 +26,8 @@ if TYPE_CHECKING:
 app = typer.Typer(add_completion=False, help="Exporteur DataHub -> HealthDCAT-AP")
 
 
-def _echo_issues(dataset: HealthDataset) -> None:
-    for issue in dataset.issues:
+def _echo_issues(issues: tuple[ValidationIssue, ...]) -> None:
+    for issue in issues:
         color = typer.colors.RED if issue.severity is Severity.ERROR else typer.colors.YELLOW
         typer.secho(str(issue), fg=color, err=True)
 
@@ -272,9 +272,9 @@ def export_file(
             continue
 
         dataset = outcome.dataset
-        _echo_issues(dataset)
+        _echo_issues(outcome.issues)
 
-        if dataset.has_errors:
+        if has_errors(outcome.issues):
             any_error = True
         if not outcome.shacl.conforms:
             any_shacl_violation = True
@@ -523,7 +523,7 @@ def push_hdh(
             continue
 
         dataset = outcome.dataset
-        _echo_issues(dataset)
+        _echo_issues(outcome.issues)
 
         if isinstance(outcome, pipeline.Rejected):
             typer.secho(

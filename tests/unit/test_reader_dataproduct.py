@@ -11,9 +11,9 @@ from datetime import UTC, datetime
 import pytest
 from rdflib import XSD, Literal, URIRef
 
-from dh_healthdcat.mapping.dataset import dataset_to_graph
+from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.namespaces import DCAT, DCT, FOAF, HEALTHDCATAP
-from dh_healthdcat.model import Severity
+from dh_healthdcat.model import Severity, has_errors
 from dh_healthdcat.reader.dataproduct import read_data_product
 from dh_healthdcat.validate.shacl import validate_graph
 from tests.fixtures.fake_datahub import (
@@ -88,7 +88,7 @@ def _read_with_reference_specification(*values: str):
 
 
 def _issues_on(dataset, datahub_field: str) -> list:
-    return [i for i in dataset.issues if i.datahub_field == datahub_field]
+    return [i for i in dataset.reading_issues if i.datahub_field == datahub_field]
 
 
 EU_CODING_SYSTEM = "https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system"
@@ -130,7 +130,7 @@ def test_coding_systems_take_the_release_8_form(codes, systems, code_values):
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
-    graph = dataset_to_graph(dataset)
+    graph = map_dataset(dataset).graph
     uri = URIRef(f"dataset:{dataset.dataset_id}")
     assert set(graph.objects(uri, HEALTHDCATAP.hasCodingSystem)) == {
         URIRef(f"{EU_CODING_SYSTEM}/{system}") for system in systems
@@ -182,7 +182,7 @@ def test_type_coercion_warns_but_does_not_fail():
 
     assert dataset.number_of_records == 1_000_000_000  # coercé en int malgré la chaîne source
     coercion_warnings = [
-        i for i in dataset.issues if i.datahub_field == "healthdcatap.numberOfRecords"
+        i for i in dataset.reading_issues if i.datahub_field == "healthdcatap.numberOfRecords"
     ]
     assert len(coercion_warnings) == 1
     assert coercion_warnings[0].severity is Severity.WARNING
@@ -200,7 +200,7 @@ def test_non_finite_number_is_ignored_with_a_warning(value):
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     assert dataset.min_typical_age is None
-    [warning] = [i for i in dataset.issues if "valeur non numérique ignorée" in i.message]
+    [warning] = [i for i in dataset.reading_issues if "valeur non numérique ignorée" in i.message]
     assert warning.severity is Severity.WARNING
     assert warning.datahub_field == "healthdcatap.minTypicalAge"
 
@@ -209,7 +209,7 @@ def test_undeclared_structured_property_is_flagged():
     ctx = build_context()
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
-    drift_warnings = [i for i in dataset.issues if i.datahub_field == UNDECLARED_PROPERTY]
+    drift_warnings = [i for i in dataset.reading_issues if i.datahub_field == UNDECLARED_PROPERTY]
     assert len(drift_warnings) == 1
     assert drift_warnings[0].severity is Severity.WARNING
     assert drift_warnings[0].message == (
@@ -223,7 +223,7 @@ def test_ndjson_format_falls_back_to_json_with_warning():
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     fallback_warnings = [
-        i for i in dataset.issues if "NDJSON" in i.message.upper() or ".ndjson" in i.message
+        i for i in dataset.reading_issues if "NDJSON" in i.message.upper() or ".ndjson" in i.message
     ]
     assert fallback_warnings, "attendu un avertissement sur l'absence de code FileType NDJSON"
 
@@ -238,9 +238,10 @@ def test_byte_size_read_from_dataset_profile_yields_full_conformance():
     distribution = next(d for d in dataset.distributions if d.source_urn == ASSET_URN)
     assert distribution.byte_size == 123456
 
-    graph = dataset_to_graph(dataset)
+    mapped = map_dataset(dataset)
+    graph = mapped.graph
 
-    errors = [i for i in dataset.issues if i.severity is Severity.ERROR]
+    errors = [i for i in (*dataset.reading_issues, *mapped.issues) if i.severity is Severity.ERROR]
     assert errors == [], errors
 
     result = validate_graph(graph)
@@ -258,8 +259,8 @@ def test_missing_dataset_profile_is_not_an_issue():
     assert sample.source_urn == SAMPLE_URN
     assert sample.byte_size is None  # cohérent : pas de profil dans la fixture pour SAMPLE_URN
 
-    dataset_to_graph(dataset)
-    assert "dcat:byteSize" not in {i.rdf_property for i in dataset.issues}
+    issues = (*dataset.reading_issues, *map_dataset(dataset).issues)
+    assert "dcat:byteSize" not in {i.rdf_property for i in issues}
 
 
 def test_modified_is_the_latest_distribution_modified():
@@ -275,7 +276,7 @@ def test_modified_is_the_latest_distribution_modified():
 
     assert dataset.modified == datetime(2026, 5, 28, 20, 26, 40, tzinfo=UTC)
     assert dataset.modified == dataset.distributions[0].modified
-    graph = dataset_to_graph(dataset)
+    graph = map_dataset(dataset).graph
     uri = URIRef(f"dataset:{dataset.dataset_id}")
     assert list(graph.objects(uri, DCT.modified)) == [
         Literal(dataset.modified, datatype=XSD.dateTime)
@@ -289,7 +290,7 @@ def test_modified_is_absent_when_no_distribution_has_one():
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     assert dataset.modified is None
-    graph = dataset_to_graph(dataset)
+    graph = map_dataset(dataset).graph
     assert list(graph.objects(URIRef(f"dataset:{dataset.dataset_id}"), DCT.modified)) == []
 
 
@@ -307,7 +308,7 @@ def test_landing_page_and_pages_are_exported():
 
     assert dataset.landing_page == "https://eds.aphp.fr/produits/venues"
     assert dataset.pages == ("https://wiki.aphp.fr/venues", "https://x.fr/a")
-    graph = dataset_to_graph(dataset)
+    graph = map_dataset(dataset).graph
     uri = URIRef(f"dataset:{dataset.dataset_id}")
     assert list(graph.objects(uri, DCAT.landingPage)) == [
         URIRef("https://eds.aphp.fr/produits/venues")
@@ -329,10 +330,10 @@ def test_non_absolute_iris_are_ignored_with_a_warning():
 
     assert dataset.landing_page is None
     assert dataset.pages == ("https://x.fr/a",)
-    warnings = [i for i in dataset.issues if "IRI absolue attendue" in i.message]
+    warnings = [i for i in dataset.reading_issues if "IRI absolue attendue" in i.message]
     assert {i.rdf_property for i in warnings} == {"dcat:landingPage", "foaf:page"}
     assert all(i.severity is Severity.WARNING for i in warnings)
-    assert not dataset.has_errors
+    assert not has_errors(dataset.reading_issues)
 
 
 def test_no_documentation_emits_nothing():
@@ -403,7 +404,7 @@ def test_output_ports_choose_the_distributions():
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     assert [d.source_urn for d in dataset.distributions] == [ASSET_URN]
-    assert [i for i in dataset.issues if i.dataset_urn == INTERNAL_URN] == []
+    assert [i for i in dataset.reading_issues if i.dataset_urn == INTERNAL_URN] == []
     assert dataset.modified is None
 
 
@@ -435,7 +436,7 @@ def test_asset_that_is_not_a_dataset_is_skipped_with_a_warning(output_port):
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     assert [d.source_urn for d in dataset.distributions] == [ASSET_URN]
-    skipped = [i for i in dataset.issues if i.dataset_urn in others]
+    skipped = [i for i in dataset.reading_issues if i.dataset_urn in others]
     assert [i.dataset_urn for i in skipped] == others
     assert all(i.severity is Severity.WARNING for i in skipped)
     assert all(i.datahub_field == "dataProductProperties.assets" for i in skipped)
@@ -455,7 +456,7 @@ def test_asset_that_is_not_a_dataset_outside_the_ports_is_silently_ignored():
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     assert [d.source_urn for d in dataset.distributions] == [ASSET_URN]
-    assert [i for i in dataset.issues if i.dataset_urn == api_urn] == []
+    assert [i for i in dataset.reading_issues if i.dataset_urn == api_urn] == []
 
 
 PARENT_URN = "urn:li:dataProduct:dhhc-parent"
@@ -476,7 +477,7 @@ def test_parent_data_product_is_linked_by_a_direct_relation():
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     assert dataset.parent_iri == f"{BASE_URI}/dataset/dhhc-parent"
-    graph = dataset_to_graph(dataset)
+    graph = map_dataset(dataset).graph
     assert _parent_relations(graph, dataset) == [URIRef(f"{BASE_URI}/dataset/dhhc-parent")]
     assert (None, DCAT.qualifiedRelation, None) not in graph
     assert validate_graph(graph).conforms is True
@@ -505,7 +506,7 @@ def test_no_parent_emits_no_relation():
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     assert dataset.parent_iri is None
-    assert _parent_relations(dataset_to_graph(dataset), dataset) == []
+    assert _parent_relations(map_dataset(dataset).graph, dataset) == []
 
 
 def test_client_without_parent_field_emits_no_relation():
@@ -518,7 +519,7 @@ def test_client_without_parent_field_emits_no_relation():
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     assert dataset.parent_iri is None
-    assert _parent_relations(dataset_to_graph(dataset), dataset) == []
+    assert _parent_relations(map_dataset(dataset).graph, dataset) == []
 
 
 def test_parent_that_is_not_a_data_product_urn_is_ignored_with_a_warning():
@@ -531,7 +532,7 @@ def test_parent_that_is_not_a_data_product_urn_is_ignored_with_a_warning():
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     assert dataset.parent_iri is None
-    [warning] = [i for i in dataset.issues if i.rdf_property == "dct:relation"]
+    [warning] = [i for i in dataset.reading_issues if i.rdf_property == "dct:relation"]
     assert warning.severity is Severity.WARNING
     assert warning.datahub_field == "dataProductProperties.parentDataProduct"
-    assert not dataset.has_errors
+    assert not has_errors(dataset.reading_issues)

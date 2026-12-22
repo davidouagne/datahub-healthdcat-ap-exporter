@@ -12,9 +12,11 @@ signaler via `ValidationIssue`.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from enum import StrEnum
+from typing import Self
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,23 +137,26 @@ class ValidationIssue:
 
 @dataclass(frozen=True, slots=True)
 class IssueReport:
-    """Où le reader consigne les avertissements d'une entité, DataProduct ou asset,
-    lue pour un jeu. `issues` est la liste du jeu, commune à toutes ses entités."""
+    """Où le reader et le mapping consignent les anomalies d'une entité, DataProduct ou
+    asset d'un jeu. `issues` est commune à toutes les entités du jeu."""
 
     dataset_name: str
     dataset_urn: str  # l'entité à corriger : le DataProduct, ou un de ses assets
     issues: list[ValidationIssue]
     asset: str | None = None  # comme `ValidationIssue.asset`
 
-    def about(self, urn: str, asset: str) -> IssueReport:
+    def about(self, urn: str, asset: str) -> Self:
         """Le même compte rendu, pour un asset du jeu, affiché sous le nom `asset`."""
 
-        return IssueReport(self.dataset_name, urn, self.issues, asset)
+        return replace(self, dataset_urn=urn, asset=asset)
 
     def warn(self, rdf_property: str, datahub_field: str, message: str) -> None:
+        self.add(Severity.WARNING, rdf_property, datahub_field, message)
+
+    def add(self, severity: Severity, rdf_property: str, datahub_field: str, message: str) -> None:
         self.issues.append(
             ValidationIssue(
-                severity=Severity.WARNING,
+                severity=severity,
                 dataset_name=self.dataset_name,
                 dataset_urn=self.dataset_urn,
                 rdf_property=rdf_property,
@@ -162,14 +167,20 @@ class IssueReport:
         )
 
 
-@dataclass(slots=True)
+def has_errors(issues: Iterable[ValidationIssue]) -> bool:
+    """Au moins une anomalie est une ERROR."""
+
+    return any(issue.severity is Severity.ERROR for issue in issues)
+
+
+@dataclass(frozen=True, slots=True)
 class HealthDataset:
     """dcat:Dataset — la racine du graphe HealthDCAT-AP pour un DataProduct.
 
-    `issues` accumule les `ValidationIssue` détectées pendant la lecture/traduction
-    (champs exigés ou recommandés absents, éléments omis, coercitions douteuses). Le pivot reste
-    intentionnellement permissif : c'est `validate/shacl.py` qui décide si le
-    graphe final est exportable, `issues` ne fait qu'accélérer le diagnostic.
+    `reading_issues` ne porte que les avertissements de la lecture (valeurs ignorées ou
+    douteuses). Le mapping rend les siens avec le graphe, et `pipeline.py` réunit le tout
+    dans `issues` de chaque outcome : c'est là que se lisent les erreurs du jeu. Le pivot
+    reste intentionnellement permissif : un champ exigé peut y manquer.
     """
 
     # Identité
@@ -236,11 +247,7 @@ class HealthDataset:
     distributions: tuple[Distribution, ...] = ()  # dcat:distribution
     samples: tuple[Distribution, ...] = ()  # adms:sample
 
-    issues: list[ValidationIssue] = field(default_factory=list)
-
-    @property
-    def has_errors(self) -> bool:
-        return any(i.severity is Severity.ERROR for i in self.issues)
+    reading_issues: tuple[ValidationIssue, ...] = ()
 
     @property
     def exported_samples(self) -> tuple[Distribution, ...]:

@@ -2,9 +2,9 @@
 
 Deux niveaux de contrôle, volontairement redondants :
 
-1. `HealthDataset.issues` (ERROR) — accumulé pendant le mapping
-   (mapping/dataset.py, mapping/agent.py, mapping/distribution.py), lisible
-   sans dépendance à pyshacl et capable de citer la propriété DataHub à
+1. `MappedDataset.issues` (ERROR) — relevées par le mapping
+   (mapping/dataset.py, mapping/agent.py, mapping/distribution.py), lisibles
+   sans dépendance à pyshacl et capables de citer la propriété DataHub à
    corriger (G4).
 2. `validate_graph()` ci-dessous — les règles du validateur officiel, exécutées
    avec pyshacl, sans réseau ni Docker. `/ingest` côté HDH ne valide PAS à

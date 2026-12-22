@@ -10,7 +10,7 @@ import pytest
 from rdflib import URIRef
 
 from dh_healthdcat import sp_definitions
-from dh_healthdcat.mapping.dataset import dataset_to_graph
+from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.model import HealthDataset
 from dh_healthdcat.reader.dataproduct import read_data_product
 from tests.fixtures.fake_datahub import (
@@ -32,8 +32,7 @@ def _messages(change: Callable) -> list[str]:
     ctx = build_context()
     change(ctx.graph)
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
-    dataset_to_graph(dataset)
-    return [str(issue) for issue in dataset.issues]
+    return [str(issue) for issue in (*dataset.reading_issues, *map_dataset(dataset).issues)]
 
 
 def _about(field: str, messages: list[str]) -> list[str]:
@@ -110,9 +109,7 @@ def test_asset_that_is_not_a_dataset_is_named_by_its_urn():
 def _mapped(kind: str, **values: object) -> list[str]:
     dataset: HealthDataset = full_dataset("PUBLIC")
     assets = tuple(replace(asset, **values) for asset in getattr(dataset, kind))
-    dataset = replace(dataset, issues=[], **{kind: assets})
-    dataset_to_graph(dataset)
-    return [str(issue) for issue in dataset.issues]
+    return [str(issue) for issue in map_dataset(replace(dataset, **{kind: assets})).issues]
 
 
 @pytest.mark.parametrize(

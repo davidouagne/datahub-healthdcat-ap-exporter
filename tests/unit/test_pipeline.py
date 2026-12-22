@@ -12,7 +12,7 @@ from __future__ import annotations
 from rdflib import RDF, Graph, URIRef
 
 from dh_healthdcat.mapping.namespaces import ADMS, DCAT, DCT
-from dh_healthdcat.model import Severity
+from dh_healthdcat.model import Severity, has_errors
 from dh_healthdcat.pipeline import Prepared, Rejected, Unreadable, prepare
 from dh_healthdcat.validate.shacl import validate_graph
 from tests.fixtures.fake_datahub import (
@@ -43,7 +43,7 @@ def test_valid_dataproduct_is_prepared_with_a_conforming_graph():
 
     assert isinstance(outcome, Prepared)
     assert outcome.shacl.conforms is True
-    assert outcome.dataset.has_errors is False
+    assert has_errors(outcome.issues) is False
     assert len(outcome.graph) > 0
 
 
@@ -63,7 +63,7 @@ def test_strict_nonconforming_dataproduct_is_rejected_with_its_shacl_report():
 
     assert isinstance(outcome, Rejected)
     assert outcome.shacl.conforms is False
-    assert outcome.dataset.has_errors is True
+    assert has_errors(outcome.issues) is True
 
 
 def test_non_strict_nonconforming_dataproduct_is_prepared_but_keeps_its_report():
@@ -76,8 +76,8 @@ def test_non_strict_nonconforming_dataproduct_is_prepared_but_keeps_its_report()
 
     assert isinstance(outcome, Prepared)
     assert outcome.shacl.conforms is False
-    assert outcome.dataset.has_errors is True
-    assert any(i.severity is Severity.ERROR for i in outcome.dataset.issues)
+    assert has_errors(outcome.issues) is True
+    assert any(i.severity is Severity.ERROR for i in outcome.issues)
 
 
 def test_regression_one_invalid_dataproduct_does_not_exclude_the_others():
@@ -100,17 +100,26 @@ def test_regression_one_invalid_dataproduct_does_not_exclude_the_others():
     assert isinstance(by_urn[UNREADABLE_DATAPRODUCT_URN], Unreadable)
 
 
-def test_prepared_dataset_has_no_duplicate_error_issues():
-    """Garde-fou : dataset_to_graph() enrichit dataset.issues en place, un
-    double appel dupliquerait chaque ERROR. prepare() ne doit mapper qu'une
-    fois par DataProduct."""
+def test_outcome_gathers_the_issues_of_every_step_once_and_in_order():
+    """Lecture, assets partagés, mapping, puis écriture (#270)."""
 
     ctx = build_context()
+    other_urn = "urn:li:dataProduct:mon jeu"  # une espace : impossible à écrire
+    ctx.graph.copy_data_product(other_urn, title="Copie").set_sp("healthTheme", "inconnu")
 
-    [outcome] = list(prepare(ctx, [NONCONFORMING_DATAPRODUCT_URN], base_uri=BASE_URI, strict=False))
+    _, outcome = prepare(ctx, [DATAPRODUCT_URN, other_urn], base_uri=BASE_URI)
 
-    by_property = [i.rdf_property for i in outcome.dataset.issues if i.severity is Severity.ERROR]
-    assert len(by_property) == len(set(by_property))
+    assert len(outcome.issues) == len(set(outcome.issues))
+    steps = {
+        "lecture": 'valeur "inconnu" absente',
+        "partage": f"asset {ASSET_URN} partagé avec le DataProduct",
+        "mapping": "manquant",
+        "écriture": "impossible à écrire",
+    }
+    messages = [i.message for i in outcome.issues]
+    first = [next(k for k, m in enumerate(messages) if text in m) for text in steps.values()]
+    assert first == sorted(first)
+    assert "impossible à écrire" in messages[-1]
 
 
 def test_non_finite_number_does_not_stop_the_batch():
@@ -148,7 +157,7 @@ def test_missing_license_gives_one_warning_per_dataproduct():
     [outcome] = list(prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI))
 
     assert isinstance(outcome, Prepared)
-    [warning] = [i for i in outcome.dataset.issues if i.rdf_property == "dct:license"]
+    [warning] = [i for i in outcome.issues if i.rdf_property == "dct:license"]
     assert warning.severity is Severity.WARNING
     assert warning.datahub_field == "healthdcatap.license"
     assert warning.dataset_urn == DATAPRODUCT_URN
@@ -188,7 +197,7 @@ def test_shared_asset_gets_one_distribution_node_per_dataproduct():
 
 
 def _shared(outcome) -> list:
-    return [i for i in outcome.dataset.issues if "partagé avec" in i.message]
+    return [i for i in outcome.issues if "partagé avec" in i.message]
 
 
 def test_shared_asset_is_reported_on_the_later_dataproduct_only():

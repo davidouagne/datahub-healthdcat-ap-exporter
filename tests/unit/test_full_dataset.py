@@ -13,7 +13,7 @@ from tests.fixtures.full_dataset import ACCESS_RIGHTS, export, export_path, full
 
 # Champs vides à dessein : jamais émis, ou propres à un autre rôle.
 NOT_EXPORTED = {
-    "HealthDataset.issues",
+    "HealthDataset.reading_issues",
     "Distribution.data_products",
     "creator.publisher_type",
     "creator.publisher_note",

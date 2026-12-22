@@ -15,7 +15,7 @@ import dh_healthdcat.cli as cli_module
 from dh_healthdcat.emit.hdh_client import HdhClient
 from dh_healthdcat.emit.state import PushState
 from dh_healthdcat.mapping import vocabularies as v
-from dh_healthdcat.mapping.dataset import dataset_to_graph
+from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.namespaces import DCAT, DCT, FOAF, VCARD
 from dh_healthdcat.model import Severity
 from dh_healthdcat.pipeline import Planned, Prepared, Pushed, Rejected, prepare, push
@@ -25,22 +25,23 @@ from tests.fixtures.fake_hdh import InMemoryHdhCatalog
 
 
 def _read(urn: str, name: str, *values: str):
+    """Jeu lu, anomalies de la lecture et du mapping, et graphe."""
+
     ctx = build_context()
     entity = ctx.graph.asset(urn) if urn == ASSET_URN else ctx.graph.data_product(urn)
     if name.startswith("creator"):  # sans nom, un creator est omis
         entity.set_sp("creatorName", "Créateur")
     entity.set_sp(name, *values)
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
-    return dataset, dataset_to_graph(dataset)
+    mapped = map_dataset(dataset)
+    return dataset, (*dataset.reading_issues, *mapped.issues), mapped.graph
 
 
-def _issues(dataset, name: str, severity: Severity) -> list:
+def _about(issues, name: str, severity: Severity) -> list:
     """Anomalies du champ `name`."""
 
     return [
-        i
-        for i in dataset.issues
-        if name in re.split(r"[. ]", i.datahub_field) and i.severity is severity
+        i for i in issues if name in re.split(r"[. ]", i.datahub_field) and i.severity is severity
     ]
 
 
@@ -61,11 +62,11 @@ INVALID_ADDRESSES = ["https://x.fr/a b", "https://x.fr/{a}", "www.x.fr", "http:/
 @pytest.mark.parametrize("value", INVALID_ADDRESSES)
 @pytest.mark.parametrize(("urn", "name"), ADDRESS_FIELDS)
 def test_invalid_address_is_ignored_with_a_warning(urn, name, value):
-    dataset, graph = _read(urn, name, value)
+    _, issues, graph = _read(urn, name, value)
 
     assert URIRef(value) not in graph.all_nodes()
     # Ignorée, la valeur compte ensuite comme absente : un champ recommandé est aussi « manquant ».
-    warnings = _issues(dataset, name, Severity.WARNING)
+    warnings = _about(issues, name, Severity.WARNING)
     [warning] = [i for i in warnings if i.message != "manquant"]
     assert warning.dataset_urn == urn
     assert repr(value) in warning.message
@@ -75,22 +76,22 @@ def test_invalid_address_is_ignored_with_a_warning(urn, name, value):
 
 @pytest.mark.parametrize(("urn", "name"), ADDRESS_FIELDS)
 def test_valid_address_is_exported_without_surrounding_spaces(urn, name):
-    dataset, graph = _read(urn, name, " https://x.fr/a ")
+    _, issues, graph = _read(urn, name, " https://x.fr/a ")
 
     assert URIRef("https://x.fr/a") in graph.all_nodes()
-    assert _issues(dataset, name, Severity.WARNING) == []
+    assert _about(issues, name, Severity.WARNING) == []
 
 
 def test_blank_address_counts_as_absent():
-    dataset, _ = _read(DATAPRODUCT_URN, "contactPointUrl", " ")
+    dataset, issues, _ = _read(DATAPRODUCT_URN, "contactPointUrl", " ")
 
     assert dataset.contact_point is not None
     assert dataset.contact_point.url is None
-    assert _issues(dataset, "contactPointUrl", Severity.WARNING) == []
+    assert _about(issues, "contactPointUrl", Severity.WARNING) == []
 
 
 def test_valid_values_of_a_multiple_property_are_kept():
-    dataset, _ = _read(DATAPRODUCT_URN, "isReferencedBy", "10.1234/a", "10.1234/a b")
+    dataset, _, _ = _read(DATAPRODUCT_URN, "isReferencedBy", "10.1234/a", "10.1234/a b")
 
     assert dataset.is_referenced_by == ("https://doi.org/10.1234/a",)
 
@@ -108,7 +109,7 @@ def test_asset_external_url_replaces_an_invalid_access_url(external_url, expecte
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     assert dataset.distributions[0].access_url == expected
-    ignored = _issues(dataset, "externalUrl", Severity.WARNING)
+    ignored = _about(dataset.reading_issues, "externalUrl", Severity.WARNING)
     assert [i.dataset_urn for i in ignored] == ([] if expected else [ASSET_URN])
 
 
@@ -117,7 +118,7 @@ def test_accepted_addresses_survive_every_output_format():
     puis relue à l'identique."""
 
     values = [f"https://x.fr/a{chr(code)}b" for code in range(128)]
-    dataset, _ = _read(DATAPRODUCT_URN, "isReferencedBy", *values)
+    dataset, _, _ = _read(DATAPRODUCT_URN, "isReferencedBy", *values)
 
     refs = dataset.is_referenced_by
     assert 80 < len(refs) < 128
@@ -138,7 +139,7 @@ def test_landing_page_and_pages_get_the_same_check(value):
 
     assert dataset.landing_page is None
     assert dataset.pages == ()
-    warned = {i.rdf_property for i in dataset.issues if i.severity is Severity.WARNING}
+    warned = {i.rdf_property for i in dataset.reading_issues if i.severity is Severity.WARNING}
     assert {"dcat:landingPage", "foaf:page"} <= warned
 
 
@@ -151,7 +152,7 @@ def test_parent_with_an_unusable_id_is_ignored_with_a_warning():
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     assert dataset.parent_iri is None
-    assert len(_issues(dataset, "parentDataProduct", Severity.WARNING)) == 1
+    assert len(_about(dataset.reading_issues, "parentDataProduct", Severity.WARNING)) == 1
 
 
 EMAIL_FIELDS = ["publisherEmail", "hdabEmail", "creatorEmail", "contactPointEmail"]
@@ -169,10 +170,10 @@ def _emails(dataset) -> dict[str, str | None]:
 @pytest.mark.parametrize("value", ["a.b+c@x-y.fr", "mailto:a.b+c@x-y.fr", " MAILTO: a.b+c@x-y.fr "])
 @pytest.mark.parametrize("name", EMAIL_FIELDS)
 def test_email_is_exported_without_its_mailto_prefix(name, value):
-    dataset, _ = _read(DATAPRODUCT_URN, name, value)
+    dataset, issues, _ = _read(DATAPRODUCT_URN, name, value)
 
     assert _emails(dataset)[name] == "a.b+c@x-y.fr"
-    assert _issues(dataset, name, Severity.WARNING) == []
+    assert _about(issues, name, Severity.WARNING) == []
 
 
 @pytest.mark.parametrize(
@@ -181,10 +182,10 @@ def test_email_is_exported_without_its_mailto_prefix(name, value):
 )
 @pytest.mark.parametrize("name", EMAIL_FIELDS)
 def test_invalid_email_is_ignored_with_a_warning(name, value):
-    dataset, _ = _read(DATAPRODUCT_URN, name, value)
+    dataset, issues, _ = _read(DATAPRODUCT_URN, name, value)
 
     assert not _emails(dataset)[name]
-    [warning] = _issues(dataset, name, Severity.WARNING)
+    [warning] = _about(issues, name, Severity.WARNING)
     assert warning.dataset_urn == DATAPRODUCT_URN
     assert repr(value) in warning.message
 
@@ -207,7 +208,7 @@ def test_contact_point_needs_only_an_email_or_a_url(name, kept, values):
     outcome = _prepare(name, *values)
 
     assert isinstance(outcome, Prepared)
-    assert _issues(outcome.dataset, name, Severity.ERROR) == []
+    assert _about(outcome.issues, name, Severity.ERROR) == []
     [contact] = outcome.graph.objects(None, DCAT.contactPoint)
     assert outcome.graph.value(contact, kept) is not None
 
@@ -237,10 +238,10 @@ def test_contact_point_without_a_name_reports_each_invalid_value():
     [outcome] = prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI)
 
     assert isinstance(outcome, Rejected)
-    errors = {i.rdf_property for i in outcome.dataset.issues if i.severity is Severity.ERROR}
+    errors = {i.rdf_property for i in outcome.issues if i.severity is Severity.ERROR}
     assert errors == {"dcat:contactPoint"}
-    assert len(_issues(outcome.dataset, "contactPointEmail", Severity.WARNING)) == 1
-    assert len(_issues(outcome.dataset, "contactPointUrl", Severity.WARNING)) == 1
+    assert len(_about(outcome.issues, "contactPointEmail", Severity.WARNING)) == 1
+    assert len(_about(outcome.issues, "contactPointUrl", Severity.WARNING)) == 1
 
 
 def test_publisher_keeps_its_homepage_when_its_email_is_invalid():
@@ -260,7 +261,7 @@ def test_free_text_license_is_only_exported_as_rights():
     rights = outcome.graph.value(distribution, DCT.rights)
     assert str(outcome.graph.value(rights, RDFS.label)) == "Etalab 2.0"
     # Ignoré comme IRI, puis compté comme absent (#242).
-    ignored, missing = [i for i in outcome.dataset.issues if i.rdf_property == "dct:license"]
+    ignored, missing = [i for i in outcome.issues if i.rdf_property == "dct:license"]
     assert "IRI absolue attendue" in ignored.message
     assert missing.message == "manquant"
 
@@ -270,8 +271,8 @@ def test_blank_license_counts_as_absent_and_gives_no_rights():
 
     assert isinstance(outcome, Prepared)
     assert list(outcome.graph.objects(None, DCT.rights)) == []
-    assert "dct:rights" not in {i.rdf_property for i in outcome.dataset.issues}
-    [missing] = [i for i in outcome.dataset.issues if i.rdf_property == "dct:license"]
+    assert "dct:rights" not in {i.rdf_property for i in outcome.issues}
+    [missing] = [i for i in outcome.issues if i.rdf_property == "dct:license"]
     assert missing.message == "manquant"
 
 
@@ -279,12 +280,12 @@ def test_regional_code_is_not_a_spatial_coverage():
     alone = _prepare("spatialCoverage", "FR-75")
     assert isinstance(alone, Prepared)  # dct:spatial n'est pas exigé (#247)
     assert alone.dataset.spatial == ()
-    assert len(_issues(alone.dataset, "spatialCoverage", Severity.WARNING)) == 1
+    assert len(_about(alone.issues, "spatialCoverage", Severity.WARNING)) == 1
 
     outcome = _prepare("spatialCoverage", "FR-75", "FRA")
     assert isinstance(outcome, Prepared)
     assert outcome.dataset.spatial == (v.COUNTRY.resolve("FRA"),)
-    assert len(_issues(outcome.dataset, "spatialCoverage", Severity.WARNING)) == 1
+    assert len(_about(outcome.issues, "spatialCoverage", Severity.WARNING)) == 1
 
 
 # --- Filet de sécurité : jeu impossible à écrire malgré les contrôles ---------
@@ -312,7 +313,7 @@ def test_unwritable_dataset_is_rejected_and_the_others_are_prepared(strict):
     )
 
     assert [type(o) for o in outcomes] == [Rejected, Prepared]
-    [error] = [i for i in outcomes[0].dataset.issues if i.severity is Severity.ERROR]
+    [error] = [i for i in outcomes[0].issues if i.severity is Severity.ERROR]
     assert error.dataset_urn == UNWRITABLE_URN
     assert "impossible à écrire" in error.message
 

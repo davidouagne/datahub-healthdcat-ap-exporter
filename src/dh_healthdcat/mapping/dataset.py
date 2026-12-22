@@ -2,9 +2,9 @@
 
 Orchestre agent.py et distribution.py. Les propriétés exigées sont celles de la
 Release 8, selon le profil du jeu (requirements.py, docs/mapping.md). Chaque propriété
-exigée absente est journalisée dans `dataset.issues` plutôt que de faire
-échouer la traduction immédiatement — c'est `validate/shacl.py` qui décide,
-en aval, si le graphe est exportable (G4/P0-6 : on veut la liste complète des
+exigée absente est consignée dans les anomalies rendues avec le graphe, plutôt que de
+faire échouer la traduction immédiatement — c'est `pipeline.py` qui décide, en aval,
+si le jeu est exportable (G4/P0-6 : on veut la liste complète des
 problèmes en un seul passage, pas un échec au premier champ manquant).
 
 La base légale est émise en `dpv:hasLegalBasis`, comme le demandent les règles de la
@@ -12,6 +12,8 @@ Release 8.
 """
 
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 from rdflib import RDF, XSD, Graph, Literal, URIRef
 from rdflib.namespace import RDFS, SKOS
@@ -31,84 +33,86 @@ from dh_healthdcat.mapping.namespaces import (
     bind_prefixes,
 )
 from dh_healthdcat.mapping.nodes import node_uri
-from dh_healthdcat.mapping.requirements import report_missing, report_omitted
+from dh_healthdcat.mapping.requirements import MappingReport
 from dh_healthdcat.mapping.vocabularies import ACCESS_RIGHTS
-from dh_healthdcat.model import HealthDataset
+from dh_healthdcat.model import HealthDataset, ValidationIssue
 
 
-def _missing(dataset: HealthDataset, rdf_property: str, datahub_field: str) -> None:
-    report_missing(
-        dataset.issues,
-        dataset.title or dataset.source_urn,
-        dataset.source_urn,
-        rdf_property,
-        datahub_field,
-        non_public=_is_non_public(dataset),
-    )
+@dataclass(frozen=True, slots=True)
+class MappedDataset:
+    """Graphe d'un jeu, et les anomalies relevées en le construisant."""
+
+    graph: Graph
+    issues: tuple[ValidationIssue, ...]
 
 
-def _is_non_public(dataset: HealthDataset) -> bool:
-    return dataset.access_rights == ACCESS_RIGHTS.resolve("NON_PUBLIC")
-
-
-def dataset_to_graph(dataset: HealthDataset, graph: Graph | None = None) -> Graph:
-    """Traduit un HealthDataset en graphe rdflib. `dataset.issues` est enrichi
-    en place ; l'appelant décide quoi faire d'un graphe avec des erreurs
-    (le CLI export-file s'arrête avant écriture, cf. P0-5/P0-6).
+def map_dataset(dataset: HealthDataset) -> MappedDataset:
+    """Traduit un HealthDataset en graphe rdflib, même incomplet : l'appelant décide
+    quoi faire d'un graphe avec des erreurs (`pipeline.py`, cf. P0-5/P0-6).
 
     Le corps est découpé en `_add_*` par bloc de propriétés : chacun ajoute ses
-    triples et journalise ses champs absents, exigés ou recommandés, via `_missing`."""
+    triples et consigne dans `report` ses champs absents, exigés ou recommandés."""
 
-    graph = graph if graph is not None else Graph()
+    report = MappingReport(
+        dataset.title or dataset.source_urn,
+        dataset.source_urn,
+        [],
+        non_public=dataset.access_rights == ACCESS_RIGHTS.resolve("NON_PUBLIC"),
+    )
+    graph = Graph()
     bind_prefixes(graph)
 
     uri = URIRef(f"dataset:{dataset.dataset_id}")
     graph.add((uri, RDF.type, DCAT.Dataset))
     graph.add((uri, RDF.type, DCAT.Resource))
 
-    _add_mandatory_core(graph, uri, dataset)
-    _add_classification(graph, uri, dataset)
-    _add_agents(graph, uri, dataset)
-    _add_provenance_and_purpose(graph, uri, dataset)
-    _add_health_coverage(graph, uri, dataset)
+    _add_mandatory_core(graph, uri, dataset, report)
+    _add_classification(graph, uri, dataset, report)
+    _add_agents(graph, uri, dataset, report)
+    _add_provenance_and_purpose(graph, uri, dataset, report)
+    _add_health_coverage(graph, uri, dataset, report)
     _add_optional_metadata(graph, uri, dataset)
     _add_quantitative_metadata(graph, uri, dataset)
     _add_semantic_and_legal(graph, uri, dataset)
-    _add_distributions(graph, uri, dataset)
+    _add_distributions(graph, uri, dataset, report)
 
-    return graph
+    return MappedDataset(graph, tuple(report.issues))
 
 
-def _add_mandatory_core(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
+def _add_mandatory_core(
+    graph: Graph, uri: URIRef, dataset: HealthDataset, report: MappingReport
+) -> None:
     """dct:identifier / title / description (+ dct:alternative optionnel)."""
 
     graph.add((uri, DCT.identifier, Literal(dataset.identifier, datatype=XSD.anyURI)))
     if dataset.title:
         graph.add((uri, DCT.title, Literal(dataset.title, lang="fr")))
     else:
-        _missing(dataset, "dct:title", "dataProductProperties.name")
+        report.missing("dct:title", "dataProductProperties.name")
     if dataset.description:
         graph.add((uri, DCT.description, Literal(dataset.description, lang="fr")))
     else:
-        _missing(dataset, "dct:description", "dataProductProperties.description")
+        report.missing("dct:description", "dataProductProperties.description")
 
     if dataset.acronym:
         graph.add((uri, DCT.alternative, Literal(dataset.acronym)))
 
 
-def _add_classification(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
+def _add_classification(
+    graph: Graph, uri: URIRef, dataset: HealthDataset, report: MappingReport
+) -> None:
     """dcat:keyword / theme, dct:type / accessRights / language,
     dcatap:applicableLegislation."""
 
     for kw in dataset.keywords:
         graph.add((uri, DCAT.keyword, Literal(kw)))
     if not dataset.keywords:
-        _missing(dataset, "dcat:keyword", "globalTags / glossaryTerms (DataProduct)")
+        report.missing("dcat:keyword", "globalTags / glossaryTerms (DataProduct)")
 
     for theme in dataset.theme:
         graph.add((uri, DCAT.theme, URIRef(theme)))
     if not dataset.theme:
-        _missing(dataset, "dcat:theme", sp.qualified("theme"))
+        report.missing("dcat:theme", sp.qualified("theme"))
 
     if dataset.dataset_type:
         dataset_type = URIRef(dataset.dataset_type)
@@ -120,49 +124,41 @@ def _add_classification(graph: Graph, uri: URIRef, dataset: HealthDataset) -> No
                 (dataset_type, SKOS.prefLabel, Literal(dataset.dataset_type_label, lang="fr"))
             )
     else:
-        _missing(dataset, "dct:type", sp.qualified("datasetType"))
+        report.missing("dct:type", sp.qualified("datasetType"))
 
     if dataset.access_rights:
         cite(graph, uri, DCT.accessRights, dataset.access_rights)
     else:
-        _missing(dataset, "dct:accessRights", sp.qualified("accessRights"))
+        report.missing("dct:accessRights", sp.qualified("accessRights"))
 
     for legislation in dataset.applicable_legislation:
         cite(graph, uri, DCATAP.applicableLegislation, legislation)
     if not dataset.applicable_legislation:
-        _missing(dataset, "dcatap:applicableLegislation", sp.qualified("applicableLegislation"))
+        report.missing("dcatap:applicableLegislation", sp.qualified("applicableLegislation"))
 
     for lang in dataset.language:
         cite(graph, uri, DCT.language, lang)
 
 
-def _add_agents(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
+def _add_agents(graph: Graph, uri: URIRef, dataset: HealthDataset, report: MappingReport) -> None:
     """dct:publisher / creator, healthdcatap:hdab, dcat:contactPoint."""
 
     if dataset.publisher:
-        agent_mapping.add_publisher(
-            graph, uri, dataset.publisher, dataset.source_urn, dataset.title, dataset.issues
-        )
+        agent_mapping.add_publisher(graph, uri, dataset.publisher, dataset.source_urn, report)
     else:
-        _missing(
-            dataset,
+        report.missing(
             "dct:publisher",
             f"{sp.qualified('publisherName')} et {sp.qualified('publisherEmail')} "
             f"ou {sp.qualified('publisherHomepage')}",
         )
 
     if dataset.creator:
-        agent_mapping.add_creator(
-            graph, uri, dataset.creator, dataset.source_urn, dataset.title, dataset.issues
-        )
+        agent_mapping.add_creator(graph, uri, dataset.creator, dataset.source_urn, report)
 
     if dataset.hdab:
-        agent_mapping.add_hdab(
-            graph, uri, dataset.hdab, dataset.source_urn, dataset.title, dataset.issues
-        )
+        agent_mapping.add_hdab(graph, uri, dataset.hdab, dataset.source_urn, report)
     else:
-        _missing(
-            dataset,
+        report.missing(
             "healthdcatap:hdab",
             f"{sp.qualified('hdabName')} et {sp.qualified('hdabEmail')} "
             f"ou {sp.qualified('hdabHomepage')}",
@@ -174,15 +170,15 @@ def _add_agents(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
             uri,
             dataset.contact_point,
             dataset.source_urn,
-            dataset.title,
-            dataset.issues,
-            required=_is_non_public(dataset),
+            report,
         )
     else:
-        _missing(dataset, "dcat:contactPoint", agent_mapping.CONTACT_POINT_FIELDS)
+        report.missing("dcat:contactPoint", agent_mapping.CONTACT_POINT_FIELDS)
 
 
-def _add_provenance_and_purpose(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
+def _add_provenance_and_purpose(
+    graph: Graph, uri: URIRef, dataset: HealthDataset, report: MappingReport
+) -> None:
     """dct:provenance → dct:ProvenanceStatement, dpv:hasPurpose → dpv:Purpose."""
 
     if dataset.provenance:
@@ -191,7 +187,7 @@ def _add_provenance_and_purpose(graph: Graph, uri: URIRef, dataset: HealthDatase
         graph.add((prov_node, RDF.type, DCT.ProvenanceStatement))
         graph.add((prov_node, RDFS.label, Literal(dataset.provenance, lang="fr")))
     else:
-        _missing(dataset, "dct:provenance", sp.qualified("provenance"))
+        report.missing("dct:provenance", sp.qualified("provenance"))
 
     if dataset.purpose:
         purpose_node = node_uri("purpose", dataset.source_urn)
@@ -199,21 +195,23 @@ def _add_provenance_and_purpose(graph: Graph, uri: URIRef, dataset: HealthDatase
         graph.add((purpose_node, RDF.type, DPV.Purpose))
         graph.add((purpose_node, DCT.description, Literal(dataset.purpose, lang="fr")))
     else:
-        _missing(dataset, "dpv:hasPurpose", sp.qualified("purpose"))
+        report.missing("dpv:hasPurpose", sp.qualified("purpose"))
 
 
-def _add_health_coverage(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
+def _add_health_coverage(
+    graph: Graph, uri: URIRef, dataset: HealthDataset, report: MappingReport
+) -> None:
     """healthdcatap:healthCategory / healthTheme, dct:spatial."""
 
     for category in dataset.health_category:
         graph.add((uri, HEALTHDCATAP.healthCategory, URIRef(category)))
     if not dataset.health_category:
-        _missing(dataset, "healthdcatap:healthCategory", sp.qualified("healthCategory"))
+        report.missing("healthdcatap:healthCategory", sp.qualified("healthCategory"))
 
     for theme in dataset.health_theme:
         graph.add((uri, HEALTHDCATAP.healthTheme, URIRef(theme)))
     if not dataset.health_theme:
-        _missing(dataset, "healthdcatap:healthTheme", sp.qualified("healthTheme"))
+        report.missing("healthdcatap:healthTheme", sp.qualified("healthTheme"))
 
     for spatial in dataset.spatial:
         cite(graph, uri, DCT.spatial, spatial)
@@ -298,43 +296,34 @@ def _add_semantic_and_legal(graph: Graph, uri: URIRef, dataset: HealthDataset) -
     )
 
 
-def _add_distributions(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
+def _add_distributions(
+    graph: Graph, uri: URIRef, dataset: HealthDataset, report: MappingReport
+) -> None:
     """dcat:distribution / adms:sample, puis healthdcatap:hasVariables →
     csvw:TableGroup regroupant toutes les csvw:Table du dataset (R7)."""
 
     table_nodes: list[URIRef] = []
     for distribution in dataset.distributions:
-        _, table_node = distribution_mapping.add_distribution(
-            graph, uri, distribution, dataset.title, dataset.issues
-        )
+        _, table_node = distribution_mapping.add_distribution(graph, uri, distribution, report)
         if table_node is not None:
             table_nodes.append(table_node)
     if not dataset.distributions:
-        _missing(
-            dataset,
+        report.missing(
             "dcat:distribution",
             "dataProductProperties.assets (aucun asset non marqué dcat:sample)",
         )
 
     for sample in dataset.samples:
         if not sample.access_url:
-            report_omitted(
-                dataset.issues,
-                dataset.title,
-                sample.source_urn,
-                "adms:sample",
-                sp.qualified("accessUrl"),
-                asset=sample.title,
+            report.about(sample.source_urn, sample.title).omitted(
+                "adms:sample", sp.qualified("accessUrl")
             )
     for sample in dataset.exported_samples:
-        _, table_node = distribution_mapping.add_distribution(
-            graph, uri, sample, dataset.title, dataset.issues
-        )
+        _, table_node = distribution_mapping.add_distribution(graph, uri, sample, report)
         if table_node is not None:
             table_nodes.append(table_node)
     if not dataset.samples:
-        _missing(
-            dataset,
+        report.missing(
             "adms:sample",
             "dataProductProperties.assets marqué du tag dcat:sample (aucun trouvé)",
         )
@@ -342,7 +331,7 @@ def _add_distributions(graph: Graph, uri: URIRef, dataset: HealthDataset) -> Non
     # Recommandée sur chaque distribution, mais héritée du DataProduct : un seul
     # avertissement suffit (#261).
     if any(d.license is None for d in (*dataset.distributions, *dataset.exported_samples)):
-        _missing(dataset, "dct:license", sp.qualified("license"))
+        report.missing("dct:license", sp.qualified("license"))
 
     # hasVariables est interdit si hasStructuredData est faux, ce qui coïncide
     # avec « aucune table ».

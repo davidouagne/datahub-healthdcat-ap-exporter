@@ -37,7 +37,7 @@ def _prepare(asset_urn: str, *, declared: str | None = None, new_urn: str = TABL
 def _format_warnings(outcome) -> list[str]:
     return [
         i.message
-        for i in outcome.dataset.issues
+        for i in outcome.issues
         if i.severity is Severity.WARNING
         and i.dataset_urn == TABLE_URN
         and i.datahub_field.startswith(sp.qualified("distributionFormat"))
@@ -66,7 +66,7 @@ def test_other_is_ignored_with_a_warning(asset_urn):
     outcome = _prepare(asset_urn, declared="Other")
 
     assert isinstance(outcome, Prepared), outcome.shacl.report_text
-    [warning] = [i for i in outcome.dataset.issues if 'valeur "Other" absente' in i.message]
+    [warning] = [i for i in outcome.issues if 'valeur "Other" absente' in i.message]
     assert warning.dataset_urn == TABLE_URN
     assert warning.asset  # le steward doit savoir quel asset corriger
 
@@ -80,7 +80,7 @@ def test_only_ndjson_is_reported_as_replaced_by_json(extension, warned):
     assert outcome.graph.value(distribution, DCT["format"]) == URIRef(
         "http://publications.europa.eu/resource/authority/file-type/JSON"
     )
-    messages = [i.message for i in outcome.dataset.issues if i.dataset_urn == urn]
+    messages = [i.message for i in outcome.issues if i.dataset_urn == urn]
     assert any("ndjson" in message for message in messages) is warned
 
 

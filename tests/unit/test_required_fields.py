@@ -13,16 +13,16 @@ from functools import cache
 import pytest
 from rdflib import SH, Graph, URIRef
 
-from dh_healthdcat.mapping.dataset import dataset_to_graph
+from dh_healthdcat.mapping.dataset import MappedDataset, map_dataset
 from dh_healthdcat.mapping.namespaces import ADMS, CSVW, DCAT, DCT, HEALTHDCATAP
-from dh_healthdcat.model import Agent, HealthDataset, Severity, ValidationIssue
+from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
 from dh_healthdcat.validate.shacl import validate_graph
 from tests.fixtures.full_dataset import ACCESS_RIGHTS, full_dataset
 
 Change = Callable[[HealthDataset], HealthDataset]
 
 # Construits par le reader ou tirés d'un vocabulaire : jamais absents.
-NOT_FILLED_IN = {"source_urn", "dataset_id", "identifier", "issues", "dataset_type_label"}
+NOT_FILLED_IN = {"source_urn", "dataset_id", "identifier", "reading_issues", "dataset_type_label"}
 # Recommandés par la Release 8, mais leur absence n'est pas encore signalée (#224).
 NOT_REPORTED = {
     "legal_basis",
@@ -97,13 +97,12 @@ INCOMPLETE: dict[str, Change] = {
 }
 
 
-def _export(access_right: str, change: Change = lambda d: d) -> tuple[HealthDataset, Graph]:
-    dataset = replace(change(full_dataset(access_right)), issues=[])
-    return dataset, dataset_to_graph(dataset)
+def _export(access_right: str, change: Change = lambda d: d) -> MappedDataset:
+    return map_dataset(change(full_dataset(access_right)))
 
 
-def _of(dataset: HealthDataset, severity: Severity) -> list[ValidationIssue]:
-    return [i for i in dataset.issues if i.severity is severity]
+def _of(mapped: MappedDataset, severity: Severity) -> list[ValidationIssue]:
+    return [i for i in mapped.issues if i.severity is severity]
 
 
 def _recommended(graph: Graph, report: Graph) -> set[str]:
@@ -120,23 +119,23 @@ def _recommended(graph: Graph, report: Graph) -> set[str]:
 def _baseline(access_right: str) -> tuple[frozenset[str], frozenset[str]]:
     """Avertissements du jeu complet : ceux du mapping, puis ceux de la Release 8."""
 
-    dataset, graph = _export(access_right)
-    assert not dataset.has_errors
-    warned = frozenset(i.rdf_property for i in _of(dataset, Severity.WARNING))
-    return warned, frozenset(_recommended(graph, validate_graph(graph).report))
+    mapped = _export(access_right)
+    assert not has_errors(mapped.issues)
+    warned = frozenset(i.rdf_property for i in _of(mapped, Severity.WARNING))
+    return warned, frozenset(_recommended(mapped.graph, validate_graph(mapped.graph).report))
 
 
 @pytest.mark.parametrize("access_right", ACCESS_RIGHTS)
 @pytest.mark.parametrize("case", ABSENT)
 def test_absent_field_is_reported_as_release_8_does(case, access_right):
-    dataset, graph = _export(access_right, ABSENT[case])
-    result = validate_graph(graph)
+    mapped = _export(access_right, ABSENT[case])
+    result = validate_graph(mapped.graph)
 
-    assert dataset.has_errors is not result.conforms, (dataset.issues, result.report_text)
+    assert has_errors(mapped.issues) is not result.conforms, (mapped.issues, result.report_text)
     if result.conforms:
         known, known_to_release_8 = _baseline(access_right)
-        warned = {i.rdf_property for i in _of(dataset, Severity.WARNING)} - known
-        recommended = _recommended(graph, result.report) - known_to_release_8
+        warned = {i.rdf_property for i in _of(mapped, Severity.WARNING)} - known
+        recommended = _recommended(mapped.graph, result.report) - known_to_release_8
         exempt = case in NOT_REPORTED or (
             access_right == "NON_PUBLIC" and case in NOT_REPORTED_IF_NON_PUBLIC
         )
@@ -150,13 +149,13 @@ def test_absent_field_is_reported_as_release_8_does(case, access_right):
 @pytest.mark.parametrize("access_right", ACCESS_RIGHTS)
 @pytest.mark.parametrize("case", INCOMPLETE)
 def test_incomplete_element_is_an_error_only_if_release_8_requires_it(case, access_right):
-    dataset, graph = _export(access_right, INCOMPLETE[case])
-    result = validate_graph(graph)
+    mapped = _export(access_right, INCOMPLETE[case])
+    result = validate_graph(mapped.graph)
 
-    assert dataset.has_errors is not result.conforms, (dataset.issues, result.report_text)
+    assert has_errors(mapped.issues) is not result.conforms, (mapped.issues, result.report_text)
     required = case in {"hdab sans nom", "hdab sans email ni page"}
     required |= case.startswith("contact") and access_right == "NON_PUBLIC"
-    assert dataset.has_errors is required
+    assert has_errors(mapped.issues) is required
 
 
 @pytest.mark.parametrize(
@@ -172,10 +171,10 @@ def test_incomplete_element_is_an_error_only_if_release_8_requires_it(case, acce
 def test_incomplete_optional_element_is_omitted_with_one_warning(
     case, predicate, rdf_property, to_fill
 ):
-    dataset, graph = _export("PUBLIC", INCOMPLETE[case])
+    mapped = _export("PUBLIC", INCOMPLETE[case])
 
-    assert list(graph.objects(None, predicate)) == []
-    [warning] = [i for i in _of(dataset, Severity.WARNING) if i.rdf_property == rdf_property]
+    assert list(mapped.graph.objects(None, predicate)) == []
+    [warning] = [i for i in _of(mapped, Severity.WARNING) if i.rdf_property == rdf_property]
     assert "omis" in warning.message
     assert f"healthdcatap.{to_fill}" in warning.datahub_field
 
@@ -185,14 +184,14 @@ def test_dataset_whose_only_table_is_in_an_omitted_sample_has_no_structured_data
         without_table = _assets("distributions", table=None)(dataset)
         return _assets("samples", access_url=None)(without_table)
 
-    dataset, graph = _export("NON_PUBLIC", change)
+    mapped = _export("NON_PUBLIC", change)
 
-    assert not dataset.has_errors
-    [structured] = graph.objects(None, HEALTHDCATAP.hasStructuredData)
+    assert not has_errors(mapped.issues)
+    [structured] = mapped.graph.objects(None, HEALTHDCATAP.hasStructuredData)
     assert structured.toPython() is False
-    assert (None, HEALTHDCATAP.hasVariables, None) not in graph
-    assert (None, None, CSVW.Table) not in graph
-    assert validate_graph(graph).conforms
+    assert (None, HEALTHDCATAP.hasVariables, None) not in mapped.graph
+    assert (None, None, CSVW.Table) not in mapped.graph
+    assert validate_graph(mapped.graph).conforms
 
 
 NON_PUBLIC_ONLY = {"dcat:keyword", "dct:type", "dcat:contactPoint", "dct:provenance"}
@@ -216,26 +215,25 @@ def _without_the_fourteen_fields(dataset: HealthDataset) -> HealthDataset:
 
 @pytest.mark.parametrize("access_right", ACCESS_RIGHTS)
 def test_only_non_public_datasets_need_some_of_the_fourteen_fields(access_right):
-    dataset, graph = _export(access_right, _without_the_fourteen_fields)
+    mapped = _export(access_right, _without_the_fourteen_fields)
 
     expected = NON_PUBLIC_ONLY if access_right == "NON_PUBLIC" else set()
-    assert {i.rdf_property for i in _of(dataset, Severity.ERROR)} == expected
-    assert validate_graph(graph).conforms is not bool(expected)
+    assert {i.rdf_property for i in _of(mapped, Severity.ERROR)} == expected
+    assert validate_graph(mapped.graph).conforms is not bool(expected)
 
 
 def test_without_access_rights_the_non_public_fields_are_not_errors():
     def change(dataset: HealthDataset) -> HealthDataset:
         return _without("access_rights")(_without_the_fourteen_fields(dataset))
 
-    dataset, _ = _export("NON_PUBLIC", change)
+    mapped = _export("NON_PUBLIC", change)
 
-    assert [i.rdf_property for i in _of(dataset, Severity.ERROR)] == ["dct:accessRights"]
+    assert [i.rdf_property for i in _of(mapped, Severity.ERROR)] == ["dct:accessRights"]
 
 
 def test_incomplete_hdab_is_still_written():
     """Exigé, il est écrit tel quel : `--no-strict` peut forcer l'export du jeu."""
 
-    dataset, graph = _export("PUBLIC", INCOMPLETE["hdab sans nom"])
+    mapped = _export("PUBLIC", INCOMPLETE["hdab sans nom"])
 
-    assert isinstance(dataset.hdab, Agent)
-    assert len(list(graph.objects(None, HEALTHDCATAP.hdab))) == 1
+    assert len(list(mapped.graph.objects(None, HEALTHDCATAP.hdab))) == 1

@@ -11,7 +11,7 @@ sélectionné :
 - `Unreadable` — le DataProduct n'a pas de nom exploitable côté DataHub
   (DataProduct invalide ou introuvable, `read_data_product` a levé
   `ValueError`). Exclu dans tous les cas : il n'y a pas de graphe à écrire.
-- `Rejected` — lisible, mais erreurs de pivot et/ou non-conformité SHACL, sous
+- `Rejected` — lisible, mais anomalies ERROR et/ou non-conformité SHACL, sous
   `strict=True` ; ou graphe que rdflib refuse d'écrire (`writable=False`, ex.
   identifiant de DataProduct avec une espace), quel que soit `strict` : l'inclure
   ferait échouer l'écriture de tout le lot (#242).
@@ -21,9 +21,9 @@ qui distingue `export-file` (`--strict/--no-strict`) de `push-hdh` (toujours
 `strict=True`, jamais de `--no-strict` — ne pas envoyer de données invalides
 au HDH est une propriété de sûreté, pas une préférence configurable).
 
-Attention : `dataset_to_graph()` enrichit `dataset.issues` en place
-(mapping/dataset.py). Chaque DataProduct n'est donc mappé qu'une seule fois
-ici — un second appel dupliquerait chaque issue ERROR."""
+Chaque étape rend ses anomalies : lecture (`HealthDataset.reading_issues`), assets
+partagés, mapping, écriture. `prepare()` les réunit dans l'outcome, dans cet
+ordre, et décide."""
 
 from __future__ import annotations
 
@@ -36,8 +36,8 @@ from rdflib import Graph, URIRef
 from dh_healthdcat.emit.hdh_client import HdhClientError, HdhTarget
 from dh_healthdcat.emit.state import PushState
 from dh_healthdcat.emit.turtle import serialization_error
-from dh_healthdcat.mapping.dataset import dataset_to_graph
-from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue
+from dh_healthdcat.mapping.dataset import map_dataset
+from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
 from dh_healthdcat.reader.addresses import is_absolute_iri
 from dh_healthdcat.reader.dataproduct import read_data_product
 from dh_healthdcat.reader.graph import ReadContext
@@ -50,6 +50,7 @@ class Prepared:
 
     urn: str
     dataset: HealthDataset
+    issues: tuple[ValidationIssue, ...]
     graph: Graph
     shacl: ShaclResult
 
@@ -65,12 +66,13 @@ class Unreadable:
 
 @dataclass(frozen=True, slots=True)
 class Rejected:
-    """Lisible mais invalide : erreurs de pivot et/ou non-conformité SHACL,
+    """Lisible mais invalide : anomalies ERROR et/ou non-conformité SHACL,
     exclu par la politique stricte ; ou impossible à écrire (`writable=False`),
     ce que `--no-strict` ne peut pas forcer."""
 
     urn: str
     dataset: HealthDataset
+    issues: tuple[ValidationIssue, ...]
     shacl: ShaclResult
     writable: bool = True
 
@@ -96,24 +98,33 @@ def prepare(
             yield Unreadable(urn=urn, reason=str(exc))
             continue
 
-        _warn_shared_assets(dataset, first_owner)
-        _warn_assets_shared_outside_selection(dataset, selection)
-        graph = dataset_to_graph(dataset)
+        mapped = map_dataset(dataset)
+        graph = mapped.graph
         shacl = validate_graph(graph)
+        issues = (
+            *dataset.reading_issues,
+            *_shared_assets(dataset, first_owner),
+            *_assets_shared_outside_selection(dataset, selection),
+            *mapped.issues,
+        )
 
         if (reason := _unwritable_reason(graph)) is not None:
-            dataset.issues.append(
-                ValidationIssue(
-                    severity=Severity.ERROR,
-                    dataset_name=dataset.title,
-                    dataset_urn=urn,
-                    rdf_property="(écriture RDF)",
-                    datahub_field="dataProductKey.id",
-                    message=f"jeu impossible à écrire, identifiant {dataset.dataset_id!r} "
-                    f"à vérifier ({reason})",
-                )
+            unwritable = ValidationIssue(
+                severity=Severity.ERROR,
+                dataset_name=dataset.title,
+                dataset_urn=urn,
+                rdf_property="(écriture RDF)",
+                datahub_field="dataProductKey.id",
+                message=f"jeu impossible à écrire, identifiant {dataset.dataset_id!r} "
+                f"à vérifier ({reason})",
             )
-            yield Rejected(urn=urn, dataset=dataset, shacl=shacl, writable=False)
+            yield Rejected(
+                urn=urn,
+                dataset=dataset,
+                issues=(*issues, unwritable),
+                shacl=shacl,
+                writable=False,
+            )
             continue
 
         # Un DataProduct invalide est exclu de l'export, pas le lot entier :
@@ -121,11 +132,11 @@ def prepare(
         # (voir investigation --tag aphp:access, qui a fait échouer un export
         # entier à cause de DataProducts de production sans rapport avec le
         # filtre, jamais peuplés en propriétés HealthDCAT-AP).
-        if strict and (dataset.has_errors or not shacl.conforms):
-            yield Rejected(urn=urn, dataset=dataset, shacl=shacl)
+        if strict and (has_errors(issues) or not shacl.conforms):
+            yield Rejected(urn=urn, dataset=dataset, issues=issues, shacl=shacl)
             continue
 
-        yield Prepared(urn=urn, dataset=dataset, graph=graph, shacl=shacl)
+        yield Prepared(urn=urn, dataset=dataset, issues=issues, graph=graph, shacl=shacl)
 
 
 def _unwritable_reason(graph: Graph) -> str | None:
@@ -139,12 +150,12 @@ def _unwritable_reason(graph: Graph) -> str | None:
     return serialization_error(graph)
 
 
-def _warn_assets_shared_outside_selection(
+def _assets_shared_outside_selection(
     dataset: HealthDataset, selection: frozenset[str]
-) -> None:
+) -> Iterator[ValidationIssue]:
     """Signale un asset membre, d'après l'aspect `dataProducts` (serveur 1.8+),
     d'un DataProduct que la sélection ne contient pas (#189). Un partage au sein
-    de la sélection reste signalé par `_warn_shared_assets`, une seule fois."""
+    de la sélection reste signalé par `_shared_assets`, une seule fois."""
 
     reported: set[tuple[str, str]] = set()
     for distribution in (*dataset.distributions, *dataset.exported_samples):
@@ -155,17 +166,17 @@ def _warn_assets_shared_outside_selection(
             reported.add((asset, other))
             # « peut » : si l'autre DataProduct déclare des ports dont cet asset
             # n'est pas, il ne l'exporte pas (ADR-0006) — invisible d'ici.
-            dataset.issues.append(
-                _shared_asset_warning(
-                    dataset,
-                    "dataProducts",
-                    f"asset {asset} partagé avec le DataProduct {other}, hors sélection "
-                    "— la même donnée peut y être décrite aussi",
-                )
+            yield _shared_asset_warning(
+                dataset,
+                "dataProducts",
+                f"asset {asset} partagé avec le DataProduct {other}, hors sélection "
+                "— la même donnée peut y être décrite aussi",
             )
 
 
-def _warn_shared_assets(dataset: HealthDataset, first_owner: dict[str, tuple[str, str]]) -> None:
+def _shared_assets(
+    dataset: HealthDataset, first_owner: dict[str, tuple[str, str]]
+) -> Iterator[ValidationIssue]:
     """Signale un asset déjà exporté par un DataProduct précédent de la
     sélection. Chaque DataProduct en reçoit sa propre distribution (voir
     `mapping/distribution.py::add_distribution`), mais le steward doit savoir
@@ -178,13 +189,11 @@ def _warn_shared_assets(dataset: HealthDataset, first_owner: dict[str, tuple[str
             continue
         owner_urn, owner_title = first_owner.setdefault(asset, (dataset.source_urn, dataset.title))
         if owner_urn != dataset.source_urn:
-            dataset.issues.append(
-                _shared_asset_warning(
-                    dataset,
-                    "dataProductProperties.assets",
-                    f'asset {asset} partagé avec le DataProduct "{owner_title}" — '
-                    "exporté comme distribution distincte de chacun",
-                )
+            yield _shared_asset_warning(
+                dataset,
+                "dataProductProperties.assets",
+                f'asset {asset} partagé avec le DataProduct "{owner_title}" — '
+                "exporté comme distribution distincte de chacun",
             )
 
 
@@ -213,6 +222,7 @@ class Pushed:
 
     urn: str
     dataset: HealthDataset
+    issues: tuple[ValidationIssue, ...]
     action: PushAction
     hdh_id: str
 
@@ -224,6 +234,7 @@ class Planned:
 
     urn: str
     dataset: HealthDataset
+    issues: tuple[ValidationIssue, ...]
     action: PushAction
     existing_id: str | None
     turtle_bytes: int
@@ -236,6 +247,7 @@ class PushFailed:
 
     urn: str
     dataset: HealthDataset
+    issues: tuple[ValidationIssue, ...]
     error: str
 
 
@@ -269,6 +281,7 @@ def push(
             yield Planned(
                 urn=outcome.urn,
                 dataset=outcome.dataset,
+                issues=outcome.issues,
                 action=action,
                 existing_id=existing_id,
                 turtle_bytes=len(turtle.encode("utf-8")),
@@ -281,8 +294,16 @@ def push(
             else:
                 hdh_id = target.create_dataset(turtle)
         except HdhClientError as exc:
-            yield PushFailed(urn=outcome.urn, dataset=outcome.dataset, error=str(exc))
+            yield PushFailed(
+                urn=outcome.urn, dataset=outcome.dataset, issues=outcome.issues, error=str(exc)
+            )
             continue
 
         state.record(outcome.urn, hdh_id)
-        yield Pushed(urn=outcome.urn, dataset=outcome.dataset, action=action, hdh_id=hdh_id)
+        yield Pushed(
+            urn=outcome.urn,
+            dataset=outcome.dataset,
+            issues=outcome.issues,
+            action=action,
+            hdh_id=hdh_id,
+        )
