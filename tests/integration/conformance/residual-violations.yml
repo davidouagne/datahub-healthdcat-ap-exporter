@@ -5,30 +5,6 @@
 # son entrée. `*` remplace l'UUID d'un nœud interne ; `count` vaut 1 par
 # défaut ; sans `exports`, l'entrée vaut pour tous les exports de référence.
 
-- issue: 219
-  focus: "dataset:dhhc-verify-venues"
-  path: http://healthdataportal.eu/ns/health#healthCategory
-  constraint: Class
-  value: "http://healthdataportal.eu/resource/authority/healthcategories/HRAD"
-
-- issue: 219
-  focus: "dataset:dhhc-verify-venues"
-  path: http://healthdataportal.eu/ns/health#healthCategory
-  constraint: Node
-  value: "http://healthdataportal.eu/resource/authority/healthcategories/HRAD"
-
-- issue: 219
-  focus: "dataset:dhhc-verify-venues"
-  path: http://healthdataportal.eu/ns/health#healthTheme
-  constraint: Class
-  value: "http://healthdataportal.eu/resource/authority/health-theme/HEALTH_SYSTEMS"
-
-- issue: 219
-  focus: "dataset:dhhc-verify-venues"
-  path: http://healthdataportal.eu/ns/health#healthTheme
-  constraint: Node
-  value: "http://healthdataportal.eu/resource/authority/health-theme/HEALTH_SYSTEMS"
-
 - issue: 222
   focus: "column:*"
   path: http://www.w3.org/ns/csvw#title

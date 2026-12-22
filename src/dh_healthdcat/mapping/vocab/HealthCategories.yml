@@ -1,23 +1,23 @@
 HealthCategories:
   col: A
   vocabulary_list:
-    EHRS: http://healthdataportal.eu/resource/authority/healthcategories/EHRS
-    DIOH: http://healthdataportal.eu/resource/authority/healthcategories/DIOH
-    NRPE: http://healthdataportal.eu/resource/authority/healthcategories/NRPE
-    RPDG: http://healthdataportal.eu/resource/authority/healthcategories/RPDG
-    HRAD: http://healthdataportal.eu/resource/authority/healthcategories/HRAD
-    HGPD: http://healthdataportal.eu/resource/authority/healthcategories/HGPD
-    HPML: http://healthdataportal.eu/resource/authority/healthcategories/HPML
-    PGEH: http://healthdataportal.eu/resource/authority/healthcategories/PGEH
-    WELA: http://healthdataportal.eu/resource/authority/healthcategories/WELA
-    IDHP: http://healthdataportal.eu/resource/authority/healthcategories/IDHP
-    PHDR: http://healthdataportal.eu/resource/authority/healthcategories/PHDR
-    MRMR: http://healthdataportal.eu/resource/authority/healthcategories/MRMR
-    EHCT: http://healthdataportal.eu/resource/authority/healthcategories/EHCT
-    EMRD: http://healthdataportal.eu/resource/authority/healthcategories/EMRD
-    RMMD: http://healthdataportal.eu/resource/authority/healthcategories/RMMD
-    RQSH: http://healthdataportal.eu/resource/authority/healthcategories/RQSH
-    EINS: http://healthdataportal.eu/resource/authority/healthcategories/EINS
+    EHRS: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/EHRS
+    DIOH: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/DIOH
+    NRPE: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/NRPE
+    RPDG: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/RPDG
+    HRAD: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/HRAD
+    HGPD: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/HGPD
+    HPML: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/HPML
+    PGEH: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/PGEH
+    WELA: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/WELA
+    IDHP: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/IDHP
+    PHDR: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/PHDR
+    MRMR: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/MRMR
+    EHCT: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/EHCT
+    EMRD: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/EMRD
+    RMMD: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/RMMD
+    RQSH: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/RQSH
+    EINS: https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/EINS
   en:
     EHRS: Electronic Health Data from EHRs
     DIOH: Data on factors impacting on health, including socio-economic, environmental
