@@ -39,7 +39,6 @@ def _fully_conformant_dataset() -> HealthDataset:
         mbox="eds-contact@aphp.fr",
         publisher_type=v.PUBLISHER_TYPE.resolve("Hospital or Healthcare System"),
         publisher_note="EDS de l'AP-HP",
-        trusted_data_holder=True,
     )
     cp = ContactPoint(name="Coordination EDS", email="eds-coord@aphp.fr", url="https://eds.aphp.fr")
 
@@ -160,7 +159,12 @@ def test_cited_resources_declare_the_class_required_by_release_8():
         DCT.type: SKOS.Concept,
     }
     for predicate, rdf_class in expected.items():
-        cited = set(graph.objects(None, predicate))
+        # Le type du publisher (dct:type aussi) : vocabulaire chargé par le validateur.
+        cited = {
+            uri
+            for subject, uri in graph.subject_objects(predicate)
+            if (subject, RDF.type, FOAF.Agent) not in graph
+        }
         assert cited, predicate
         assert all((uri, RDF.type, rdf_class) in graph for uri in cited), predicate
     # dcat:Role est une sous-classe de skos:Concept : libellé obligatoire aussi.
@@ -209,6 +213,8 @@ def test_missing_required_fields_are_reported_with_datahub_field_name():
     assert "adms:sample" in by_property
     assert "dct:publisher" in by_property
     assert "healthdcatap:hdab" in by_property
+    assert "healthdcatap.publisherName" in by_property["dct:publisher"].datahub_field
+    assert "healthdcatap.hdabEmail" in by_property["healthdcatap:hdab"].datahub_field
 
 
 def test_has_structured_data_true_when_an_asset_carries_a_schema():

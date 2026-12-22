@@ -207,3 +207,69 @@ def test_personal_data_resolves_to_existing_dpv_terms_under_the_release_8_prefix
         datahub_code_by_dpv_term.get(term, term): f"https://w3id.org/dpv/dpv-pd#{term}"
         for term in DPV_PERSONAL_DATA_TERMS
     }
+
+
+# Codes de la Release 8, lus le 2026-12-22 dans `catalogue/publisher-type.rdf`, publié
+# avec le validateur officiel.
+EU_PUBLISHER_TYPES = [
+    "administrative-institution",
+    "biobank",
+    "gov-public-sector-org",
+    "health-insurance-company-org",
+    "health-technology-manufacturer",
+    "healthcare-providers",
+    "inpatient-institute",
+    "laboratory",
+    "mental-health-org",
+    "municipality-or-other-area",
+    "national-authority",
+    "national-cancer-institute",
+    "non-gov-org",
+    "not-for-profit-org",
+    "other-company",
+    "other-government-agency",
+    "other-public-institute",
+    "outpatient-institution",
+    "pathology-registry",
+    "pharma-company",
+    "pharmacy",
+    "primary-care-org",
+    "private-company",
+    "private-health-insurance",
+    "private-sector-entities",
+    "public-health-institute",
+    "public-health-org",
+    "public-health-registry",
+    "quality-registry",
+    "regional-authority",
+    "research-academic-org",
+    "research-infra",
+    "research-institute-org",
+    "software-manufacturer",
+    "stat-agency",
+    "university",
+]
+# Codes DataHub antérieurs, gardés : DataHub refuse de retirer une valeur autorisée (#238).
+LEGACY_PUBLISHER_TYPES = {
+    "National Statistics Institute": "stat-agency",
+    "Registry": "public-health-registry",
+    "National Public Health Institute": "public-health-institute",
+    "Biobank": "biobank",
+    "Research Institution": "research-institute-org",
+    "Hospital or Healthcare System": "healthcare-providers",
+    "Government Health Department": "national-authority",
+    "Non-Governmental Organizations": "non-gov-org",
+    "Pharmaceutical and Biotechnology Company": "pharma-company",
+    "International Health Organization": "public-health-org",
+    "Health Insurance Company": "health-insurance-company-org",
+}
+
+
+def test_publisher_types_resolve_to_the_official_eu_vocabulary():
+    others = set(EU_PUBLISHER_TYPES) - set(LEGACY_PUBLISHER_TYPES.values())
+    expected = LEGACY_PUBLISHER_TYPES | {code: code for code in others}
+
+    assert {code: v.PUBLISHER_TYPE.resolve(code) for code in v.PUBLISHER_TYPE.codes} == {
+        code: f"{EU_AUTHORITY}/publisher-type/{eu_code}" for code, eu_code in expected.items()
+    }
+    assert set(v.PUBLISHER_TYPE.labels_fr) == set(expected)

@@ -61,7 +61,7 @@ propriétés manquantes.
 ### Table de correspondance
 
 Générée à partir des définitions canoniques (`src/dh_healthdcat/sp_definitions.yml`) ; un
-test vérifie qu'elle leur correspond.
+test vérifie qu'elle leur correspond, sauf `trustedDataHolder`, retirée depuis (#222).
 
 | Ancien nom | Nouveau nom | Type | Cardinalité | Entités |
 |---|---|---|---|---|

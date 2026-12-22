@@ -147,7 +147,10 @@ def _add_agents(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
         )
     else:
         _missing(
-            dataset, "dct:publisher", "owner de type ownershipType:healthdcat.publisher (CorpGroup)"
+            dataset,
+            "dct:publisher",
+            f"{sp.qualified('publisherName')} et {sp.qualified('publisherEmail')} "
+            f"ou {sp.qualified('publisherHomepage')}",
         )
 
     if dataset.creator:
@@ -161,7 +164,10 @@ def _add_agents(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
         )
     else:
         _missing(
-            dataset, "healthdcatap:hdab", "owner de type ownershipType:healthdcat.hdab (CorpGroup)"
+            dataset,
+            "healthdcatap:hdab",
+            f"{sp.qualified('hdabName')} et {sp.qualified('hdabEmail')} "
+            f"ou {sp.qualified('hdabHomepage')}",
         )
 
     if dataset.contact_point:

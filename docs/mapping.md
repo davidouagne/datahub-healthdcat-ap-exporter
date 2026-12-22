@@ -2,8 +2,8 @@
 
 Documentation vivante du mapping implémenté par `src/dh_healthdcat/`. Reflète
 le code réel, vérifié par `pyshacl` contre les shapes réelles du HDH
-(`shapes/ehds/hdap-validator-sensitivity-shape.ttl`, copie, sauf la règle
-`hasCodeValues` adaptée à la Release 8, de
+(`shapes/ehds/hdap-validator-sensitivity-shape.ttl`, copie, sauf les règles
+adaptées à la Release 8 (`docs/research/hdh-healthdcat-ap-gaps.md`), de
 `hdh/catalogue-de-metadonnees/api/shacl-validator/validator/resources/ehds/shapes/hdap-validator-sensitivity-shape.ttl`).
 
 ## Principe
@@ -48,10 +48,10 @@ vérifié par le SHACL de base · `⚙️` = dérivé/calculé, pas une saisie.
 | `dct:type` | M, =1 | `healthdcatap.datasetType` → `DatasetType` | |
 | `dct:accessRights` | M, =1 | `healthdcatap.accessRights` → `AccessRights` | |
 | `dcatap:applicableLegislation` | M | `healthdcatap.applicableLegislation` → `ApplicableRegulations` | |
-| `dct:publisher` | M, =1 | `healthdcatap.publisher{Name,Homepage,Email,Type,Note}`, `.trustedDataHolder` | agents.py |
+| `dct:publisher` | M, =1 | `healthdcatap.publisher{Name,Homepage,Email,Type,Note}` : `foaf:name`, `cv:contactPoint` (voir note), `dct:type` → `PublisherType` et `dct:description`, facultatifs | agents.py |
 | `dct:creator` | | `healthdcatap.creator{Name,Homepage,Email}` | agents.py |
 | `dcat:contactPoint` | M | `healthdcatap.contactPoint{Name,Email,Url}` | agents.py |
-| `healthdcatap:hdab` | M, =1 | `healthdcatap.hdab{Name,Homepage,Email}` | agents.py |
+| `healthdcatap:hdab` | M, =1 | `healthdcatap.hdab{Name,Homepage,Email}` : `foaf:name`, `cv:contactPoint` (voir note) | agents.py |
 | `dct:provenance` | M | `healthdcatap.provenance` | |
 | `dpv:hasPurpose` | M | `healthdcatap.purpose` | |
 | `healthdcatap:healthCategory` | M | `healthdcatap.healthCategory` → `HealthCategories` | |
@@ -100,6 +100,10 @@ dans `owners:` comme un type personnalisé — seul `structuredProperties:` sur
 un document `DATA_PRODUCT` est fiable. `reader/agents.py` lit ces propriétés
 directement sur l'entité DataProduct.
 
+Le publisher et le HDAB ont chacun un `cv:contactPoint` (Release 8, #222), nœud
+`cv:ContactPoint` avec `cv:email` (`…Email`, texte sans `mailto:`) et `cv:contactPage`
+(`…Homepage`). Un des deux suffit. Le creator garde `foaf:mbox` et `foaf:homepage`.
+
 ### Note — `dcat:theme`
 
 v1 émet toujours et uniquement `.../data-theme/HEAL` (constante). Le HDH n'a
@@ -126,7 +130,7 @@ valide avec la seule `dcat:accessURL`.
 
 ## Vocabulaires (`mapping/vocab/`)
 
-12 fichiers vendus depuis
+11 fichiers vendus depuis
 `hdh/.../controlled_vocabulary/controled_voc_dicts/` (voir `vocab/README.md`
 pour la liste et la procédure de resynchronisation), plus quatre fichiers
 d'auteur :

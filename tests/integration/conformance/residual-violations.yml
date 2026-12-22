@@ -18,18 +18,6 @@
   value: "tablegroup:*"
 
 - issue: 222
-  focus: "dataset:dhhc-verify-venues"
-  path: http://healthdataportal.eu/ns/health#hdab
-  constraint: Node
-  value: "hdab:*"
-
-- issue: 222
-  focus: "dataset:dhhc-verify-venues"
-  path: http://purl.org/dc/terms/publisher
-  constraint: Node
-  value: "publisher:*"
-
-- issue: 222
   focus: "relationship:*"
   path: http://purl.org/dc/terms/relation
   constraint: Node

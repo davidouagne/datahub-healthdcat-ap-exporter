@@ -489,14 +489,6 @@
             ]
           },
           {
-            "propertyUrn": "urn:li:structuredProperty:healthdcatap.trustedDataHolder",
-            "values": [
-              {
-                "string": "true"
-              }
-            ]
-          },
-          {
             "propertyUrn": "urn:li:structuredProperty:healthdcatap.hdabName",
             "values": [
               {

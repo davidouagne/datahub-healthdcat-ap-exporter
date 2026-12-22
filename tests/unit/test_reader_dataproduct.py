@@ -41,7 +41,7 @@ def test_read_data_product_end_to_end():
     assert dataset.publisher is not None
     assert (
         dataset.publisher.publisher_type
-        == "http://healthdataportal.eu/resource/authority/publisher-type/healthcareSystem"
+        == "https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/healthcare-providers"
     )
     assert dataset.hdab is not None
     assert len(dataset.distributions) == 1

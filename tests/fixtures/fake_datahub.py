@@ -123,7 +123,6 @@ def _entities() -> dict[str, dict]:
                     _sp("healthdcatap.publisherEmail", "eds-contact@aphp.fr"),
                     _sp("healthdcatap.publisherType", "Hospital or Healthcare System"),
                     _sp("healthdcatap.publisherNote", "EDS de l'AP-HP"),
-                    _sp("healthdcatap.trustedDataHolder", "true"),
                     # HDAB
                     _sp("healthdcatap.hdabName", "Health Data Hub"),
                     _sp("healthdcatap.hdabHomepage", "https://health-data-hub.fr"),
@@ -305,7 +304,6 @@ _DECLARED_QUALIFIED_NAMES = [
     "healthdcatap.publisherEmail",
     "healthdcatap.publisherType",
     "healthdcatap.publisherNote",
-    "healthdcatap.trustedDataHolder",
     "healthdcatap.hdabName",
     "healthdcatap.hdabHomepage",
     "healthdcatap.hdabEmail",

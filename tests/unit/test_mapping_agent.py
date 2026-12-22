@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
 from rdflib import RDF, XSD, Graph, Literal, URIRef
 from rdflib.namespace import RDFS
 
@@ -18,7 +19,7 @@ from dh_healthdcat.mapping.agent import (
     add_period_of_time,
     add_publisher,
 )
-from dh_healthdcat.mapping.namespaces import DCAT, DCT, FOAF, HEALTHDCATAP, VCARD
+from dh_healthdcat.mapping.namespaces import CV, DCAT, DCT, FOAF, HEALTHDCATAP, VCARD
 from dh_healthdcat.model import Agent, ContactPoint, PeriodOfTime, Severity, ValidationIssue
 
 DATASET_URI = URIRef("urn:test:dataset")
@@ -30,31 +31,71 @@ def _rdf_properties(issues: list[ValidationIssue]) -> set[str]:
     return {i.rdf_property for i in issues}
 
 
-def test_add_publisher_reports_missing_type_note_and_trust_flag():
-    agent = Agent(name="Editeur", homepage="https://x.test", mbox="e@x.test")
+def _contact(graph: Graph, agent: URIRef) -> dict[URIRef, list]:
+    """Propriétés de l'unique cv:ContactPoint de `agent`."""
+
+    (contact,) = graph.objects(agent, CV.contactPoint)
+    assert (contact, RDF.type, CV.ContactPoint) in graph
+    return {p: list(graph.objects(contact, p)) for p in (CV.email, CV.contactPage)}
+
+
+@pytest.mark.parametrize("add_agent", [add_publisher, add_hdab])
+@pytest.mark.parametrize(
+    ("email", "homepage"),
+    [("e@x.test", "https://x.test"), ("e@x.test", ""), ("", "https://x.test")],
+)
+def test_publisher_and_hdab_have_one_contact_point(add_agent, email, homepage):
+    """Release 8 : un cv:contactPoint, avec un email, une page web ou les deux (#222)."""
+
     issues: list[ValidationIssue] = []
     graph = Graph()
 
-    node = add_publisher(graph, DATASET_URI, agent, DATASET_URN, DATASET_NAME, issues)
+    agent = Agent(name="Agent", homepage=homepage, mbox=email)
+    node = add_agent(graph, DATASET_URI, agent, DATASET_URN, DATASET_NAME, issues)
 
-    assert _rdf_properties(issues) == {
-        "healthdcatap:publisherType",
-        "healthdcatap:publisherNote",
-        "healthdcatap:trustedDataHolder",
+    assert issues == []
+    assert _contact(graph, node) == {
+        CV.email: [Literal(email)] if email else [],
+        CV.contactPage: [URIRef(homepage)] if homepage else [],
     }
-    assert all(i.severity is Severity.ERROR for i in issues)
-    assert (node, HEALTHDCATAP.publisherType, None) not in graph
-    assert (node, HEALTHDCATAP.trustedDataHolder, None) not in graph
+    assert (node, FOAF.mbox, None) not in graph
+    assert (node, FOAF.homepage, None) not in graph
 
 
-def test_add_publisher_fully_filled_reports_nothing():
+@pytest.mark.parametrize(("add_agent", "role"), [(add_publisher, "publisher"), (add_hdab, "hdab")])
+def test_publisher_and_hdab_without_any_contact_are_an_error(add_agent, role):
+    issues: list[ValidationIssue] = []
+    graph = Graph()
+
+    agent = Agent(name="Agent", homepage="", mbox="")
+    node = add_agent(graph, DATASET_URI, agent, DATASET_URN, DATASET_NAME, issues)
+
+    (issue,) = issues
+    assert issue.severity is Severity.ERROR
+    assert issue.rdf_property == "cv:contactPoint"
+    assert f"healthdcatap.{role}Email" in issue.datahub_field
+    assert f"healthdcatap.{role}Homepage" in issue.datahub_field
+    assert (node, CV.contactPoint, None) not in graph
+
+
+def test_publisher_and_hdab_contacts_are_distinct_nodes():
+    """Même adresse des deux côtés : fusionnés, ils partageraient leurs propriétés."""
+
+    graph = Graph()
+    agent = Agent(name="Agent", homepage="https://x.test", mbox="e@x.test")
+    publisher = add_publisher(graph, DATASET_URI, agent, DATASET_URN, DATASET_NAME, [])
+    hdab = add_hdab(graph, DATASET_URI, agent, DATASET_URN, DATASET_NAME, [])
+
+    assert graph.value(publisher, CV.contactPoint) != graph.value(hdab, CV.contactPoint)
+
+
+def test_publisher_type_and_note_take_the_release_8_properties():
     agent = Agent(
         name="Editeur",
         homepage="https://x.test",
         mbox="e@x.test",
         publisher_type="https://x.test/vocab/hospital",
         publisher_note="Note publisher",
-        trusted_data_holder=True,
     )
     issues: list[ValidationIssue] = []
     graph = Graph()
@@ -62,9 +103,21 @@ def test_add_publisher_fully_filled_reports_nothing():
     node = add_publisher(graph, DATASET_URI, agent, DATASET_URN, DATASET_NAME, issues)
 
     assert issues == []
-    assert (node, HEALTHDCATAP.publisherType, URIRef(agent.publisher_type)) in graph
-    assert (node, HEALTHDCATAP.publisherNote, Literal("Note publisher", lang="fr")) in graph
-    assert (node, HEALTHDCATAP.trustedDataHolder, Literal(True, datatype=XSD.boolean)) in graph
+    assert (node, DCT.type, URIRef("https://x.test/vocab/hospital")) in graph
+    assert (node, DCT.description, Literal("Note publisher", lang="fr")) in graph
+    assert not [p for p in graph.predicates(node) if p.startswith(str(HEALTHDCATAP))]
+
+
+def test_publisher_type_and_note_are_optional():
+    agent = Agent(name="Editeur", homepage="https://x.test", mbox="e@x.test")
+    issues: list[ValidationIssue] = []
+    graph = Graph()
+
+    node = add_publisher(graph, DATASET_URI, agent, DATASET_URN, DATASET_NAME, issues)
+
+    assert issues == []
+    assert (node, DCT.type, None) not in graph
+    assert (node, DCT.description, None) not in graph
 
 
 def test_add_creator_does_not_require_contact_fields():
@@ -86,15 +139,6 @@ def test_add_creator_still_reports_a_missing_name():
     add_creator(Graph(), DATASET_URI, agent, DATASET_URN, DATASET_NAME, issues)
 
     assert _rdf_properties(issues) == {"foaf:name"}
-
-
-def test_add_hdab_reports_missing_homepage_and_mbox():
-    agent = Agent(name="HDAB", homepage="", mbox="")
-    issues: list[ValidationIssue] = []
-
-    add_hdab(Graph(), DATASET_URI, agent, DATASET_URN, DATASET_NAME, issues)
-
-    assert _rdf_properties(issues) == {"foaf:homepage", "foaf:mbox"}
 
 
 def test_add_contact_point_reports_missing_url():

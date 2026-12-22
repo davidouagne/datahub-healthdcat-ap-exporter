@@ -135,31 +135,6 @@ def _coerce_date(
     return out
 
 
-def _coerce_bool(
-    values: list[str | float],
-    qualified_name: str,
-    dataset_name: str,
-    dataset_urn: str,
-    issues: list[ValidationIssue],
-) -> list[bool]:
-    out: list[bool] = []
-    for v in values:
-        text = str(v).strip().lower()
-        if text in ("true", "1"):
-            out.append(True)
-        elif text in ("false", "0"):
-            out.append(False)
-        else:
-            _warn(
-                issues,
-                dataset_name,
-                dataset_urn,
-                qualified_name,
-                f"booléen non reconnu ignoré ({v!r})",
-            )
-    return out
-
-
 def get_strings(
     ctx: ReadContext,
     entity: SemitypedEntity,
@@ -231,16 +206,3 @@ def get_date(
 ) -> date | None:
     values = get_dates(entity, name, dataset_name, dataset_urn, issues)
     return values[0] if values else None
-
-
-def get_bool(
-    entity: SemitypedEntity,
-    name: str,
-    dataset_name: str,
-    dataset_urn: str,
-    issues: list[ValidationIssue],
-) -> bool | None:
-    qualified_name = sp.qualified(name)
-    values = raw_values(entity, name)
-    coerced = _coerce_bool(values, qualified_name, dataset_name, dataset_urn, issues)
-    return coerced[0] if coerced else None
