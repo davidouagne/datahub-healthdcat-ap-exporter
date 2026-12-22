@@ -341,12 +341,13 @@ def _add_distributions(graph: Graph, uri: URIRef, dataset: HealthDataset) -> Non
             "dataProductProperties.assets marqué du tag dcat:sample (aucun trouvé)",
         )
 
-    # Le validateur HDH n'a pas de shape TableGroup et :Dataset_Shape n'est pas
-    # sh:closed — l'émission est sans effet sur lui (hasVariables interdit si
-    # hasStructuredData est faux, ce qui coïncide avec « aucune table »).
+    # hasVariables est interdit si hasStructuredData est faux, ce qui coïncide
+    # avec « aucune table ».
     if table_nodes:
         table_group = node_uri("tablegroup", str(uri))
         graph.add((uri, HEALTHDCATAP.hasVariables, table_group))
         graph.add((table_group, RDF.type, CSVW.TableGroup))
+        if dataset.title:
+            graph.add((table_group, DCT.title, Literal(dataset.title, lang="fr")))
         for table_node in table_nodes:
             graph.add((table_group, CSVW.table, table_node))
