@@ -5,13 +5,15 @@ sinon. Aucune dépendance réseau ni DataHub : le modèle pivot est construit
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, datetime
 
-from rdflib import RDF, XSD, Literal
+from rdflib import RDF, XSD, Literal, URIRef
+from rdflib.namespace import SKOS
 
 from dh_healthdcat.mapping import vocabularies as v
 from dh_healthdcat.mapping.dataset import dataset_to_graph
-from dh_healthdcat.mapping.namespaces import CSVW, DCT, HEALTHDCATAP
+from dh_healthdcat.mapping.namespaces import CSVW, DCAT, DCATAP, DCT, DPV, FOAF, HEALTHDCATAP
 from dh_healthdcat.model import (
     Agent,
     Column,
@@ -110,6 +112,79 @@ def test_fully_populated_dataset_conforms_to_shacl():
     assert dataset.issues == []
     result = validate_graph(graph)
     assert result.conforms, result.report_text
+
+
+def _with_every_cited_resource() -> HealthDataset:
+    dataset = _fully_conformant_dataset()
+    (dist,) = dataset.distributions
+    return replace(
+        dataset,
+        dataset_type_label="Données personnelles",
+        conforms_to=(v.REFERENCE_SPECIFICATION.resolve("HL7-FHIR-R4"),),
+        coding_system=(v.CODING_SYSTEM.resolve("SNOMED-CT"),),
+        legal_basis=(v.LEGAL_BASIS.resolve("eu-gdpr:A9-2-j"),),
+        personal_data=(v.PERSONAL_DATA.resolve("Age"),),
+        landing_page="https://eds.aphp.fr/produits/venues",
+        pages=("https://wiki.aphp.fr/venues",),
+        parent_iri="https://eds.aphp.fr/dataset/parcours",
+        distributions=(
+            replace(
+                dist, media_type_uri="http://www.iana.org/assignments/media-types/application/json"
+            ),
+        ),
+    )
+
+
+def test_cited_resources_declare_the_class_required_by_release_8():
+    """#231 : classes de `ranges/range.ttl` et de DCAT-AP 3.0, publiées avec le
+    validateur officiel."""
+
+    graph = dataset_to_graph(_with_every_cited_resource())
+
+    eli = "http://data.europa.eu/eli/ontology#"
+    expected = {
+        DCATAP.applicableLegislation: URIRef(f"{eli}LegalResource"),
+        DCT.accessRights: DCT.RightsStatement,
+        DCT.accrualPeriodicity: DCT.Frequency,
+        DCT.conformsTo: DCT.Standard,
+        HEALTHDCATAP.hasCodingSystem: DCT.Standard,
+        DCT.language: DCT.LinguisticSystem,
+        DCT.spatial: DCT.Location,
+        DCT["format"]: DCT.MediaTypeOrExtent,
+        DCAT.mediaType: DCT.MediaType,
+        DCAT.landingPage: FOAF.Document,
+        FOAF.page: FOAF.Document,
+        DCAT.hadRole: DCAT.Role,
+        DPV.hasLegalBasis: DPV.LegalBasis,
+        DPV.hasPersonalData: DPV.PersonalData,
+        DCT.type: SKOS.Concept,
+    }
+    for predicate, rdf_class in expected.items():
+        cited = set(graph.objects(None, predicate))
+        assert cited, predicate
+        assert all((uri, RDF.type, rdf_class) in graph for uri in cited), predicate
+    # dcat:Role est une sous-classe de skos:Concept : libellé obligatoire aussi.
+    for concept in [*graph.subjects(RDF.type, SKOS.Concept), *graph.subjects(RDF.type, DCAT.Role)]:
+        assert graph.value(concept, SKOS.prefLabel), concept
+    assert validate_graph(graph).conforms
+
+
+def test_dataset_type_is_a_concept_only_with_its_label():
+    """Un skos:Concept sans skos:prefLabel est lui-même une violation."""
+
+    dataset = _with_every_cited_resource()
+    dataset_type = URIRef(dataset.dataset_type)
+
+    labelled = dataset_to_graph(dataset)
+    assert (
+        dataset_type,
+        SKOS.prefLabel,
+        Literal("Données personnelles", lang="fr"),
+    ) in labelled
+
+    unlabelled = dataset_to_graph(replace(dataset, dataset_type_label=None))
+    assert (None, DCT.type, dataset_type) in unlabelled
+    assert (dataset_type, RDF.type, SKOS.Concept) not in unlabelled
 
 
 def test_missing_required_fields_are_reported_with_datahub_field_name():

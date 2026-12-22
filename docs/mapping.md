@@ -81,6 +81,14 @@ vérifié par le SHACL de base · `⚙️` = dérivé/calculé, pas une saisie.
 | `dcat:qualifiedRelation` → `dcat:Relationship` | | `dataProductProperties.parentDataProduct` (serveur 1.8+) : `dct:relation` = `{base_uri}/dataset/{id du parent}` (son `dct:identifier`), `dcat:hadRole` = `http://www.iana.org/assignments/relation/up` ; parent direct seulement, émis même si le parent n'est pas sélectionné ; absent (serveur 1.7, client 1.7.0) → rien n'est émis ; valeur qui n'est pas un URN de DataProduct → WARNING, ignorée (ADR-0006). Le HDH conserve la relation mais réémet sa cible en `dcat:DataService` (`docs/research/hdh-healthdcat-ap-gaps.md`) | dataproduct.py (lecture via `graph.parent_data_product`), dataset.py ; nœud `<relationship:{uuid}>` |
 | `dqv:hasQualityAnnotation` | | entités `ASSERTION` | **P2, non implémenté** |
 
+### Note — type RDF des ressources citées
+
+La Release 8 exige que l'export déclare la classe des ressources citées par leur URI,
+par exemple `<…/frequency/DAILY> a dct:Frequency`. `mapping/cited.py` associe chaque
+propriété à sa classe, sauf celles dont le validateur charge déjà le vocabulaire
+(`healthCategory`, `healthTheme`, `dcat:theme`, `adms:status`). `dct:type` et le rôle `up` (`dcat:Role`) portent en plus leur
+libellé (`skos:prefLabel`) : un `skos:Concept` sans libellé est lui-même une violation.
+
 ### Note — publisher / creator / hdab
 
 Ces trois agents sont portés par des **structured properties plates,

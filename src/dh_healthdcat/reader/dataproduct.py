@@ -383,9 +383,10 @@ def read_data_product(
 
     # --- Champs structured properties, valeurs simples ---
     acronym = props.get_string(ctx, entity, "acronym", title, dataproduct_urn, issues)
+    dataset_type_code = props.get_string(ctx, entity, "datasetType", title, dataproduct_urn, issues)
     dataset_type = _resolve_one(
         v.DATASET_TYPE,
-        props.get_string(ctx, entity, "datasetType", title, dataproduct_urn, issues),
+        dataset_type_code,
         title,
         dataproduct_urn,
         sp.qualified("datasetType"),
@@ -528,6 +529,7 @@ def read_data_product(
         keywords=tuple(keywords),
         theme=(v.DATA_THEME_HEALTH,),
         dataset_type=dataset_type,
+        dataset_type_label=v.DATASET_TYPE.labels_fr.get(dataset_type_code or ""),
         access_rights=access_rights,
         applicable_legislation=applicable_legislation,
         language=language,

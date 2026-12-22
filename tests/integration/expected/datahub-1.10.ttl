@@ -7,6 +7,7 @@
 @prefix foaf: <http://xmlns.com/foaf/0.1/> .
 @prefix healthdcatap: <http://healthdataportal.eu/ns/health#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix vcard: <http://www.w3.org/2006/vcard/ns#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
@@ -96,6 +97,24 @@
     foaf:mbox <mailto:contact@health-data-hub.fr> ;
     foaf:name "Health Data Hub" .
 
+<http://publications.europa.eu/resource/authority/access-right/NON_PUBLIC> a dct:RightsStatement .
+
+<http://publications.europa.eu/resource/authority/country/FRA> a dct:Location .
+
+<http://publications.europa.eu/resource/authority/dataset-type/PERSONAL_DATA> a skos:Concept ;
+    skos:prefLabel "Données personnelles"@fr .
+
+<http://publications.europa.eu/resource/authority/frequency/DAILY> a dct:Frequency .
+
+<http://www.iana.org/assignments/relation/up> a dcat:Role ;
+    skos:prefLabel "up"@en .
+
+<https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/PROC-CODES-NAT> a dct:Standard .
+
+<https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/SNOMED-CT> a dct:Standard .
+
+<https://hdeu-dcat.data.health.europa.eu/resource/authority/standard/FHIR> a dct:Standard .
+
 <periodOfTime:7977c20c-f13e-565d-a6d9-7bd54c354083> a dct:PeriodOfTime ;
     dcat:endDate "2023-12-31"^^xsd:date ;
     dcat:startDate "2015-01-01"^^xsd:date .
@@ -151,4 +170,8 @@
 <tablegroup:0cc5c754-fcdb-537d-a43c-2ee568ba3ef9> a csvw:TableGroup ;
     csvw:table <table:da9d9d10-1afb-56e6-9773-4d05de54b044>,
         <table:f4f963c6-7ca6-51e2-9f1d-87edf57074a5> .
+
+<http://publications.europa.eu/resource/authority/file-type/JSON> a dct:MediaTypeOrExtent .
+
+<https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> a <http://data.europa.eu/eli/ontology#LegalResource> .
 

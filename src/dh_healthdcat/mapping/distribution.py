@@ -19,6 +19,7 @@ from rdflib import RDF, XSD, Graph, Literal, URIRef
 from rdflib.namespace import RDFS
 
 from dh_healthdcat import sp
+from dh_healthdcat.mapping.cited import cite
 from dh_healthdcat.mapping.namespaces import ADMS, CSVW, DCAT, DCATAP, DCT
 from dh_healthdcat.mapping.nodes import node_uri
 from dh_healthdcat.model import Distribution, Severity, Table, ValidationIssue
@@ -113,7 +114,7 @@ def _add_distribution_properties(
     )
     for predicate, value in optional_iris:
         if value:
-            graph.add((node, predicate, URIRef(value)))
+            cite(graph, node, predicate, value)
 
     if distribution.issued:
         graph.add((node, DCT.issued, Literal(distribution.issued, datatype=XSD.dateTime)))
@@ -121,7 +122,7 @@ def _add_distribution_properties(
         graph.add((node, DCT.modified, Literal(distribution.modified, datatype=XSD.dateTime)))
 
     for legislation in distribution.applicable_legislation:
-        graph.add((node, DCATAP.applicableLegislation, URIRef(legislation)))
+        cite(graph, node, DCATAP.applicableLegislation, legislation)
 
     if distribution.rights:
         _add_distribution_rights(graph, node, distribution.rights)

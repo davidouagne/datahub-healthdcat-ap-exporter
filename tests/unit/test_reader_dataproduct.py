@@ -33,6 +33,7 @@ def test_read_data_product_end_to_end():
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     assert dataset.title == "Venues et sejours des patients"
+    assert dataset.dataset_type_label == "Données personnelles"
     assert (
         dataset.access_rights
         == "http://publications.europa.eu/resource/authority/access-right/NON_PUBLIC"
