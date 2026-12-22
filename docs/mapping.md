@@ -180,8 +180,8 @@ d'auteur :
 - **`ReferenceSpecification.yml`** — `HL7-FHIR-R4`, `OMOP-CDM-5.4` et `HL7v2` →
   entrées `FHIR`, `OMOP-CDM` et `HL7` du vocabulaire européen « Standard » (Release 8,
   vérifié le 2026-12-22), qui ne précise pas les versions. Les 25 URI officielles y
-  sont listées. Câblé dans `reader/dataproduct.py` ; toute autre valeur est ignorée
-  avec un WARNING.
+  sont listées. Nommé dans `sp_definitions.yml`, sans limiter la saisie dans DataHub ;
+  toute autre valeur est ignorée avec un WARNING.
 - **`DistributionStatus.yml`** — `COMPLETED` / `WITHDRAWN` → NAL EU Publications
   Office `.../distribution-status/*`. Câblé dans `reader/dataset.py` (`adms:status`) ;
   une dépréciation DataHub écrase en `WITHDRAWN`.

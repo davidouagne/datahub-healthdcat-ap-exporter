@@ -8,7 +8,7 @@ import yaml
 
 from dh_healthdcat import sp_definitions
 from dh_healthdcat.mapping import vocabularies as v
-from dh_healthdcat.model import ValidationIssue
+from dh_healthdcat.model import IssueReport, ValidationIssue
 
 
 def test_resolve_known_code():
@@ -25,14 +25,8 @@ def test_resolve_unknown_code_raises():
 
 def test_resolve_or_warn_degrades_gracefully():
     issues: list[ValidationIssue] = []
-    result = v.resolve_or_warn(
-        v.ACCESS_RIGHTS,
-        "NOPE",
-        dataset_name="Test",
-        dataset_urn="urn:li:dataProduct:test",
-        datahub_field="healthdcatap.accessRights",
-        issues=issues,
-    )
+    report = IssueReport("Test", "urn:li:dataProduct:test", issues)
+    result = v.resolve_or_warn(v.ACCESS_RIGHTS, "NOPE", "healthdcatap.accessRights", report)
     assert result is None
     assert len(issues) == 1
     assert issues[0].datahub_field == "healthdcatap.accessRights"
@@ -41,7 +35,10 @@ def test_resolve_or_warn_degrades_gracefully():
 def test_legal_basis_matches_dpv_gdpr_extension():
     # Clé "eu-gdpr:A9-2-j" : forme exacte stockée par healthdcatap.legalBasis
     # (clés de LegalBasis.yml), pas l'identifiant DPV nu — voir vocab/README.md.
-    assert v.LEGAL_BASIS.resolve("eu-gdpr:A9-2-j") == "https://w3id.org/dpv/legal/eu/gdpr#A9-2-j"
+    assert (
+        v.load("LegalBasis").resolve("eu-gdpr:A9-2-j")
+        == "https://w3id.org/dpv/legal/eu/gdpr#A9-2-j"
+    )
 
 
 def test_coding_system_accepts_the_nine_codes_and_names_them_all():
@@ -102,16 +99,17 @@ EU_HEALTH_THEMES = [
 
 
 def test_health_categories_resolve_to_the_official_eu_vocabulary():
-    assert {code: v.HEALTH_CATEGORY.resolve(code) for code in v.HEALTH_CATEGORY.code_to_uri} == {
-        code: f"{EU_AUTHORITY}/healthcategories/{code}" for code in EU_HEALTH_CATEGORIES
-    }
+    assert {
+        code: v.load("HealthCategories").resolve(code)
+        for code in v.load("HealthCategories").code_to_uri
+    } == {code: f"{EU_AUTHORITY}/healthcategories/{code}" for code in EU_HEALTH_CATEGORIES}
 
 
 def test_health_themes_resolve_to_the_official_eu_vocabulary():
     # Codes DataHub en minuscules, codes européens en majuscules.
-    assert {code: v.HEALTH_THEME.resolve(code) for code in v.HEALTH_THEME.code_to_uri} == {
-        code.lower(): f"{EU_AUTHORITY}/health-theme/{code}" for code in EU_HEALTH_THEMES
-    }
+    assert {
+        code: v.load("HealthTheme").resolve(code) for code in v.load("HealthTheme").code_to_uri
+    } == {code.lower(): f"{EU_AUTHORITY}/health-theme/{code}" for code in EU_HEALTH_THEMES}
 
 
 def test_dataset_type_labels_are_the_official_ones():
@@ -205,7 +203,9 @@ def test_personal_data_resolves_to_existing_dpv_terms_under_the_release_8_prefix
     # La Release 8 impose `dpv-pd#`, pas `pd#` (#227). `Behavioral` reste le code
     # DataHub ; le DPV écrit `Behavioural`.
     datahub_code_by_dpv_term = {"Behavioural": "Behavioral"}
-    assert {code: v.PERSONAL_DATA.resolve(code) for code in v.PERSONAL_DATA.codes} == {
+    assert {
+        code: v.load("PersonalData").resolve(code) for code in v.load("PersonalData").codes
+    } == {
         datahub_code_by_dpv_term.get(term, term): f"https://w3id.org/dpv/dpv-pd#{term}"
         for term in DPV_PERSONAL_DATA_TERMS
     }
@@ -307,7 +307,7 @@ def test_publisher_types_resolve_to_the_official_eu_vocabulary():
     others = set(EU_PUBLISHER_TYPES) - set(LEGACY_PUBLISHER_TYPES.values())
     expected = LEGACY_PUBLISHER_TYPES | {code: code for code in others}
 
-    assert {code: v.PUBLISHER_TYPE.resolve(code) for code in v.PUBLISHER_TYPE.codes} == {
-        code: f"{EU_AUTHORITY}/publisher-type/{eu_code}" for code, eu_code in expected.items()
-    }
-    assert set(v.PUBLISHER_TYPE.labels_fr) == set(expected)
+    assert {
+        code: v.load("PublisherType").resolve(code) for code in v.load("PublisherType").codes
+    } == {code: f"{EU_AUTHORITY}/publisher-type/{eu_code}" for code, eu_code in expected.items()}
+    assert set(v.load("PublisherType").labels_fr) == set(expected)

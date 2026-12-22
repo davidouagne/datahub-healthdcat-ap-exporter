@@ -1,7 +1,8 @@
 # Définitions canoniques des structured properties lues par l'exporteur
 # (ADR-0005 §3). Noms locaux, sans préfixe : `dh-healthdcat properties`
 # ajoute celui de `sp.py` et génère les valeurs autorisées à partir du
-# vocabulaire nommé (`mapping/vocab/<vocabulary>.yml`).
+# vocabulaire nommé (`mapping/vocab/<vocabulary>.yml`), sauf s'il admet aussi
+# des URI (`accepted_uris`). Le reader traduit les codes avec ce même vocabulaire.
 # Reprises du registre AP-HP (datahub-data-gov-registry, 2026-09-21).
 
 # --- Identification --------------------------------------------------------
@@ -170,6 +171,7 @@
   type: string
   cardinality: MULTIPLE
   entity_types: [dataProduct]
+  vocabulary: ReferenceSpecification
 
 # --- Accès et distributions ------------------------------------------------
 - name: accessRights

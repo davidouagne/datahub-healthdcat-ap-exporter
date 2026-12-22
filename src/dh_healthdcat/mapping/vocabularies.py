@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 import yaml
 
 if TYPE_CHECKING:
-    from dh_healthdcat.model import ValidationIssue
+    from dh_healthdcat.model import IssueReport
 
 VOCAB_DIR = Path(__file__).parent / "vocab"
 
@@ -71,9 +71,6 @@ class Vocabulary:
                 self.name, code, self.codes, accepts_uris=bool(self.accepted_uris)
             ) from None
 
-    def resolve_optional(self, code: str | None) -> str | None:
-        return None if code is None else self.resolve(code)
-
     def label(self, code: str, default: str | None = None) -> str:
         return self.labels_fr.get(code, default if default is not None else code)
 
@@ -104,22 +101,14 @@ def _load(name: str) -> Vocabulary:
     )
 
 
-# --- Vocabulaires utilisés par le mapping DataProduct → dcat:Dataset ---------
+# --- Vocabulaires nommés dans le code ---------------------------------------
+# Les autres ne le sont que dans sp_definitions.yml, que suit `SpReader`.
 
 ACCESS_RIGHTS = _load("AccessRights")
 DATASET_TYPE = _load("DatasetType")
-FREQUENCY = _load("Frequency")
-HEALTH_CATEGORY = _load("HealthCategories")
-HEALTH_THEME = _load("HealthTheme")
-PERSONAL_DATA = _load("PersonalData")
-PUBLISHER_TYPE = _load("PublisherType")
-APPLICABLE_REGULATIONS = _load("ApplicableRegulations")
 FILE_TYPE = _load("FileType")
-LANGUAGE = _load("PublicationsEuropAuthorityLanguage")
 COUNTRY = _load("PublicationsEuropAuthorityCountry")
-LEGAL_BASIS = _load("LegalBasis")
 CODING_SYSTEM = _load("CodingSystem")
-REFERENCE_SPECIFICATION = _load("ReferenceSpecification")
 DISTRIBUTION_STATUS = _load("DistributionStatus")
 
 # dcat:theme n'a pas de dictionnaire dédié côté HDH (PublicationsEuropAuthorityTheme
@@ -135,57 +124,23 @@ FILE_TYPE_NDJSON_FALLBACK = "JSON"
 
 
 def resolve_or_warn(
-    vocab: Vocabulary,
-    code: str | None,
-    *,
-    dataset_name: str,
-    dataset_urn: str,
-    datahub_field: str,
-    issues: list[ValidationIssue],
+    vocab: Vocabulary, code: str | None, datahub_field: str, report: IssueReport
 ) -> str | None:
     """`vocab.resolve(code)`, mais un code inconnu devient un WARNING dans
-    `issues` (pas une exception) : un seul code hors vocabulaire ne doit pas
+    `report` (pas une exception) : un seul code hors vocabulaire ne doit pas
     faire échouer tout l'export d'un DataProduct par ailleurs valide (G4)."""
 
     if code is None:
         return None
-    from dh_healthdcat.model import Severity
-    from dh_healthdcat.model import ValidationIssue as VI
-
     try:
         return vocab.resolve(code)
     except UnknownVocabularyValueError as exc:
-        issues.append(
-            VI(
-                severity=Severity.WARNING,
-                dataset_name=dataset_name,
-                dataset_urn=dataset_urn,
-                rdf_property="(vocabulaire)",
-                datahub_field=datahub_field,
-                message=str(exc),
-            )
-        )
+        report.warn("(vocabulaire)", datahub_field, str(exc))
         return None
 
 
 def resolve_many_or_warn(
-    vocab: Vocabulary,
-    codes: tuple[str, ...],
-    *,
-    dataset_name: str,
-    dataset_urn: str,
-    datahub_field: str,
-    issues: list[ValidationIssue],
+    vocab: Vocabulary, codes: tuple[str, ...], datahub_field: str, report: IssueReport
 ) -> tuple[str, ...]:
-    resolved = (
-        resolve_or_warn(
-            vocab,
-            code,
-            dataset_name=dataset_name,
-            dataset_urn=dataset_urn,
-            datahub_field=datahub_field,
-            issues=issues,
-        )
-        for code in codes
-    )
-    return tuple(r for r in resolved if r is not None)
+    resolved = (resolve_or_warn(vocab, code, datahub_field, report) for code in codes)
+    return tuple(uri for uri in resolved if uri is not None)

@@ -13,8 +13,7 @@ from typing import Any
 from dh_healthdcat import sp
 from dh_healthdcat.mapping import vocabularies as v
 from dh_healthdcat.mapping.vocabularies import resolve_or_warn
-from dh_healthdcat.model import Column, Distribution, Severity, Table, ValidationIssue
-from dh_healthdcat.reader import props
+from dh_healthdcat.model import Column, Distribution, IssueReport, Table
 from dh_healthdcat.reader.addresses import absolute_iri_or_warn
 from dh_healthdcat.reader.graph import (
     ReadContext,
@@ -22,6 +21,7 @@ from dh_healthdcat.reader.graph import (
     data_products_of,
     readable_field_path,
 )
+from dh_healthdcat.reader.props import SpReader
 
 SAMPLE_TAG_URN = "urn:li:tag:dcat:sample"
 
@@ -86,15 +86,14 @@ def _map_column(field: Any, edited: dict[str, str | None]) -> Column:
 
 
 def read_distribution(
-    ctx: ReadContext,
-    dataset_urn: str,
-    dataset_name: str,
-    parent_dataset_name: str,
-    issues: list[ValidationIssue],
+    ctx: ReadContext, dataset_urn: str, dataset_report: IssueReport
 ) -> Distribution:
-    """Traduit un Dataset DataHub (membre d'un DataProduct) en Distribution."""
+    """Traduit un Dataset DataHub (membre d'un DataProduct) en Distribution.
+    `dataset_report` est le compte rendu du jeu auquel elle appartient."""
 
     entity = ctx.get_entity(dataset_urn)
+    report = dataset_report.about(dataset_urn)
+    sps = SpReader(entity, report)
     dp = entity.get("datasetProperties")
     editable = entity.get("editableDatasetProperties")
     schema = entity.get("schemaMetadata")
@@ -113,85 +112,37 @@ def read_distribution(
         dp.description if dp else None
     )
 
-    access_url = absolute_iri_or_warn(
-        props.get_string(ctx, entity, "accessUrl", parent_dataset_name, dataset_urn, issues),
-        rdf_property="dcat:accessURL",
-        datahub_field=f"{sp.qualified('accessUrl')} (Dataset {title})",
-        dataset_name=parent_dataset_name,
-        dataset_urn=dataset_urn,
-        issues=issues,
-    )
+    in_asset = f" (Dataset {title})"  # dit au steward quel asset corriger
+    access_url = sps.iri("accessUrl", "dcat:accessURL", field_suffix=in_asset)
     if not access_url and dp:
         access_url = absolute_iri_or_warn(
             dp.externalUrl,
+            report,
             rdf_property="dcat:accessURL",
-            datahub_field=f"datasetProperties.externalUrl (Dataset {title})",
-            dataset_name=parent_dataset_name,
-            dataset_urn=dataset_urn,
-            issues=issues,
+            datahub_field=f"datasetProperties.externalUrl{in_asset}",
         )
-    download_url = absolute_iri_or_warn(
-        props.get_string(ctx, entity, "downloadUrl", parent_dataset_name, dataset_urn, issues),
-        rdf_property="dcat:downloadURL",
-        datahub_field=f"{sp.qualified('downloadUrl')} (Dataset {title})",
-        dataset_name=parent_dataset_name,
-        dataset_urn=dataset_urn,
-        issues=issues,
-    )
+    download_url = sps.iri("downloadUrl", "dcat:downloadURL", field_suffix=in_asset)
 
-    format_code = props.get_string(
-        ctx,
-        entity,
-        "distributionFormat",
-        parent_dataset_name,
-        dataset_urn,
-        issues,
-    )
+    format_code = sps.text("distributionFormat")
     if not format_code:
         format_code = _infer_format_code(technical_name)
         if technical_name.lower().endswith(".ndjson"):
-            issues.append(
-                ValidationIssue(
-                    severity=Severity.WARNING,
-                    dataset_name=parent_dataset_name,
-                    dataset_urn=dataset_urn,
-                    rdf_property="dct:format",
-                    datahub_field=sp.qualified("distributionFormat"),
-                    message=(
-                        '".ndjson" absent du vocabulaire FileType du HDH — repli '
-                        f'sur "{v.FILE_TYPE_NDJSON_FALLBACK}"'
-                    ),
-                )
+            report.warn(
+                "dct:format",
+                sp.qualified("distributionFormat"),
+                '".ndjson" absent du vocabulaire FileType du HDH — repli '
+                f'sur "{v.FILE_TYPE_NDJSON_FALLBACK}"',
             )
     # resolve_or_warn plutôt que .resolve() : un code FileType invalide ne doit
     # pas faire planter tout l'export (P0-6). Sans format, mapping/distribution.py
     # signale l'absence de dct:format, pour une dcat:distribution seulement.
     format_uri = resolve_or_warn(
-        v.FILE_TYPE,
-        format_code,
-        dataset_name=parent_dataset_name,
-        dataset_urn=dataset_urn,
-        datahub_field=f"{sp.qualified('distributionFormat')} (Dataset {title})",
-        issues=issues,
+        v.FILE_TYPE, format_code, sp.qualified("distributionFormat") + in_asset, report
     )
 
     # adms:status — le SP explicite fixe le statut ; une dépréciation DataHub
     # écrase en WITHDRAWN (un asset déprécié n'est pas COMPLETED).
-    status_uri = resolve_or_warn(
-        v.DISTRIBUTION_STATUS,
-        props.get_string(
-            ctx,
-            entity,
-            "distributionStatus",
-            parent_dataset_name,
-            dataset_urn,
-            issues,
-        ),
-        dataset_name=parent_dataset_name,
-        dataset_urn=dataset_urn,
-        datahub_field=sp.qualified("distributionStatus"),
-        issues=issues,
-    )
+    status_uri = sps.uri("distributionStatus")
     if deprecation is not None and deprecation.deprecated:
         status_uri = v.DISTRIBUTION_STATUS.resolve("WITHDRAWN")
 

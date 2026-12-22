@@ -205,7 +205,7 @@ def parent_data_product(properties: Any) -> str | None:
     return getattr(properties, "parentDataProduct", None)
 
 
-def _entity_type(urn: str) -> str:
+def entity_type_of(urn: str) -> str:
     """`urn:li:<type>:…` → `<type>`."""
 
     prefix, sep, rest = urn.partition("urn:li:")
@@ -232,7 +232,7 @@ class ReadContext:
 
         cached = self._entity_cache.get(urn)
         if cached is None:
-            entity_type = _entity_type(urn)
+            entity_type = entity_type_of(urn)
             aspects = ASPECTS_READ.get(entity_type)
             if aspects is None:
                 raise ValueError(
