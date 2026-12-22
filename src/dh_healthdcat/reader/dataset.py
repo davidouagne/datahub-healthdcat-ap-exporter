@@ -18,7 +18,12 @@ from dh_healthdcat.mapping.vocabularies import resolve_or_warn
 from dh_healthdcat.model import Column, Distribution, Severity, Table, ValidationIssue
 from dh_healthdcat.reader import props
 from dh_healthdcat.reader.addresses import absolute_iri_or_warn
-from dh_healthdcat.reader.graph import ReadContext, data_products_of
+from dh_healthdcat.reader.graph import (
+    ReadContext,
+    SemitypedEntity,
+    data_products_of,
+    readable_field_path,
+)
 
 SAMPLE_TAG_URN = "urn:li:tag:dcat:sample"
 
@@ -56,10 +61,28 @@ def _infer_format_code(dataset_name: str) -> str:
     return "Other"  # clé exacte du vocabulaire FileType du HDH (pas "OTHER")
 
 
-def _map_column(field: Any) -> Column:
+def _text(value: str | None) -> str | None:
+    """`value`, ou None si elle est vide ou faite d'espaces."""
+
+    return value if value and value.strip() else None
+
+
+def _edited_descriptions(entity: SemitypedEntity) -> dict[str, str | None]:
+    """Descriptions de colonnes saisies dans l'interface DataHub, par `fieldPath`
+    exact et première entrée retenue, comme l'interface elle-même (#241)."""
+
+    editable = entity.get("editableSchemaMetadata")
+    descriptions: dict[str, str | None] = {}
+    for info in editable.editableSchemaFieldInfo if editable else []:
+        descriptions.setdefault(info.fieldPath, _text(info.description))
+    return descriptions
+
+
+def _map_column(field: Any, edited: dict[str, str | None]) -> Column:
     return Column(
         name=field.fieldPath,
-        description=field.description,
+        title=readable_field_path(field.fieldPath),
+        description=edited.get(field.fieldPath) or _text(field.description),
         datatype=field.nativeDataType or "string",
         is_primary_key=bool(field.isPartOfKey),
     )
@@ -177,7 +200,8 @@ def read_distribution(
 
     table = None
     if schema is not None and schema.fields:
-        table = Table(title=title, columns=tuple(_map_column(f) for f in schema.fields))
+        edited = _edited_descriptions(entity)
+        table = Table(title=title, columns=tuple(_map_column(f, edited) for f in schema.fields))
 
     is_sample = is_sample_asset(ctx, dataset_urn)
 

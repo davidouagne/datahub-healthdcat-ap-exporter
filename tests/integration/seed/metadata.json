@@ -83,6 +83,42 @@
             "nativeDataType": "string",
             "recursive": false,
             "isPartOfKey": false
+          },
+          {
+            "fieldPath": "birthDate",
+            "nullable": false,
+            "type": {
+              "type": {
+                "com.linkedin.schema.StringType": {}
+              }
+            },
+            "nativeDataType": "string",
+            "recursive": false,
+            "isPartOfKey": false
+          }
+        ]
+      }
+    }
+  },
+  {
+    "entityType": "dataset",
+    "entityUrn": "urn:li:dataset:(urn:li:dataPlatform:s3,dhhc-verify/Patient.ndjson,PROD)",
+    "changeType": "UPSERT",
+    "aspectName": "editableSchemaMetadata",
+    "aspect": {
+      "json": {
+        "created": {
+          "time": 1704067200000,
+          "actor": "urn:li:corpuser:datahub"
+        },
+        "lastModified": {
+          "time": 1717200000000,
+          "actor": "urn:li:corpuser:datahub"
+        },
+        "editableSchemaFieldInfo": [
+          {
+            "fieldPath": "birthDate",
+            "description": "Date de naissance"
           }
         ]
       }
@@ -137,7 +173,7 @@
           "type": "FULL_TABLE"
         },
         "rowCount": 1000,
-        "columnCount": 2,
+        "columnCount": 3,
         "sizeInBytes": 123456
       }
     }

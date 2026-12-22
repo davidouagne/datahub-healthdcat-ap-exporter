@@ -142,7 +142,7 @@ valide avec la seule `dcat:accessURL`.
 | `dcatap:applicableLegislation` | M | — | hérité du DataProduct si l'asset n'en a pas |
 | `dct:title` / `dct:description` | | | `datasetProperties.name`/`.description`, fusion `editableDatasetProperties` |
 | `adms:status` | | | `healthdcatap.distributionStatus` → `DistributionStatus` ; `deprecation.deprecated` écrase en `WITHDRAWN` |
-| `csvw:Table` → `csvw:column` | | | `schemaMetadata.fields` ; `csvw:name` et `csvw:title` = nom de la colonne ; `dct:description` obligatoire en Release 8 : à défaut, le nom de la colonne, avec un WARNING par table (#222) |
+| `csvw:Table` → `csvw:column` | | | `schemaMetadata.fields` ; `csvw:name` = `fieldPath` brut ; `csvw:title` = chemin lisible (`adresse.ville` pour une colonne imbriquée) ; `dct:description` = description saisie dans l'interface (`editableSchemaMetadata`), sinon celle de l'ingestion (`schemaMetadata`). Obligatoire en Release 8 : à défaut, le titre de la colonne, avec un WARNING par table (#222, #241) |
 
 ## Vocabulaires (`mapping/vocab/`)
 

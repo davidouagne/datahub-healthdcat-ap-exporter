@@ -57,6 +57,12 @@ def _distribution(name: str, *, is_sample: bool) -> Distribution:
             columns=(
                 Column("id", "Identifiant", "string", is_primary_key=True),
                 Column("sexe", None, "string"),  # sans description : son nom la remplace
+                Column(
+                    "[version=2.0].[type=struct].[type=struct].adresse.[type=string].ville",
+                    "Ville de résidence",
+                    "string",
+                    title="adresse.ville",
+                ),
             ),
         ),
         source_urn=f"urn:li:dataset:(urn:li:dataPlatform:s3,{name},PROD)",
