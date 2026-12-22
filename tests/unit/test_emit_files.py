@@ -115,6 +115,36 @@ def test_one_file_that_cannot_be_written_is_reported(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
+@pytest.mark.parametrize("other_id", ["VENUES", "Venues"])
+def test_split_refuses_two_datasets_with_the_same_file_name(tmp_path, other_id):
+    """Windows et macOS ignorent la casse : le second fichier écraserait le premier."""
+
+    first, second = _write(tmp_path, _jeu("venues", "Cardio"), _jeu(other_id, "Onco"), split=True)
+
+    assert first.error is None
+    assert second.titles == ("Onco",)
+    assert second.error is not None
+    assert '"Cardio"' in second.error
+    assert [_titles(p) for p in tmp_path.iterdir()] == [{"Cardio"}]
+
+
+def test_a_file_that_was_not_written_does_not_keep_its_name(tmp_path, monkeypatch):
+    write_bytes = Path.write_bytes
+    failures = iter([OSError("disque plein")])
+
+    def fail_once(path: Path, content: bytes) -> int:
+        for failure in failures:
+            raise failure
+        return write_bytes(path, content)
+
+    monkeypatch.setattr(Path, "write_bytes", fail_once)
+
+    first, second = _write(tmp_path, _jeu("venues", "Cardio"), _jeu("VENUES", "Onco"), split=True)
+
+    assert first.error == "disque plein"
+    assert second.error is None
+
+
 def test_split_replaces_the_files_of_a_previous_export(tmp_path):
     _write(tmp_path, _jeu("a", "Ancien titre"), split=True)
 
@@ -122,6 +152,12 @@ def test_split_replaces_the_files_of_a_previous_export(tmp_path):
 
     assert report.error is None
     assert _titles(tmp_path / "a.ttl") == {"Nouveau titre"}
+
+
+def test_same_dataset_selected_twice_is_not_a_conflict(tmp_path):
+    reports = _write(tmp_path, _jeu("a", "Jeu A"), _jeu("a", "Jeu A"), split=True)
+
+    assert [r.error for r in reports] == [None, None]
 
 
 def test_split_writes_each_file_before_reading_the_next_dataset(tmp_path):

@@ -83,9 +83,23 @@ def _write_together(
 def _write_each(
     datasets: Iterable[tuple[HealthDataset, Graph]], folder: Path, fmt: ExportFormat
 ) -> Iterator[FileReport]:
+    # Nom de fichier sans la casse, que Windows et macOS ignorent → jeu qui y est écrit.
+    owners: dict[str, HealthDataset] = {}
     for dataset, graph in datasets:
         path = folder / f"{_file_stem(dataset.dataset_id)}{fmt.extension}"
-        yield _write(graph, path, fmt, (dataset.title,))
+        key = path.name.casefold()
+        owner = owners.get(key, dataset)
+        if owner.source_urn != dataset.source_urn:
+            error = (
+                f'{path.name} est déjà le fichier de "{owner.title}" dans cet export, '
+                "à la casse près"
+            )
+            yield FileReport(path, (dataset.title,), len(graph), error)
+            continue
+        report = _write(graph, path, fmt, (dataset.title,))
+        if report.error is None:
+            owners[key] = dataset
+        yield report
 
 
 def _write(graph: Graph, path: Path, fmt: ExportFormat, titles: tuple[str, ...]) -> FileReport:
