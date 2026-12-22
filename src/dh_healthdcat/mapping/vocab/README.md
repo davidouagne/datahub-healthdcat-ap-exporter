@@ -30,9 +30,10 @@ dictionnaire équivalent) :
   Vocabulary (`https://w3id.org/dpv/legal/eu/gdpr#`). Les 12 identifiants ont
   été vérifiés terme à terme contre cette source le 2026-08-14 ; à revalider si
   le DPV publie une nouvelle version majeure.
-- `CodingSystem.yml` : les 9 codes de `healthdcatap.coding` (URIs
-  canoniques HL7/OMS/WHO-CC stables ; `CIP13`/`UCD`/`CCAM`/`NABM` vers les
-  `CodeSystem.url` du SMT de l'ANS, vérifiées le 2026-10-29 — voir
+- `CodingSystem.yml` : les 9 codes de `healthdcatap.coding`. `vocabulary_list`
+  porte les URI du vocabulaire européen (Release 8, vérifiées le 2026-12-22) ;
+  `code_values`, le texte des terminologies nationales `CIP13`/`UCD`/`CCAM`/`NABM`,
+  avec les `CodeSystem.url` du SMT de l'ANS vérifiées le 2026-10-29 (voir
   `docs/research/coding-system-uris.md`).
 - `ReferenceSpecification.yml` : `HL7-FHIR-R4` / `OMOP-CDM-5.4` / `HL7v2` de
   `healthdcatap.referenceSpecification` (→ `dct:conformsTo`) vers leurs

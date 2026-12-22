@@ -137,6 +137,7 @@ def build() -> list[MetadataChangeProposalWrapper]:
                 healthCategory="HRAD",
                 healthTheme="health_systems",
                 spatialCoverage="FRA",
+                coding=["SNOMED-CT", "CCAM", "NABM", "CIP13", "UCD"],
                 provenance="Donnees issues du dossier patient informatise.",
                 purpose="Recherche et pilotage de l'activite hospitaliere.",
                 contactPointName="Coordination EDS",

@@ -11,7 +11,7 @@ rôle est justement de détecter ces écarts avant l'envoi (P0-10).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -47,12 +47,20 @@ class Vocabulary:
     name: str
     code_to_uri: dict[str, str]
     labels_fr: dict[str, str]
+    # Codes émis en texte, avec ou sans URI (terminologies nationales de CodingSystem).
+    code_values: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def codes(self) -> list[str]:
+        """Tous les codes acceptés, qu'ils aient une URI, un texte ou les deux."""
+
+        return list(dict.fromkeys([*self.code_to_uri, *self.code_values]))
 
     def resolve(self, code: str) -> str:
         try:
             return self.code_to_uri[code]
         except KeyError:
-            raise UnknownVocabularyValueError(self.name, code, list(self.code_to_uri)) from None
+            raise UnknownVocabularyValueError(self.name, code, self.codes) from None
 
     def resolve_optional(self, code: str | None) -> str | None:
         return None if code is None else self.resolve(code)
@@ -82,6 +90,7 @@ def _load(name: str) -> Vocabulary:
         name=name,
         code_to_uri=dict(body["vocabulary_list"]),
         labels_fr=dict(body.get("fr", {})),
+        code_values=dict(body.get("code_values", {})),
     )
 
 

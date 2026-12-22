@@ -2,21 +2,30 @@
 # de dictionnaire "systèmes de codage" parmi ses 19 vocabulaires contrôlés.
 #
 # Couvre les valeurs de `healthdcatap.coding`.
-# Les URI HL7/OMS/WHO-CC sont des systèmes canoniques stables. CIP13/UCD/CCAM/NABM
-# sont les CodeSystem.url du Serveur Multi-Terminologies de l'ANS, vérifiées le
-# 2026-10-29 (docs/research/coding-system-uris.md). CIP13 et UCD partagent
-# volontairement la même URI : l'ANS les publie dans un seul référentiel CIP/UCD.
+#
+# `vocabulary_list` → healthdcatap:hasCodingSystem : vocabulaire européen « Coding
+# System » de la Release 8, seul admis (ADR-0007 § 4). Codes vérifiés le 2026-12-22
+# dans `catalogue/coding-system.rdf`, publié avec le validateur officiel. CCAM et NABM
+# n'y ont pas d'entrée propre : elles prennent la catégorie des actes nationaux.
+#
+# `code_values` → healthdcatap:hasCodeValues : les terminologies nationales, gardées en
+# texte avec leur URI du Serveur Multi-Terminologies de l'ANS, vérifiée le 2026-10-29
+# (docs/research/coding-system-uris.md). CIP13 et UCD n'ont pas de catégorie européenne,
+# et partagent la même URI : l'ANS les publie dans un seul référentiel CIP/UCD.
 CodingSystem:
   vocabulary_list:
-    SNOMED-CT: "http://snomed.info/sct"
-    LOINC: "http://loinc.org"
-    ICD-10: "http://hl7.org/fhir/sid/icd-10"
-    ICD-11: "http://id.who.int/icd/release/11/mms"
-    ATC: "http://www.whocc.no/atc"
-    CIP13: "https://smt.esante.gouv.fr/terminologie-cip_ucd"
-    UCD: "https://smt.esante.gouv.fr/terminologie-cip_ucd"
-    CCAM: "https://smt.esante.gouv.fr/terminologie-ccam"
-    NABM: "https://smt.esante.gouv.fr/terminologie-nabm"
+    SNOMED-CT: "https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/SNOMED-CT"
+    LOINC: "https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/LOINC"
+    ICD-10: "https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/ICD-10"
+    ICD-11: "https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/ICD-11"
+    ATC: "https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/ATC"
+    CCAM: "https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/PROC-CODES-NAT"
+    NABM: "https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/PROC-CODES-NAT"
+  code_values:
+    CIP13: "Code CIP13 : https://smt.esante.gouv.fr/terminologie-cip_ucd"
+    UCD: "Code UCD (unité commune de dispensation) : https://smt.esante.gouv.fr/terminologie-cip_ucd"
+    CCAM: "Classification commune des actes médicaux (CCAM) : https://smt.esante.gouv.fr/terminologie-ccam"
+    NABM: "Nomenclature des actes de biologie médicale (NABM) : https://smt.esante.gouv.fr/terminologie-nabm"
   fr:
     SNOMED-CT: "SNOMED CT"
     LOINC: "LOINC"

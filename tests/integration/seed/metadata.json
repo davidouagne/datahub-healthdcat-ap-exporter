@@ -311,6 +311,26 @@
             ]
           },
           {
+            "propertyUrn": "urn:li:structuredProperty:healthdcatap.coding",
+            "values": [
+              {
+                "string": "SNOMED-CT"
+              },
+              {
+                "string": "CCAM"
+              },
+              {
+                "string": "NABM"
+              },
+              {
+                "string": "CIP13"
+              },
+              {
+                "string": "UCD"
+              }
+            ]
+          },
+          {
             "propertyUrn": "urn:li:structuredProperty:healthdcatap.provenance",
             "values": [
               {

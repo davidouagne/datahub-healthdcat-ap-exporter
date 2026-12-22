@@ -127,6 +127,39 @@ def _resolve_many(
     )
 
 
+def _read_coding(
+    ctx: ReadContext,
+    entity: SemitypedEntity,
+    title: str,
+    urn: str,
+    issues: list[ValidationIssue],
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """URI de hasCodingSystem et textes de hasCodeValues (ADR-0007 §4).
+
+    Une terminologie nationale n'a pas d'URI européenne propre : elle est
+    gardée en texte, avec un WARNING. CCAM et NABM déclarent en plus la même
+    catégorie européenne, émise une seule fois."""
+
+    vocab, datahub_field = v.CODING_SYSTEM, sp.qualified("coding")
+    codes = props.get_strings(ctx, entity, "coding", title, urn, issues)
+    national = tuple(dict.fromkeys(code for code in codes if code in vocab.code_values))
+    for code in national:
+        issues.append(
+            ValidationIssue(
+                severity=Severity.WARNING,
+                dataset_name=title,
+                dataset_urn=urn,
+                rdf_property="healthdcatap:hasCodeValues",
+                datahub_field=datahub_field,
+                message=f'terminologie nationale "{code}" absente du vocabulaire européen, '
+                "émise en texte",
+            )
+        )
+    with_uri = tuple(c for c in codes if c in vocab.code_to_uri or c not in national)
+    uris = _resolve_many(vocab, with_uri, title, urn, datahub_field, issues)
+    return tuple(dict.fromkeys(uris)), tuple(vocab.code_values[code] for code in national)
+
+
 def _resolve_one(
     vocab: Vocabulary,
     code: str | None,
@@ -444,14 +477,7 @@ def read_data_product(
         sp.qualified("legalBasis"),
         issues,
     )
-    coding_system = _resolve_many(
-        v.CODING_SYSTEM,
-        props.get_strings(ctx, entity, "coding", title, dataproduct_urn, issues),
-        title,
-        dataproduct_urn,
-        sp.qualified("coding"),
-        issues,
-    )
+    coding_system, code_values = _read_coding(ctx, entity, title, dataproduct_urn, issues)
     accrual_periodicity = _resolve_one(
         v.FREQUENCY,
         props.get_string(ctx, entity, "publishingFrequency", title, dataproduct_urn, issues),
@@ -546,6 +572,7 @@ def read_data_product(
         population_coverage=population_coverage,
         retention_period=retention_period,
         coding_system=coding_system,
+        code_values=code_values,
         issued=issued,
         modified=modified,
         temporal=temporal,

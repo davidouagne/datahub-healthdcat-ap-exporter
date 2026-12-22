@@ -15,7 +15,9 @@ Le fichier de shapes est empaqueté (`validate/shapes/`) plutôt que lu depuis
 `shapes/ehds/` à la racine du dépôt, pour que la validation fonctionne aussi
 depuis un wheel installé. `shapes/ehds/` à la racine reste la copie de
 référence utilisée pour la resynchronisation avec le HDH (voir son
-README) — les deux doivent rester identiques.
+README) — les deux doivent rester identiques. Une règle qui contredit la
+Release 8 y est adaptée (ADR-0007), et consignée dans
+`docs/research/hdh-healthdcat-ap-gaps.md`.
 """
 
 from __future__ import annotations

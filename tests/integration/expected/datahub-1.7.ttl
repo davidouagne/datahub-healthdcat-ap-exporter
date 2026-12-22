@@ -13,6 +13,12 @@
 <dataset:dhhc-verify-venues> a dcat:Dataset,
         dcat:Resource ;
     dcatap:applicableLegislation <https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> ;
+    healthdcatap:hasCodeValues "Classification commune des actes médicaux (CCAM) : https://smt.esante.gouv.fr/terminologie-ccam",
+        "Code CIP13 : https://smt.esante.gouv.fr/terminologie-cip_ucd",
+        "Code UCD (unité commune de dispensation) : https://smt.esante.gouv.fr/terminologie-cip_ucd",
+        "Nomenclature des actes de biologie médicale (NABM) : https://smt.esante.gouv.fr/terminologie-nabm" ;
+    healthdcatap:hasCodingSystem <https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/PROC-CODES-NAT>,
+        <https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/SNOMED-CT> ;
     healthdcatap:hasStructuredData true ;
     healthdcatap:hasVariables <tablegroup:0cc5c754-fcdb-537d-a43c-2ee568ba3ef9> ;
     healthdcatap:hdab <hdab:5fdc253d-a384-5f9f-aa59-abc9fc9eabe3> ;

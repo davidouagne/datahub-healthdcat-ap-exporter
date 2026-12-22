@@ -62,7 +62,7 @@ def to_upsert(definition: Definition) -> dict[str, Any]:
             {"value": code, "description": vocabulary.labels_fr[code]}
             if code in vocabulary.labels_fr
             else {"value": code}
-            for code in vocabulary.code_to_uri
+            for code in vocabulary.codes
         ]
     return entry
 
