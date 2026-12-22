@@ -6,9 +6,7 @@ adms:sample n'en a pas besoin)."""
 
 from __future__ import annotations
 
-import copy
 from datetime import UTC, datetime
-from types import SimpleNamespace as NS
 
 import pytest
 from rdflib import XSD, Literal, URIRef
@@ -85,9 +83,7 @@ def test_reference_specification_outside_the_eu_vocabulary_is_skipped_with_a_war
 
 def _read_with_reference_specification(*values: str):
     ctx = build_context()
-    for prop in ctx.graph._entities[DATAPRODUCT_URN]["structuredProperties"].properties:
-        if prop.propertyUrn.endswith(".referenceSpecification"):
-            prop.values = list(values)
+    ctx.graph.data_product().set_sp("referenceSpecification", *values)
     return read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
 
@@ -130,9 +126,7 @@ def test_coding_systems_take_the_release_8_form(codes, systems, code_values):
     sont gardées en texte dans hasCodeValues, avec un WARNING (ADR-0007 §4)."""
 
     ctx = build_context()
-    ctx.graph._entities[DATAPRODUCT_URN]["structuredProperties"].properties.append(
-        NS(propertyUrn="urn:li:structuredProperty:healthdcatap.coding", values=codes)
-    )
+    ctx.graph.data_product().set_sp("coding", *codes)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -201,9 +195,7 @@ def test_non_finite_number_is_ignored_with_a_warning(value):
     """#255 : int() lève OverflowError sur un infini, ValueError sur NaN."""
 
     ctx = build_context()
-    ctx.graph._entities[DATAPRODUCT_URN]["structuredProperties"].properties.append(
-        NS(propertyUrn="urn:li:structuredProperty:healthdcatap.minTypicalAge", values=[value])
-    )
+    ctx.graph.data_product().set_sp("minTypicalAge", value)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -270,18 +262,14 @@ def test_missing_dataset_profile_is_not_an_issue():
     assert "dcat:byteSize" not in {i.rdf_property for i in dataset.issues}
 
 
-def _set_asset_last_modified(ctx, urn: str, millis: int) -> None:
-    ctx.graph._entities[urn]["datasetProperties"].lastModified = NS(time=millis)
-
-
 def test_modified_is_the_latest_distribution_modified():
     """#143 : dataProductProperties n'a pas de lastModified ; dct:modified du
     dcat:Dataset est la plus récente modification de ses distributions. Un
     échantillon plus récent ne compte pas."""
 
     ctx = build_context()
-    _set_asset_last_modified(ctx, ASSET_URN, 1_780_000_000_000)
-    _set_asset_last_modified(ctx, SAMPLE_URN, 1_790_000_000_000)
+    ctx.graph.asset(ASSET_URN).set_last_modified(1_780_000_000_000)
+    ctx.graph.asset(SAMPLE_URN).set_last_modified(1_790_000_000_000)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -296,7 +284,7 @@ def test_modified_is_the_latest_distribution_modified():
 
 def test_modified_is_absent_when_no_distribution_has_one():
     ctx = build_context()
-    _set_asset_last_modified(ctx, SAMPLE_URN, 1_790_000_000_000)
+    ctx.graph.asset(SAMPLE_URN).set_last_modified(1_790_000_000_000)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -305,19 +293,12 @@ def test_modified_is_absent_when_no_distribution_has_one():
     assert list(graph.objects(URIRef(f"dataset:{dataset.dataset_id}"), DCT.modified)) == []
 
 
-def _set_documentation(ctx, *, external_url, links) -> None:
-    entity = ctx.graph._entities[DATAPRODUCT_URN]
-    entity["dataProductProperties"].externalUrl = external_url
-    entity["institutionalMemory"] = NS(elements=[NS(url=u, description="doc") for u in links])
-
-
 def test_landing_page_and_pages_are_exported():
     """#145 : externalUrl → dcat:landingPage, institutionalMemory → foaf:page
     (un par lien, sans doublon), et le graphe reste conforme."""
 
     ctx = build_context()
-    _set_documentation(
-        ctx,
+    ctx.graph.data_product().set_documentation(
         external_url="https://eds.aphp.fr/produits/venues",
         links=["https://wiki.aphp.fr/venues", "https://wiki.aphp.fr/venues", "https://x.fr/a"],
     )
@@ -340,8 +321,8 @@ def test_landing_page_and_pages_are_exported():
 
 def test_non_absolute_iris_are_ignored_with_a_warning():
     ctx = build_context()
-    _set_documentation(
-        ctx, external_url="eds.aphp.fr/venues", links=["voir le wiki", "https://x.fr/a"]
+    ctx.graph.data_product().set_documentation(
+        external_url="eds.aphp.fr/venues", links=["voir le wiki", "https://x.fr/a"]
     )
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
@@ -364,8 +345,8 @@ def test_no_documentation_emits_nothing():
 def test_glossary_term_label_becomes_a_keyword():
     ctx = build_context()
     term_urn = "urn:li:glossaryTerm:sejour"
-    ctx.graph._entities[term_urn] = {"glossaryTermInfo": NS(name="Séjour hospitalier")}
-    ctx.graph._entities[DATAPRODUCT_URN]["glossaryTerms"] = NS(terms=[NS(urn=term_urn)])
+    ctx.graph.add_glossary_term(term_urn, "Séjour hospitalier")
+    ctx.graph.data_product().set_glossary_terms(term_urn)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -380,14 +361,10 @@ def _with_internal_asset(ctx, *, output_ports: tuple[str, ...] = ()) -> None:
     """Ajoute un asset interne (table de staging, sans accessUrl : il lèverait
     des ERREURS s'il était exporté) et marque `output_ports` comme ports."""
 
-    entity = copy.deepcopy(ctx.graph._entities[ASSET_URN])
-    entity["datasetProperties"].name = "stg_ehr__patient"
-    entity["structuredProperties"] = NS(properties=[])
-    ctx.graph._entities[INTERNAL_URN] = entity
-    dp = ctx.graph._entities[DATAPRODUCT_URN]["dataProductProperties"]
-    dp.assets.append(NS(destinationUrn=INTERNAL_URN, outputPort=False))
-    for association in dp.assets:
-        association.outputPort = association.destinationUrn in output_ports
+    ctx.graph.copy_asset(INTERNAL_URN, title="stg_ehr__patient").clear_sps()
+    data_product = ctx.graph.data_product()
+    data_product.add_asset(INTERNAL_URN)
+    data_product.set_output_ports(*output_ports)
 
 
 def test_without_output_port_every_asset_is_exported():
@@ -408,7 +385,7 @@ def test_output_ports_choose_the_distributions():
 
     ctx = build_context()
     _with_internal_asset(ctx, output_ports=(ASSET_URN,))
-    _set_asset_last_modified(ctx, INTERNAL_URN, 1_790_000_000_000)
+    ctx.graph.asset(INTERNAL_URN).set_last_modified(1_790_000_000_000)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -435,12 +412,12 @@ def test_asset_that_is_not_a_dataset_is_skipped_with_a_warning(output_port):
     continue sans lui (#191)."""
 
     ctx = build_context()
-    dp = ctx.graph._entities[DATAPRODUCT_URN]["dataProductProperties"]
+    data_product = ctx.graph.data_product()
     others = ["urn:li:api:dhhc-patient-search", "urn:li:dashboard:(looker,parcours)"]
     for urn in others:
-        dp.assets.append(NS(destinationUrn=urn, outputPort=output_port))
+        data_product.add_asset(urn)
     if output_port:
-        dp.assets[0].outputPort = True
+        data_product.set_output_ports(ASSET_URN, *others)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -457,10 +434,10 @@ def test_asset_that_is_not_a_dataset_outside_the_ports_is_silently_ignored():
     l'export, quel que soit son type."""
 
     ctx = build_context()
-    dp = ctx.graph._entities[DATAPRODUCT_URN]["dataProductProperties"]
+    data_product = ctx.graph.data_product()
     api_urn = "urn:li:api:dhhc-patient-search"
-    dp.assets.append(NS(destinationUrn=api_urn, outputPort=False))
-    dp.assets[0].outputPort = True
+    data_product.add_asset(api_urn)
+    data_product.set_output_ports(ASSET_URN)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -481,7 +458,7 @@ def test_parent_data_product_is_linked_by_a_direct_relation():
     sélectionné. La Release 8 refuse une dcat:qualifiedRelation vers une IRI nue."""
 
     ctx = build_context()
-    ctx.graph._entities[DATAPRODUCT_URN]["dataProductProperties"].parentDataProduct = PARENT_URN
+    ctx.graph.data_product().set_parent(PARENT_URN)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -494,7 +471,7 @@ def test_parent_data_product_is_linked_by_a_direct_relation():
 
 def test_no_parent_emits_no_relation():
     ctx = build_context()
-    ctx.graph._entities[DATAPRODUCT_URN]["dataProductProperties"].parentDataProduct = None
+    ctx.graph.data_product().set_parent(None)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -507,9 +484,7 @@ def test_client_without_parent_field_emits_no_relation():
     l'attribut `parentDataProduct` du tout."""
 
     ctx = build_context()
-    assert not hasattr(
-        ctx.graph._entities[DATAPRODUCT_URN]["dataProductProperties"], "parentDataProduct"
-    )
+    assert not ctx.graph.data_product().has_parent_attribute
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -522,9 +497,7 @@ def test_parent_that_is_not_a_data_product_urn_is_ignored_with_a_warning():
     toute autre valeur fabriquerait une IRI fausse."""
 
     ctx = build_context()
-    ctx.graph._entities[DATAPRODUCT_URN][
-        "dataProductProperties"
-    ].parentDataProduct = "urn:li:dataset:(urn:li:dataPlatform:s3,a.b,PROD)"
+    ctx.graph.data_product().set_parent("urn:li:dataset:(urn:li:dataPlatform:s3,a.b,PROD)")
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 

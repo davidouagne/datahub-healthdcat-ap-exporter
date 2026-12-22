@@ -9,9 +9,6 @@ boucles."""
 
 from __future__ import annotations
 
-import copy
-from types import SimpleNamespace as NS
-
 from rdflib import RDF, Graph, URIRef
 
 from dh_healthdcat.mapping.namespaces import ADMS, DCAT, DCT
@@ -120,9 +117,7 @@ def test_non_finite_number_does_not_stop_the_batch():
     """#255 : une valeur infinie ne coûte que son champ, ni le jeu ni le lot."""
 
     ctx = build_context()
-    ctx.graph._entities[DATAPRODUCT_URN]["structuredProperties"].properties.append(
-        NS(propertyUrn="urn:li:structuredProperty:healthdcatap.minTypicalAge", values=["inf"])
-    )
+    ctx.graph.data_product().set_sp("minTypicalAge", "inf")
 
     outcomes = list(prepare(ctx, ALL_DATAPRODUCT_URNS, base_uri=BASE_URI))
 
@@ -148,8 +143,7 @@ def test_missing_license_gives_one_warning_per_dataproduct():
     """#261 : héritée, elle manque à la distribution et à l'échantillon à la fois."""
 
     ctx = build_context()
-    aspect = ctx.graph._entities[DATAPRODUCT_URN]["structuredProperties"]
-    aspect.properties = [p for p in aspect.properties if not p.propertyUrn.endswith(".license")]
+    ctx.graph.data_product().set_sp("license")
 
     [outcome] = list(prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI))
 
@@ -166,12 +160,8 @@ TWIN_DATAPRODUCT_URN = "urn:li:dataProduct:twin"
 def _add_twin_sharing_assets(ctx) -> None:
     """Second DataProduct membre des mêmes assets, sous une autre licence."""
 
-    twin = copy.deepcopy(ctx.graph._entities[DATAPRODUCT_URN])
-    twin["dataProductProperties"].name = "Jumeau"
-    for assignment in twin["structuredProperties"].properties:
-        if assignment.propertyUrn.endswith(".license"):
-            assignment.values = ["https://eds.aphp.fr/autre-licence"]
-    ctx.graph._entities[TWIN_DATAPRODUCT_URN] = twin
+    twin = ctx.graph.copy_data_product(TWIN_DATAPRODUCT_URN, title="Jumeau")
+    twin.set_sp("license", "https://eds.aphp.fr/autre-licence")
 
 
 def test_shared_asset_gets_one_distribution_node_per_dataproduct():
@@ -222,9 +212,7 @@ def test_asset_shared_with_an_unselected_dataproduct_is_reported():
     même quand l'autre DataProduct n'est pas sélectionné."""
 
     ctx = build_context()
-    ctx.graph._entities[ASSET_URN]["dataProducts"].dataProducts.append(
-        NS(destinationUrn=UNSELECTED_DATAPRODUCT_URN, outputPort=False)
-    )
+    ctx.graph.asset(ASSET_URN).add_membership(UNSELECTED_DATAPRODUCT_URN)
 
     [outcome] = list(prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI))
 
@@ -242,9 +230,7 @@ def test_asset_shared_with_an_unselected_dataproduct_is_reported_once():
 
     ctx = build_context()
     for _ in range(2):
-        ctx.graph._entities[ASSET_URN]["dataProducts"].dataProducts.append(
-            NS(destinationUrn=UNSELECTED_DATAPRODUCT_URN, outputPort=False)
-        )
+        ctx.graph.asset(ASSET_URN).add_membership(UNSELECTED_DATAPRODUCT_URN)
 
     [outcome] = list(prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI))
 
@@ -258,9 +244,7 @@ def test_asset_shared_within_the_selection_is_reported_once():
     ctx = build_context()
     _add_twin_sharing_assets(ctx)
     for asset in (ASSET_URN, SAMPLE_URN):
-        ctx.graph._entities[asset]["dataProducts"].dataProducts.append(
-            NS(destinationUrn=TWIN_DATAPRODUCT_URN, outputPort=False)
-        )
+        ctx.graph.asset(asset).add_membership(TWIN_DATAPRODUCT_URN)
 
     first, second = list(prepare(ctx, [DATAPRODUCT_URN, TWIN_DATAPRODUCT_URN], base_uri=BASE_URI))
 
@@ -274,7 +258,7 @@ def test_without_data_products_aspect_nothing_is_reported():
 
     ctx = build_context()
     for asset in (ASSET_URN, SAMPLE_URN):
-        del ctx.graph._entities[asset]["dataProducts"]
+        ctx.graph.asset(asset).remove_memberships()
 
     [outcome] = list(prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI))
 

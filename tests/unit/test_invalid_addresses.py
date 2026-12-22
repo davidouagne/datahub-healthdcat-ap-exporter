@@ -3,9 +3,7 @@ invalide est ignorée avec un WARNING, sans faire échouer l'export du lot."""
 
 from __future__ import annotations
 
-import copy
 import re
-from types import SimpleNamespace as NS
 
 import pytest
 from rdflib import RDF, Graph, URIRef
@@ -26,35 +24,23 @@ from tests.fixtures.fake_datahub import ASSET_URN, BASE_URI, DATAPRODUCT_URN, bu
 from tests.fixtures.fake_hdh import InMemoryHdhCatalog
 
 
-def _set(ctx, urn: str, name: str, *values: str) -> None:
-    """Remplace les valeurs de la SP `name` (aucune valeur : SP retirée)."""
-
-    properties = ctx.graph._entities[urn]["structuredProperties"].properties
-    property_urn = f"urn:li:structuredProperty:healthdcatap.{name}"
-    properties[:] = [p for p in properties if p.propertyUrn != property_urn]
-    if values:
-        properties.append(NS(propertyUrn=property_urn, values=list(values)))
-
-
 def _read(urn: str, name: str, *values: str):
     ctx = build_context()
+    entity = ctx.graph.asset(urn) if urn == ASSET_URN else ctx.graph.data_product(urn)
     if name.startswith("creator"):  # sans nom, un creator est omis
-        _set(ctx, urn, "creatorName", "Créateur")
-    _set(ctx, urn, name, *values)
+        entity.set_sp("creatorName", "Créateur")
+    entity.set_sp(name, *values)
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
     return dataset, dataset_to_graph(dataset)
 
 
 def _issues(dataset, name: str, severity: Severity) -> list:
-    """Anomalies du champ `name`, sauf « absent du référentiel » (le double ne
-    déclare pas toutes les SP)."""
+    """Anomalies du champ `name`."""
 
     return [
         i
         for i in dataset.issues
-        if name in re.split(r"[. ]", i.datahub_field)
-        and i.severity is severity
-        and i.rdf_property != "(référentiel)"
+        if name in re.split(r"[. ]", i.datahub_field) and i.severity is severity
     ]
 
 
@@ -115,8 +101,9 @@ def test_valid_values_of_a_multiple_property_are_kept():
 )
 def test_asset_external_url_replaces_an_invalid_access_url(external_url, expected):
     ctx = build_context()
-    _set(ctx, ASSET_URN, "accessUrl", "www.x.fr")
-    ctx.graph._entities[ASSET_URN]["datasetProperties"].externalUrl = external_url
+    asset = ctx.graph.asset(ASSET_URN)
+    asset.set_sp("accessUrl", "www.x.fr")
+    asset.set_external_url(external_url)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -145,9 +132,7 @@ def test_accepted_addresses_survive_every_output_format():
 @pytest.mark.parametrize("value", INVALID_ADDRESSES)
 def test_landing_page_and_pages_get_the_same_check(value):
     ctx = build_context()
-    entity = ctx.graph._entities[DATAPRODUCT_URN]
-    entity["dataProductProperties"].externalUrl = value
-    entity["institutionalMemory"] = NS(elements=[NS(url=value, description="doc")])
+    ctx.graph.data_product().set_documentation(external_url=value, links=[value])
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -161,8 +146,7 @@ def test_parent_with_an_unusable_id_is_ignored_with_a_warning():
     """L'identifiant fautif est celui du parent : l'enfant reste exporté."""
 
     ctx = build_context()
-    properties = ctx.graph._entities[DATAPRODUCT_URN]["dataProductProperties"]
-    properties.parentDataProduct = "urn:li:dataProduct:mon jeu"
+    ctx.graph.data_product().set_parent("urn:li:dataProduct:mon jeu")
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -207,7 +191,7 @@ def test_invalid_email_is_ignored_with_a_warning(name, value):
 
 def _prepare(name: str, *values: str, strict: bool = True):
     ctx = build_context()
-    _set(ctx, DATAPRODUCT_URN, name, *values)
+    ctx.graph.data_product().set_sp(name, *values)
     [outcome] = prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI, strict=strict)
     return outcome
 
@@ -230,9 +214,10 @@ def test_contact_point_needs_only_an_email_or_a_url(name, kept, values):
 
 def test_contact_point_with_only_a_url_is_exported():
     ctx = build_context()
-    _set(ctx, DATAPRODUCT_URN, "contactPointName")
-    _set(ctx, DATAPRODUCT_URN, "contactPointEmail")
-    _set(ctx, DATAPRODUCT_URN, "contactPointUrl", "https://x.fr/contact")
+    data_product = ctx.graph.data_product()
+    data_product.set_sp("contactPointName")
+    data_product.set_sp("contactPointEmail")
+    data_product.set_sp("contactPointUrl", "https://x.fr/contact")
 
     [outcome] = prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI)
 
@@ -244,9 +229,10 @@ def test_contact_point_with_only_a_url_is_exported():
 
 def test_contact_point_without_a_name_reports_each_invalid_value():
     ctx = build_context()
-    _set(ctx, DATAPRODUCT_URN, "contactPointName")
-    _set(ctx, DATAPRODUCT_URN, "contactPointEmail", "x")
-    _set(ctx, DATAPRODUCT_URN, "contactPointUrl", "www.x.fr")
+    data_product = ctx.graph.data_product()
+    data_product.set_sp("contactPointName")
+    data_product.set_sp("contactPointEmail", "x")
+    data_product.set_sp("contactPointUrl", "www.x.fr")
 
     [outcome] = prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI)
 
@@ -310,10 +296,7 @@ def _context_with_an_unwritable_dataproduct(faulty_urn: str = UNWRITABLE_URN):
     """Deux DataProducts valides, dont un avec un identifiant inutilisable en IRI."""
 
     ctx = build_context()
-    entities = ctx.graph._entities
-    twin = copy.deepcopy(entities[DATAPRODUCT_URN])
-    twin["dataProductProperties"].name = "Jeu à identifiant invalide"
-    entities[faulty_urn] = twin
+    ctx.graph.copy_data_product(faulty_urn, title="Jeu à identifiant invalide")
     return ctx
 
 
@@ -335,11 +318,10 @@ def test_unwritable_dataset_is_rejected_and_the_others_are_prepared(strict):
 
 
 def _context_with_an_invalid_mandatory_address():
-    ctx = _context_with_an_unwritable_dataproduct()
-    entities = ctx.graph._entities
-    entities["urn:li:dataProduct:adresse"] = entities.pop(UNWRITABLE_URN)
-    _set(ctx, "urn:li:dataProduct:adresse", "hdabHomepage", "https://x.fr/a b")
-    _set(ctx, "urn:li:dataProduct:adresse", "hdabEmail")
+    ctx = _context_with_an_unwritable_dataproduct("urn:li:dataProduct:adresse")
+    data_product = ctx.graph.data_product("urn:li:dataProduct:adresse")
+    data_product.set_sp("hdabHomepage", "https://x.fr/a b")
+    data_product.set_sp("hdabEmail")
     return ctx
 
 

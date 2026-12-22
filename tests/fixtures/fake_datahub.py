@@ -6,15 +6,20 @@ voir reader/agents.py pour pourquoi). Reproduit la forme exacte de
 classes `acryl-datahub` — suffisant puisque le reader n'accède qu'à des
 attributs, jamais au typage.
 
-Sert de fixture partagée aux tests de `reader/` (tests/unit/test_reader_*.py).
+Fixture partagée par les tests qui lisent DataHub : reader, pipeline, push et CLI.
+Un test adapte ce catalogue par `ctx.graph.data_product()` et `ctx.graph.asset(urn)`,
+qui parlent de SP, d'assets et de liens : la forme des aspects DataHub ne sort pas
+de ce module (#256).
 Pas de réseau, pas d'instance DataHub : conforme à P0-1/G3 (le mapping doit
 être testable hors ligne).
 """
 
 from __future__ import annotations
 
+import copy
 from types import SimpleNamespace as NS
 
+from dh_healthdcat import sp, sp_definitions
 from dh_healthdcat.reader.graph import PropertyDefinition, ReadContext
 
 DATAPRODUCT_URN = "urn:li:dataProduct:b78435bfad26dab4c11e6e41c2a72b53"
@@ -23,7 +28,7 @@ BASE_URI = "https://example.org"
 ASSET_URN = "urn:li:dataset:(urn:li:dataPlatform:s3,sharing_layer_Patient.ndjson,PROD)"
 SAMPLE_URN = "urn:li:dataset:(urn:li:dataPlatform:s3,sharing_layer_Patient_sample.ndjson,PROD)"
 
-# Volontairement absente des définitions ci-dessous, pour vérifier la détection de dérive
+# Volontairement absente des définitions canoniques, pour vérifier la détection de dérive
 # (reader/dataproduct.py::_warn_undeclared_properties).
 UNDECLARED_PROPERTY = "healthdcatap.oldRemovedProperty"
 
@@ -44,7 +49,7 @@ NONCONFORMING_DATAPRODUCT_URN = "urn:li:dataProduct:nonconforming"
 ALL_DATAPRODUCT_URNS = [DATAPRODUCT_URN, UNREADABLE_DATAPRODUCT_URN, NONCONFORMING_DATAPRODUCT_URN]
 
 
-def _sp(name: str, *values: str) -> NS:
+def _sp(name: str, *values: str | float) -> NS:
     return NS(propertyUrn=f"urn:li:structuredProperty:{name}", values=list(values))
 
 
@@ -228,6 +233,106 @@ class _RequestedAspects(dict):
         return super().get(name, default)
 
 
+class _FakeEntity:
+    """Vue modifiable d'une entité du catalogue de test."""
+
+    def __init__(self, aspects: dict) -> None:
+        self._aspects = aspects
+
+    def set_sp(self, name: str, *values: str | float) -> None:
+        """Remplace les valeurs de la SP de nom local `name` ; sans valeur, la retire."""
+
+        assignment = _sp(sp.qualified(name), *values)
+        properties = self._aspects["structuredProperties"].properties
+        properties[:] = [p for p in properties if p.propertyUrn != assignment.propertyUrn]
+        if values:
+            properties.append(assignment)
+
+
+class FakeDataProduct(_FakeEntity):
+    @property
+    def _properties(self) -> NS:
+        return self._aspects["dataProductProperties"]
+
+    def set_title(self, title: str) -> None:
+        self._properties.name = title
+
+    def set_documentation(self, *, external_url: str | None, links: list[str]) -> None:
+        self._properties.externalUrl = external_url
+        self._aspects["institutionalMemory"] = NS(
+            elements=[NS(url=url, description="doc") for url in links]
+        )
+
+    def set_glossary_terms(self, *urns: str) -> None:
+        self._aspects["glossaryTerms"] = NS(terms=[NS(urn=urn) for urn in urns])
+
+    def set_parent(self, urn: str | None) -> None:
+        self._properties.parentDataProduct = urn
+
+    @property
+    def has_parent_attribute(self) -> bool:
+        """Faux tant que `set_parent` n'a pas été appelé, comme avec le client 1.7.0."""
+
+        return hasattr(self._properties, "parentDataProduct")
+
+    def add_asset(self, urn: str) -> None:
+        self._properties.assets.append(NS(destinationUrn=urn, outputPort=False))
+
+    def set_output_ports(self, *urns: str) -> None:
+        """Ces assets, et eux seuls, sont des output ports."""
+
+        for association in self._properties.assets:
+            association.outputPort = association.destinationUrn in urns
+
+    def replace_asset(self, old_urn: str, new_urn: str) -> None:
+        for association in self._properties.assets:
+            if association.destinationUrn == old_urn:
+                association.destinationUrn = new_urn
+
+
+class FakeAsset(_FakeEntity):
+    def set_title(self, title: str) -> None:
+        self._aspects["datasetProperties"].name = title
+
+    def set_external_url(self, url: str) -> None:
+        self._aspects["datasetProperties"].externalUrl = url
+
+    def set_last_modified(self, millis: int) -> None:
+        self._aspects["datasetProperties"].lastModified = NS(time=millis)
+
+    def clear_sps(self) -> None:
+        self._aspects["structuredProperties"] = NS(properties=[])
+
+    def set_columns(
+        self,
+        ingested: dict[str, str | None],
+        edited: list[tuple[str, str | None]] | None = None,
+    ) -> None:
+        """Colonnes et leur description : celle de l'ingestion, puis celles saisies dans
+        l'interface (None : aspect absent)."""
+
+        self._aspects["schemaMetadata"] = NS(
+            fields=[
+                NS(fieldPath=path, description=text, nativeDataType="string", isPartOfKey=False)
+                for path, text in ingested.items()
+            ]
+        )
+        if edited is not None:
+            self._aspects["editableSchemaMetadata"] = NS(
+                editableSchemaFieldInfo=[NS(fieldPath=p, description=text) for p, text in edited]
+            )
+
+    def add_membership(self, dataproduct_urn: str) -> None:
+        """L'aspect `dataProducts` de l'asset cite aussi ce DataProduct."""
+
+        self._aspects["dataProducts"].dataProducts.extend(_member_of(dataproduct_urn).dataProducts)
+
+    def remove_memberships(self) -> None:
+        """Aspect `dataProducts` absent, comme sur un serveur 1.7."""
+
+        del self._aspects["dataProducts"]
+
+
 class FakeGraph:
     """Substitut minimal de `DataHubGraph` : `get_entity_semityped` et
     `get_latest_timeseries_value` sont ce que `ReadContext` utilise.
@@ -248,6 +353,38 @@ class FakeGraph:
             "datahub": {"serverEnv": "core"},
         }
         self.last_extra_or_filters: object = None
+
+    def data_product(self, urn: str = DATAPRODUCT_URN) -> FakeDataProduct:
+        return FakeDataProduct(self._entities[urn])
+
+    def asset(self, urn: str = ASSET_URN) -> FakeAsset:
+        return FakeAsset(self._entities[urn])
+
+    def copy_data_product(self, new_urn: str, *, title: str) -> FakeDataProduct:
+        """Copie du DataProduct valide, avec les mêmes assets."""
+
+        self._entities[new_urn] = copy.deepcopy(self._entities[DATAPRODUCT_URN])
+        data_product = self.data_product(new_urn)
+        data_product.set_title(title)
+        return data_product
+
+    def copy_asset(self, new_urn: str, *, title: str) -> FakeAsset:
+        """Copie de l'asset `ASSET_URN`, à rattacher par `FakeDataProduct.add_asset`."""
+
+        self._entities[new_urn] = copy.deepcopy(self._entities[ASSET_URN])
+        asset = self.asset(new_urn)
+        asset.set_title(title)
+        return asset
+
+    def rename_asset(self, old_urn: str, new_urn: str) -> FakeAsset:
+        """Donne un autre URN à un asset du DataProduct valide."""
+
+        self._entities[new_urn] = self._entities.pop(old_urn)
+        self.data_product().replace_asset(old_urn, new_urn)
+        return self.asset(new_urn)
+
+    def add_glossary_term(self, urn: str, label: str) -> None:
+        self._entities[urn] = {"glossaryTermInfo": NS(name=label)}
 
     def get_entity_semityped(self, urn: str, aspects: list[str] | None = None) -> dict:
         """Comme DataHub, ne renvoie que les aspects demandés : un aspect lu
@@ -277,49 +414,17 @@ class FakeGraph:
         return _PROFILES.get(entity_urn)
 
 
-# Sous-ensemble des définitions canoniques (sp_definitions.yml) — UNDECLARED_PROPERTY
-# est intentionnellement absente.
-_DECLARED_QUALIFIED_NAMES = [
-    "healthdcatap.datasetType",
-    "healthdcatap.accessRights",
-    "healthdcatap.applicableLegislation",
-    "healthdcatap.healthCategory",
-    "healthdcatap.healthTheme",
-    "healthdcatap.spatialCoverage",
-    "healthdcatap.coding",
-    "healthdcatap.provenance",
-    "healthdcatap.purpose",
-    "healthdcatap.contactPointName",
-    "healthdcatap.contactPointEmail",
-    "healthdcatap.contactPointUrl",
-    "healthdcatap.license",
-    "healthdcatap.numberOfRecords",
-    "healthdcatap.publishingFrequency",
-    "healthdcatap.accessUrl",
-    "healthdcatap.referenceSpecification",
-    "healthdcatap.isReferencedBy",
-    "healthdcatap.distributionStatus",
-    "healthdcatap.publisherName",
-    "healthdcatap.publisherHomepage",
-    "healthdcatap.publisherEmail",
-    "healthdcatap.publisherType",
-    "healthdcatap.publisherNote",
-    "healthdcatap.hdabName",
-    "healthdcatap.hdabHomepage",
-    "healthdcatap.hdabEmail",
-]
-
-
 def build_context() -> ReadContext:
     ctx = ReadContext(graph=FakeGraph())
     # Court-circuite StructuredProperties.list() (appel réseau réel) :
     ctx._property_definitions = {
-        name: PropertyDefinition(
-            qualified_name=name,
-            urn=f"urn:li:structuredProperty:{name}",
-            value_type="urn:li:dataType:datahub.string",
-            cardinality="SINGLE",
+        sp.qualified(definition.name): PropertyDefinition(
+            qualified_name=sp.qualified(definition.name),
+            urn=f"urn:li:structuredProperty:{sp.qualified(definition.name)}",
+            value_type=f"urn:li:dataType:datahub.{definition.type}",
+            cardinality=definition.cardinality,
+            entity_types=definition.entity_types,
         )
-        for name in _DECLARED_QUALIFIED_NAMES
+        for definition in sp_definitions.definitions()
     }
     return ctx
