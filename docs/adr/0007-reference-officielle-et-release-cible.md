@@ -35,13 +35,13 @@ Deux choix antérieurs expliquent ces refus :
 4. **Structure : attendre la Release 9** et la documentation de l'API d'ingestion de la PDS.
    D'ici là, les écarts de propriétés et de classes avec la Release 8 (#222) sont des écarts
    résiduels acceptés. Le type de publisher en fait partie : la Release 8 change à la fois sa
-   propriété (`dct:type` au lieu de `healthdcatap:publisherType`) et ses codes, alors que la
-   sensitivity shape exige encore l'ancienne propriété.
+   propriété (`dct:type` au lieu de `healthdcatap:publisherType`) et ses codes.
 
-5. **La sensitivity shape reste la porte du CI** tant que la structure n'évolue pas. Elle
-   demande une simple IRI, ou aucune forme particulière, sur les quatre propriétés de la
-   décision 3 : les nouvelles URI la satisfont. Pour la même raison, elle ne prouve pas la
-   conformité à la Release 8 ; ce contrôle est l'objet de #221.
+5. **Le validateur officiel est l'arbitre.** La conformité se confirme avec le validateur
+   HealthData@EU de la Commission européenne : l'image `isaitb/shacl-validator` et la
+   configuration publiée avec la release cible (#230). Ni la sensitivity shape, ni l'API ou la
+   préproduction du HDH ne servent plus à la confirmer. Les écarts résiduels figurent dans une
+   liste versionnée de violations acceptées ; toute violation nouvelle est un échec.
 
 ## Options écartées
 
@@ -51,6 +51,9 @@ Deux choix antérieurs expliquent ces refus :
   PDS, au prix de deux jeux de vocabulaires et de shapes à maintenir.
 - **Garder « le HDH fait foi »**, avec ou sans exception pour les URI exigées en
   préproduction : ferait dépendre la conformité d'un code en retard sur la spec.
+- **Valider avec pyshacl et les seules règles officielles** : pyshacl refuse une règle de
+  `non-public-shapes.ttl`, et un essai sans les règles de type et de vocabulaire a manqué une
+  partie des violations.
 
 ## Conséquences
 
@@ -61,10 +64,15 @@ Deux choix antérieurs expliquent ces refus :
   #86). Jusqu'à leur livraison, l'exporteur émet encore les anciennes URI.
 - **Codes sans entrée européenne** (terminologies françaises, spécifications propres à un
   adoptant) : non tranché ici. Une même règle devra couvrir #220 et #228.
-- **Risque accepté.** Le Catalogue peut ne pas reconnaître une URI récente et afficher un
-  libellé vide ou « NA ». L'effet sur la production de la PDS n'est pas vérifié ; la question
-  lui est posée.
-- **Contenu à confirmer.** Le 2026-12-22, le serveur des vocabulaires européens renvoyait un
-  RDF vide pour les URI testées. La liste des codes est à vérifier avant chaque changement.
+- **État au 2026-12-22.** Sur l'export de référence `datahub-1.10.ttl`, le validateur officiel
+  relève 31 violations, contre 0 sur l'exemple de la spec. Il en reste 25 avec les URI de la
+  Release 8 : surtout des types RDF non déclarés (#231) et les écarts de structure (#222).
+- **Sensitivity shape.** Elle reste dans la validation embarquée et les tests en attendant #230
+  et #221, sans valeur de preuve.
+- **Risque accepté.** Un export conforme peut mal passer à l'import de la PDS : le Catalogue
+  peut ne pas reconnaître une URI récente et afficher un libellé vide ou « NA ». L'effet sur
+  sa production n'est pas vérifié ; la question est posée à la PDS.
+- **Listes de codes.** Le 2026-12-22, le serveur des vocabulaires européens renvoyait un RDF
+  vide. Les listes se lisent dans les fichiers publiés avec le validateur.
 - La Release 8 est encore un projet de spécification de la Commission européenne. La cible
   est réexaminée à la publication de la Release 9 (#223).
