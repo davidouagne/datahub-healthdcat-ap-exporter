@@ -32,7 +32,7 @@ Conséquences (écarts R7 résiduels, voir _Reporté_) :
 ## 2. Politique d'URI `dct:conformsTo` / `referenceSpecification`
 
 > **Révisé le 2026-12-22 par l'ADR-0007** : les URI viendront du vocabulaire européen
-> « Standard » (#228). Le sort des codes hors vocabulaire reste à trancher.
+> « Standard » (#228). Un code hors vocabulaire n'est plus émis.
 
 Un vocabulaire d'auteur `mapping/vocab/ReferenceSpecification.yml` mappe les codes de
 `fr.aphp.healthdcat.referenceSpecification` vers des URIs canoniques : `HL7-FHIR-R4` →
@@ -48,7 +48,7 @@ HTML et `HL7v2` un URN non déréférençable, faute de mieux publié.
 ## 3. URIs des vocabulaires HealthDCAT-AP non encore publiés
 
 > **Remplacé le 2026-12-22 par l'ADR-0007** : la Release 8 publie ces vocabulaires. Le type de
-> publisher garde l'URI ci-dessous jusqu'à l'évolution de la structure.
+> publisher suit aussi le vocabulaire européen (#222).
 
 `healthCategory`, `healthTheme` (et, dans le même esprit, `publisherType`) utilisent le
 namespace SEMIC `http://healthdataportal.eu/resource/authority/...`. Aucun vocabulaire

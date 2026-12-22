@@ -29,27 +29,28 @@ Deux choix antérieurs expliquent ces refus :
    Chaque correction est consignée dans `docs/research/hdh-healthdcat-ap-gaps.md`, avec sa
    source et sa date. Une resynchronisation avec le HDH ne doit pas l'écraser.
 
-3. **Vocabulaires : Release 8 dès maintenant**, pour `healthCategory`, `healthTheme`,
-   `hasCodingSystem` et `conformsTo`. Une seule release cible, sans option de configuration.
+3. **Conformité totale à la Release 8, dès maintenant** : vocabulaires et structure. Une seule
+   release cible, sans option de configuration. L'objectif est **0 violation** sur les profils
+   `public`, `restricted` et `non-public`. Tout est réexaminé à la sortie de la Release 9 (#223).
 
-4. **Structure : attendre la Release 9** et la documentation de l'API d'ingestion de la PDS.
-   D'ici là, les écarts de propriétés et de classes avec la Release 8 (#222) sont des écarts
-   résiduels acceptés. Le type de publisher en fait partie : la Release 8 change à la fois sa
-   propriété (`dct:type` au lieu de `healthdcatap:publisherType`) et ses codes.
+4. **Une valeur hors des vocabulaires imposés n'est pas émise.** L'exporteur le signale par un
+   WARNING. Cela vaut pour les codes sans entrée européenne : certaines terminologies
+   françaises (#220), et le repli de `conformsTo` sur l'URI de base (#228).
 
 5. **Le validateur officiel est l'arbitre.** La conformité se confirme avec le validateur
    HealthData@EU de la Commission européenne : l'image `isaitb/shacl-validator` et la
    configuration publiée avec la release cible (#230). Ni la sensitivity shape, ni l'API ou la
-   préproduction du HDH ne servent plus à la confirmer. Les écarts résiduels figurent dans une
-   liste versionnée de violations acceptées ; toute violation nouvelle est un échec.
+   préproduction du HDH ne servent plus à la confirmer. Pendant la mise en conformité, une
+   liste versionnée recense les violations restantes, chacune avec son ticket ; toute violation
+   nouvelle est un échec, et la liste doit finir vide.
    Un export que ce validateur accepte est conforme, et la PDS doit l'accepter : un refus ou
    une perte à l'import est un défaut de son Catalogue, à lui signaler, pas un motif pour
    changer l'export.
 
 ## Options écartées
 
-- **Attendre la Release 9 pour tout** : un seul changement au lieu de deux, mais des exports
-  refusés en préproduction jusque-là.
+- **Attendre la Release 9**, pour tout ou pour la seule structure : éviterait une reprise, mais
+  laisserait des exports non conformes, que la PDS serait en droit de refuser.
 - **Release configurable** : couvrirait à la fois la production et la préproduction de la
   PDS, au prix de deux jeux de vocabulaires et de shapes à maintenir.
 - **Garder « le HDH fait foi »**, avec ou sans exception pour les URI exigées en
@@ -61,17 +62,18 @@ Deux choix antérieurs expliquent ces refus :
 ## Conséquences
 
 - **Remplace** le § 3 de l'ADR-0001 et sa « Revalidation R8 », et **révise** les URI de son
-  § 2 (`conformsTo`).
+  § 2 (`conformsTo`). **Révise** aussi l'ADR-0005 § 4 : `conformsTo` n'a plus de repli sur
+  l'URI de base.
 - La mise en œuvre est suivie dans #219 (catégories et thèmes), #220 (systèmes de codage),
-  #228 (`conformsTo`) et #227 (`PersonalData`, où la décision 2 rouvre les choix de #85 et
-  #86). Jusqu'à leur livraison, l'exporteur émet encore les anciennes URI.
-- **Codes sans entrée européenne** (terminologies françaises, spécifications propres à un
-  adoptant) : non tranché ici. Une même règle devra couvrir #220 et #228.
+  #228 (`conformsTo`), #222 (structure), #231 (types RDF) et #227 (`PersonalData`, où la
+  décision 2 rouvre les choix de #85 et #86). Jusqu'à leur livraison, l'exporteur émet encore l'ancienne forme.
 - **État au 2026-12-22.** Sur l'export de référence `datahub-1.10.ttl`, le validateur officiel
   relève 31 violations, contre 0 sur l'exemple de la spec. Il en reste 25 avec les URI de la
   Release 8 : surtout des types RDF non déclarés (#231) et les écarts de structure (#222).
 - **Sensitivity shape.** Elle reste dans la validation embarquée et les tests en attendant #230
-  et #221, sans valeur de preuve.
+  et #221, sans valeur de preuve. Quand elle contredit la Release 8, la Release 8 l'emporte :
+  elle exige par exemple `healthdcatap:publisherType`, remplacé par `dct:type`. Elle doit donc
+  être retirée ou adaptée avant #222.
 - **Listes de codes.** Le 2026-12-22, le serveur des vocabulaires européens renvoyait un RDF
   vide. Les listes se lisent dans les fichiers publiés avec le validateur.
 - La Release 8 est encore un projet de spécification de la Commission européenne. La cible

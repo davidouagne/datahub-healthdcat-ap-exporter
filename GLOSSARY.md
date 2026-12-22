@@ -78,12 +78,12 @@ _Avoid_: validateur HDH, pyshacl, validateur SHACL (ambigu)
 
 **Release cible**:
 La version de HealthDCAT-AP que l'exporteur vise : la **Release 8** (projet de spécification
-de la Commission européenne), appliquée d'abord aux vocabulaires ; la structure attend la
-Release 9 (ADR-0007). Avant le 2026-12-22, la cible était la Release 7 (« R7 » dans les ADR
+de la Commission européenne), vocabulaires et structure, jusqu'à la sortie de la Release 9
+(ADR-0007). Avant le 2026-12-22, la cible était la Release 7 (« R7 » dans les ADR
 et commentaires antérieurs).
 _Avoid_: profil officiel, spec EC, version HealthDCAT-AP (ambigu avec celle du Catalogue)
 
 **Écart résiduel**:
-Une violation relevée par le validateur officiel, acceptée délibérément et consignée avec
-son ticket.
+Une violation relevée par le validateur officiel et pas encore corrigée, consignée avec son
+ticket. L'objectif est de n'en avoir aucune (ADR-0007).
 _Avoid_: divergence, non-conformité, bug
