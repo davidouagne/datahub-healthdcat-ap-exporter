@@ -1,8 +1,8 @@
 """DataHub Dataset → Distribution / adms:sample (+ csvw:Table/Column).
 
 Un asset devient un `adms:sample` plutôt qu'un `dcat:distribution` s'il porte
-le tag `dcat:sample` (globalTags) — convention Phase 0, voir
-`docs/mapping.md` §5.5. Sans ce tag, c'est une `dcat:distribution` normale.
+le tag `dcat:sample` (globalTags) — voir `docs/mapping.md`,
+§ Principe. Sans ce tag, c'est une `dcat:distribution` normale.
 """
 
 from __future__ import annotations
