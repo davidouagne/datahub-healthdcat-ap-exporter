@@ -88,7 +88,7 @@ def prepare(
 ) -> Iterator[Outcome]:
     ordered_urns = list(urns)  # parcourue une fois, puis consultée en entier
     selection = frozenset(ordered_urns)
-    # URN d'asset → (URN, titre) du 1ᵉʳ DataProduct de la sélection qui l'exporte
+    # URN d'asset → (URN, titre) du 1ᵉʳ DataProduct retenu qui l'exporte
     first_owner: dict[str, tuple[str, str]] = {}
     for urn in ordered_urns:
         try:
@@ -135,6 +135,9 @@ def prepare(
             yield Rejected(urn=urn, dataset=dataset, issues=issues, shacl=shacl)
             continue
 
+        # Seulement ici : un DataProduct exclu n'exporte pas ses assets (#286).
+        for distribution in dataset.exported_assets:
+            first_owner.setdefault(distribution.source_urn, (urn, dataset.title))
         yield Prepared(urn=urn, dataset=dataset, issues=issues, graph=graph, shacl=shacl)
 
 
@@ -164,7 +167,7 @@ def _assets_shared_outside_selection(
     de la sélection reste signalé par `_shared_assets`, une seule fois."""
 
     reported: set[tuple[str, str]] = set()
-    for distribution in (*dataset.distributions, *dataset.exported_samples):
+    for distribution in dataset.exported_assets:
         asset = distribution.source_urn
         for other in distribution.data_products:
             if other == dataset.source_urn or other in selection or (asset, other) in reported:
@@ -183,17 +186,17 @@ def _assets_shared_outside_selection(
 def _shared_assets(
     dataset: HealthDataset, first_owner: dict[str, tuple[str, str]]
 ) -> Iterator[ValidationIssue]:
-    """Signale un asset déjà exporté par un DataProduct précédent de la
+    """Signale un asset déjà exporté par un DataProduct précédent, retenu, de la
     sélection. Chaque DataProduct en reçoit sa propre distribution (voir
     `mapping/distribution.py::add_distribution`), mais le steward doit savoir
     que la même donnée est décrite deux fois, éventuellement avec des licences
     héritées différentes."""
 
-    for distribution in (*dataset.distributions, *dataset.exported_samples):
+    for distribution in dataset.exported_assets:
         asset = distribution.source_urn
-        if not asset:
+        if not asset or asset not in first_owner:
             continue
-        owner_urn, owner_title = first_owner.setdefault(asset, (dataset.source_urn, dataset.title))
+        owner_urn, owner_title = first_owner[asset]
         if owner_urn != dataset.source_urn:
             yield _shared_asset_warning(
                 dataset,

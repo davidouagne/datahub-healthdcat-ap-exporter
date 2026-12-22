@@ -217,6 +217,62 @@ def test_shared_asset_is_reported_on_the_later_dataproduct_only():
     assert all('"Venues et sejours des patients"' in i.message for i in _shared(second))
 
 
+def test_rejected_dataproduct_is_not_cited_as_sharing_an_asset():
+    """#286 : un DataProduct non conforme n'exporte pas ses assets."""
+
+    ctx = build_context()
+    ctx.graph.data_product(NONCONFORMING_DATAPRODUCT_URN).add_asset(ASSET_URN)
+
+    rejected, kept = prepare(
+        ctx, [NONCONFORMING_DATAPRODUCT_URN, DATAPRODUCT_URN], base_uri=BASE_URI
+    )
+
+    assert isinstance(rejected, Rejected)
+    assert isinstance(kept, Prepared)
+    assert _shared(kept) == []
+
+
+def test_unwritable_dataproduct_is_not_cited_even_without_strict():
+    ctx = build_context()
+    unwritable_urn = "urn:li:dataProduct:mon jeu"  # une espace : impossible à écrire
+    ctx.graph.copy_data_product(unwritable_urn, title="Copie")
+
+    rejected, kept = prepare(
+        ctx, [unwritable_urn, DATAPRODUCT_URN], base_uri=BASE_URI, strict=False
+    )
+
+    assert isinstance(rejected, Rejected)
+    assert _shared(kept) == []
+
+
+def test_shared_asset_cites_the_first_dataproduct_kept():
+    """Le premier est exclu : le troisième partage l'asset avec le deuxième."""
+
+    ctx = build_context()
+    ctx.graph.data_product(NONCONFORMING_DATAPRODUCT_URN).add_asset(ASSET_URN)
+    _add_twin_sharing_assets(ctx)
+    urns = [NONCONFORMING_DATAPRODUCT_URN, DATAPRODUCT_URN, TWIN_DATAPRODUCT_URN]
+
+    _, second, third = prepare(ctx, urns, base_uri=BASE_URI)
+
+    assert _shared(second) == []
+    assert len(_shared(third)) == 2  # distribution et échantillon
+    assert all('"Venues et sejours des patients"' in i.message for i in _shared(third))
+
+
+def test_nonconforming_dataproduct_kept_without_strict_is_cited():
+    ctx = build_context()
+    ctx.graph.data_product(NONCONFORMING_DATAPRODUCT_URN).add_asset(ASSET_URN)
+
+    first, second = prepare(
+        ctx, [NONCONFORMING_DATAPRODUCT_URN, DATAPRODUCT_URN], base_uri=BASE_URI, strict=False
+    )
+
+    assert isinstance(first, Prepared)
+    [warning] = _shared(second)
+    assert f'"{first.dataset.title}"' in warning.message
+
+
 UNSELECTED_DATAPRODUCT_URN = "urn:li:dataProduct:hors-selection"
 
 
