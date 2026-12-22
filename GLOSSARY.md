@@ -67,10 +67,14 @@ _Avoid_: organisme d'accès, autorité EHDS
 
 **Sensitivity shape**:
 `shapes/ehds/hdap-validator-sensitivity-shape.ttl` — la shape SHACL qu'applique le
-validateur du Catalogue HDH (profil EHDS données sensibles). C'est la porte du CI,
-pas la référence de conformité : elle ne vérifie pas l'appartenance aux vocabulaires
-européens.
+validateur du Catalogue HDH (profil EHDS données sensibles). Encore utilisée par la
+validation embarquée et les tests, elle ne prouve pas la conformité (ADR-0007).
 _Avoid_: shape HDH, fichier SHACL, validateur
+
+**Validateur officiel**:
+Le validateur HealthData@EU de la Commission européenne, exécuté avec la configuration
+publiée pour la release cible. Seul arbitre de la conformité d'un export (ADR-0007).
+_Avoid_: validateur HDH, pyshacl, validateur SHACL (ambigu)
 
 **Release cible**:
 La version de HealthDCAT-AP que l'exporteur vise : la **Release 8** (projet de spécification
@@ -80,6 +84,6 @@ et commentaires antérieurs).
 _Avoid_: profil officiel, spec EC, version HealthDCAT-AP (ambigu avec celle du Catalogue)
 
 **Écart résiduel**:
-Un endroit où la sortie satisfait la sensitivity shape (donc le CI) mais pas la release
-cible, écart accepté délibérément et consigné (voir `docs/adr/`).
+Une violation relevée par le validateur officiel, acceptée délibérément et consignée avec
+son ticket.
 _Avoid_: divergence, non-conformité, bug
