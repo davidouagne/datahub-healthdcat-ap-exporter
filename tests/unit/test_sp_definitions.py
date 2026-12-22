@@ -28,7 +28,6 @@ GETTERS = {
     "get_ints": ({"number"}, "MULTIPLE"),
     "get_date": ({"date"}, "SINGLE"),
     "get_dates": ({"date"}, "MULTIPLE"),
-    "get_bool": ({"string"}, "SINGLE"),
 }
 # Position du paramètre `dataset_urn` (l'entité lue) : get_string(s) prennent
 # `ctx` en plus.
@@ -95,11 +94,6 @@ class TestContract:
         ]
         assert missing == []
 
-    def test_booleans_use_the_boolean_vocabulary(self, reads):
-        booleans = [n for n, calls in reads.items() if any(g == "get_bool" for g, _ in calls)]
-        assert booleans
-        assert all(_by_name()[n].vocabulary == "Booleans" for n in booleans)
-
 
 def test_definitions_file_holds_local_names_only():
     """Le préfixe n'est déclaré que dans sp.py : `write()` l'ajoute."""
@@ -154,6 +148,8 @@ class TestMigrationGuide:
     """Guide 0.3.0 (#140) : la table de correspondance est vérifiée contre les
     définitions canoniques, et l'erreur de l'ancien préfixe y renvoie."""
 
+    # Définies en 0.3.0, retirées depuis : le guide garde leur ligne.
+    REMOVED_SINCE = frozenset({"trustedDataHolder"})  # #222
     GUIDE = Path(__file__).parents[2] / "docs" / "migration-0.3.0.md"
 
     def test_error_message_points_to_the_guide(self):
@@ -176,4 +172,6 @@ class TestMigrationGuide:
             ]
             for d in sp_definitions.definitions()
         ]
-        assert rows == expected
+        removed = {sp.LEGACY_PREFIX + name for name in self.REMOVED_SINCE}
+        assert removed <= {row[0] for row in rows}
+        assert [row for row in rows if row[0] not in removed] == expected

@@ -24,6 +24,7 @@
 
 # HealthDCAT-AP
 @prefix dqv: <http://www.w3.org/ns/dqv#> .
+@prefix cv: <http://data.europa.eu/m8g/> .
 @prefix dpv: <https://w3id.org/dpv#> .
 @prefix healthdcatapShape: <https://healthdcat-ap.github.io/shapes.ttl#> .  # to be modified when available
 @prefix healthdcatap: <http://healthdataportal.eu/ns/health#> .  # to be modified when available
@@ -65,6 +66,8 @@
 
 # HealthDCAT-AP
 # Health Agent Shape
+# Adaptées à la Release 8 (#222) : cv:contactPoint remplace foaf:homepage et foaf:mbox ;
+# publisherType, publisherNote et trustedDataHolder ne sont plus exigés.
 :HealthAgent_Shape
     a sh:NodeShape ;
     sh:extends :Agent_Shape ;
@@ -72,44 +75,30 @@
     sh:property [
         sh:minCount 1 ;
         sh:maxCount 1 ;
-        sh:nodeKind sh:IRI ;
-        sh:path foaf:homepage ;
+        sh:class cv:ContactPoint ;
+        sh:path cv:contactPoint ;
         sh:severity sh:Violation ;
-        sh:message "Each foaf:Agent must have exactly one foaf:homepage as an IRI."
-    ], [
-        sh:minCount 1 ;
-        sh:maxCount 1 ;
-        sh:nodeKind sh:IRI ;
-        sh:path foaf:mbox ;
-        sh:severity sh:Violation ;
-        sh:message "Each foaf:Agent must have exactly one foaf:mbox as an IRI."
+        sh:message "Each Health Agent must have exactly one cv:contactPoint."
     ] .
 
 # Health Publisher Agent Shape (Only for dcat:Dataset publishers)
 :HealthPublisherAgent_Shape
     a sh:NodeShape ;
-    sh:extends :HealthAgent_Shape ;
+    sh:extends :Agent_Shape ;
     rdfs:label "Health Publisher Agent"@en ;
     sh:property [
         sh:minCount 1 ;
         sh:maxCount 1 ;
-        sh:nodeKind sh:BlankNodeOrIRI ;
-        sh:path healthdcatap:publisherType ;
+        sh:class cv:ContactPoint ;
+        sh:path cv:contactPoint ;
         sh:severity sh:Violation ;
-        sh:message "Each dct:publisher must have exactly one healthdcatap:publisherType as a blank node or IRI."
+        sh:message "Each Health Agent must have exactly one cv:contactPoint."
     ], [
-        sh:minCount 1 ;
-        sh:nodeKind sh:Literal ;
-        sh:path healthdcatap:publisherNote ;
-        sh:severity sh:Violation ;
-        sh:message "Each dct:publisher must have at least one healthdcatap:publisherNote as a literal."
-    ], [
-        sh:minCount 1 ;
         sh:maxCount 1 ;
-        sh:datatype xsd:boolean ;
-        sh:path healthdcatap:trustedDataHolder ;
+        sh:nodeKind sh:Literal ;
+        sh:path dct:description ;
         sh:severity sh:Violation ;
-        sh:message "Each dct:publisher must have exactly one healthdcatap:trustedDataHolder with a boolean value."
+        sh:message "Each dct:publisher must have at most one dct:description as a literal."
     ] .
 
 :Kind_Shape

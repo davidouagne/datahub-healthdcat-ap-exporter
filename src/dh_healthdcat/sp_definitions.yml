@@ -255,13 +255,13 @@
 # --- Éditeur ---------------------------------------------------------------
 - name: publisherEmail
   display_name: "Éditeur — email"
-  description: "dct:publisher / foaf:mbox — obligatoire (:HealthPublisherAgent_Shape) — adresse email nue (pas de préfixe mailto:)"
+  description: "dct:publisher / cv:contactPoint / cv:email — obligatoire si publisherHomepage est absent — adresse email nue (pas de préfixe mailto:)"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: publisherHomepage
   display_name: "Éditeur — site web"
-  description: "dct:publisher / foaf:homepage — obligatoire (:HealthPublisherAgent_Shape) — URI absolue exigée"
+  description: "dct:publisher / cv:contactPoint / cv:contactPage — obligatoire si publisherEmail est absent — URI absolue exigée"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
@@ -273,13 +273,13 @@
   entity_types: [dataProduct]
 - name: publisherNote
   display_name: "Note sur l'éditeur"
-  description: "healthdcatap:publisherNote — obligatoire pour le publisher. R7 utilise dct:description (nœud Publisher) ; la forme healthdcatap:* est conservée car exigée par le validateur SHACL du Catalogue HDH (:HealthPublisherAgent_Shape, sh:minCount 1)."
+  description: "dct:publisher / dct:description — présentation de l'éditeur, facultative"
   type: rich_text
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: publisherType
   display_name: "Type d'éditeur"
-  description: "healthdcatap:publisherType — obligatoire pour le publisher (:HealthPublisherAgent_Shape). Vocabulaire HDH publisher-type. R7 utilise dct:type (nœud Publisher) ; la forme healthdcatap:* est conservée car exigée par le validateur SHACL du Catalogue HDH."
+  description: "dct:publisher / dct:type — type d'éditeur, facultatif. Vocabulaire européen publisher-type (HealthDCAT-AP Release 8)"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
@@ -288,13 +288,13 @@
 # --- HDAB ------------------------------------------------------------------
 - name: hdabEmail
   display_name: "HDAB — email"
-  description: "healthdcatap:hdab / foaf:mbox — obligatoire (:HealthAgent_Shape) — adresse email nue (pas de préfixe mailto:)"
+  description: "healthdcatap:hdab / cv:contactPoint / cv:email — obligatoire si hdabHomepage est absent — adresse email nue (pas de préfixe mailto:)"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: hdabHomepage
   display_name: "HDAB — site web"
-  description: "healthdcatap:hdab / foaf:homepage — obligatoire (:HealthAgent_Shape) — URI absolue exigée"
+  description: "healthdcatap:hdab / cv:contactPoint / cv:contactPage — obligatoire si hdabEmail est absent — URI absolue exigée"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
@@ -304,12 +304,3 @@
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
-
-# --- Éditeur (suite) -------------------------------------------------------
-- name: trustedDataHolder
-  display_name: "Détenteur de confiance"
-  description: "healthdcatap:trustedDataHolder (xsd:boolean) — obligatoire pour le publisher. DataHub n'a pas de type booléen natif pour les structured properties : deux valeurs autorisées, sérialisées \"true\"^^xsd:boolean / \"false\"^^xsd:boolean. Terme retiré de HealthDCAT-AP côté EC (n'existait que dans le brouillon SEMIC v2/v3) ; conservé uniquement parce que le validateur SHACL du Catalogue HDH l'exige encore (:HealthPublisherAgent_Shape, sh:minCount 1). À reconsidérer si le HDH s'aligne sur R7."
-  type: string
-  cardinality: SINGLE
-  entity_types: [dataProduct]
-  vocabulary: Booleans

@@ -1,5 +1,6 @@
 @prefix adms: <http://www.w3.org/ns/adms#> .
 @prefix csvw: <http://www.w3.org/ns/csvw#> .
+@prefix cv: <http://data.europa.eu/m8g/> .
 @prefix dcat: <http://www.w3.org/ns/dcat#> .
 @prefix dcatap: <http://data.europa.eu/r5r/> .
 @prefix dct: <http://purl.org/dc/terms/> .
@@ -7,6 +8,7 @@
 @prefix dpvpd: <https://w3id.org/dpv/dpv-pd#> .
 @prefix foaf: <http://xmlns.com/foaf/0.1/> .
 @prefix healthdcatap: <http://healthdataportal.eu/ns/health#> .
+@prefix ont: <http://data.europa.eu/eli/ontology#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix vcard: <http://www.w3.org/2006/vcard/ns#> .
@@ -82,6 +84,14 @@
     vcard:hasEmail <mailto:eds-coord@example.org> ;
     vcard:hasURL <https://eds.example.org> .
 
+<contactPoint:bc55242b-0e77-58d8-94eb-9dcdb14cf35f> a cv:ContactPoint ;
+    cv:contactPage <https://www.example.org> ;
+    cv:email "eds-contact@example.org" .
+
+<contactPoint:c40c0df4-2926-5d20-a63e-5c6d639df9c8> a cv:ContactPoint ;
+    cv:contactPage <https://health-data-hub.fr> ;
+    cv:email "contact@health-data-hub.fr" .
+
 <distribution:1cb84b78-e0aa-5ed6-8310-6b92fe68baeb> a dcat:Distribution ;
     dcatap:applicableLegislation <https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> ;
     dct:description "Ressources FHIR Patient"@fr ;
@@ -95,8 +105,7 @@
     dcat:byteSize "123456"^^xsd:nonNegativeInteger .
 
 <hdab:5fdc253d-a384-5f9f-aa59-abc9fc9eabe3> a foaf:Agent ;
-    foaf:homepage <https://health-data-hub.fr> ;
-    foaf:mbox <mailto:contact@health-data-hub.fr> ;
+    cv:contactPoint <contactPoint:c40c0df4-2926-5d20-a63e-5c6d639df9c8> ;
     foaf:name "Health Data Hub" .
 
 <http://publications.europa.eu/resource/authority/access-right/NON_PUBLIC> a dct:RightsStatement .
@@ -126,11 +135,9 @@ dpvpd:Identifying a dpv:PersonalData .
     rdfs:label "Donnees issues du dossier patient informatise."@fr .
 
 <publisher:5fdc253d-a384-5f9f-aa59-abc9fc9eabe3> a foaf:Agent ;
-    healthdcatap:publisherNote "Entrepot de donnees de sante"@fr ;
-    healthdcatap:publisherType <http://healthdataportal.eu/resource/authority/publisher-type/healthcareSystem> ;
-    healthdcatap:trustedDataHolder true ;
-    foaf:homepage <https://www.example.org> ;
-    foaf:mbox <mailto:eds-contact@example.org> ;
+    cv:contactPoint <contactPoint:bc55242b-0e77-58d8-94eb-9dcdb14cf35f> ;
+    dct:description "Entrepot de donnees de sante"@fr ;
+    dct:type <https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/healthcare-providers> ;
     foaf:name "Etablissement de sante exemple" .
 
 <purpose:5fdc253d-a384-5f9f-aa59-abc9fc9eabe3> a dpv:Purpose ;
@@ -172,5 +179,5 @@ dpvpd:Identifying a dpv:PersonalData .
 
 <http://publications.europa.eu/resource/authority/file-type/JSON> a dct:MediaTypeOrExtent .
 
-<https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> a <http://data.europa.eu/eli/ontology#LegalResource> .
+<https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> a ont:LegalResource .
 

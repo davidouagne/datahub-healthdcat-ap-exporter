@@ -39,10 +39,10 @@ class ContactPoint:
 class Agent:
     """foaf:Agent — sert pour dct:publisher, dct:creator et healthdcatap:hdab.
 
-    Les champs `publisher_type` / `publisher_note` / `trusted_data_holder` ne
-    s'appliquent qu'au rôle `dct:publisher` (:HealthPublisherAgent_Shape) ;
-    `country` ne s'applique qu'au rôle `healthdcatap:hdab` (adresse locn:).
-    Le mapping les ignore silencieusement pour les autres rôles.
+    Les champs `publisher_type` / `publisher_note` ne s'appliquent qu'au rôle
+    `dct:publisher` (:HealthPublisherAgent_Shape) ; `country` ne s'applique
+    qu'au rôle `healthdcatap:hdab` (adresse locn:). Le mapping les ignore
+    silencieusement pour les autres rôles.
     """
 
     name: str
@@ -50,7 +50,6 @@ class Agent:
     mbox: str  # adresse e-mail, sans le préfixe "mailto:"
     publisher_type: str | None = None  # URI d'autorité
     publisher_note: str | None = None
-    trusted_data_holder: bool | None = None
     country: str | None = None  # URI NUTS/pays, pour healthdcatap:hdab
 
 

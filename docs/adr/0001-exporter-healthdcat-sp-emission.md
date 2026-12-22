@@ -60,7 +60,8 @@ Resynchroniser ces fichiers à la publication du vocabulaire officiel.
 
 ## Reporté
 
-- **`trustedDataHolder`** (§E.1) : la SP est conservée uniquement parce que le validateur
+- **`trustedDataHolder`** (§E.1) : *retirée le 2026-12-22 (#222) : la Release 8 fait foi (ADR-0007).*
+  Texte d'origine, **remplacé** : la SP est conservée uniquement parce que le validateur
   HDH l'exige (`:HealthPublisherAgent_Shape`, `sh:minCount 1`) ; le terme a été retiré de
   HealthDCAT-AP côté EC (brouillon SEMIC). La retirer dès que le validateur HDH s'alignera
   sur R7.

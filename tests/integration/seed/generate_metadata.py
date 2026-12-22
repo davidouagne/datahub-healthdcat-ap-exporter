@@ -157,7 +157,6 @@ def build() -> list[MetadataChangeProposalWrapper]:
                 publisherEmail="eds-contact@example.org",
                 publisherType="Hospital or Healthcare System",
                 publisherNote="Entrepot de donnees de sante",
-                trustedDataHolder="true",
                 hdabName="Health Data Hub",
                 hdabHomepage="https://health-data-hub.fr",
                 hdabEmail="contact@health-data-hub.fr",

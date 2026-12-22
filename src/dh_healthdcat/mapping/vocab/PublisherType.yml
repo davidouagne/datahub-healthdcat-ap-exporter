@@ -1,17 +1,46 @@
+# Vocabulaire européen « publisher-type » (Release 8), lu le 2026-12-22 dans
+# `catalogue/publisher-type.rdf`, publié avec le validateur officiel (#222). Les 11
+# premiers codes viennent du HDH : ils sont gardés, car DataHub refuse de retirer une
+# valeur autorisée (#238). `International Health Organization` n'a pas d'équivalent exact.
 PublisherType:
   col: A
   vocabulary_list:
-    National Statistics Institute: http://healthdataportal.eu/resource/authority/publisher-type/statitics
-    Registry: http://healthdataportal.eu/resource/authority/publisher-type/registry
-    National Public Health Institute: http://healthdataportal.eu/resource/authority/publisher-type/nationalPublicHealthInstitute
-    Biobank: http://healthdataportal.eu/resource/authority/publisher-type/biobank
-    Research Institution: http://healthdataportal.eu/resource/authority/publisher-type/researchInstitution
-    Hospital or Healthcare System: http://healthdataportal.eu/resource/authority/publisher-type/healthcareSystem
-    Government Health Department: http://healthdataportal.eu/resource/authority/publisher-type/govHealth
-    Non-Governmental Organizations: http://healthdataportal.eu/resource/authority/publisher-type/ngo
-    Pharmaceutical and Biotechnology Company: http://healthdataportal.eu/resource/authority/publisher-type/pharmaBiotech
-    International Health Organization: http://healthdataportal.eu/resource/authority/publisher-type/healthOrganisation
-    Health Insurance Company: http://healthdataportal.eu/resource/authority/publisher-type/healthInsurance
+    National Statistics Institute: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/stat-agency
+    Registry: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/public-health-registry
+    National Public Health Institute: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/public-health-institute
+    Biobank: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/biobank
+    Research Institution: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/research-institute-org
+    Hospital or Healthcare System: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/healthcare-providers
+    Government Health Department: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/national-authority
+    Non-Governmental Organizations: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/non-gov-org
+    Pharmaceutical and Biotechnology Company: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/pharma-company
+    International Health Organization: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/public-health-org
+    Health Insurance Company: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/health-insurance-company-org
+    administrative-institution: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/administrative-institution
+    gov-public-sector-org: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/gov-public-sector-org
+    health-technology-manufacturer: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/health-technology-manufacturer
+    inpatient-institute: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/inpatient-institute
+    laboratory: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/laboratory
+    mental-health-org: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/mental-health-org
+    municipality-or-other-area: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/municipality-or-other-area
+    national-cancer-institute: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/national-cancer-institute
+    not-for-profit-org: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/not-for-profit-org
+    other-company: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/other-company
+    other-government-agency: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/other-government-agency
+    other-public-institute: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/other-public-institute
+    outpatient-institution: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/outpatient-institution
+    pathology-registry: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/pathology-registry
+    pharmacy: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/pharmacy
+    primary-care-org: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/primary-care-org
+    private-company: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/private-company
+    private-health-insurance: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/private-health-insurance
+    private-sector-entities: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/private-sector-entities
+    quality-registry: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/quality-registry
+    regional-authority: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/regional-authority
+    research-academic-org: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/research-academic-org
+    research-infra: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/research-infra
+    software-manufacturer: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/software-manufacturer
+    university: https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/university
   en:
     National Statistics Institute: National Statistics Institute
     Registry: Registry
@@ -24,6 +53,31 @@ PublisherType:
     Pharmaceutical and Biotechnology Company: Pharmaceutical and Biotechnology Company
     International Health Organization: International Health Organization
     Health Insurance Company: Health Insurance Company
+    administrative-institution: Administrative institution
+    gov-public-sector-org: Government and Public Sector Organizations
+    health-technology-manufacturer: Health app/technology manufacturer
+    inpatient-institute: Inpatient institution/Hospital
+    laboratory: Laboratory
+    mental-health-org: Mental health organisation
+    municipality-or-other-area: Municipality or other area
+    national-cancer-institute: National Cancer Institute
+    not-for-profit-org: Not-for profit organisation
+    other-company: Other type of company that somehow collects health data
+    other-government-agency: Other government agency
+    other-public-institute: Other public institutes that collect health data
+    outpatient-institution: Outpatient institution
+    pathology-registry: Pathology registry
+    pharmacy: Pharmacy
+    primary-care-org: Primary care organisation
+    private-company: Private company
+    private-health-insurance: Private health insurance
+    private-sector-entities: Private Sector Entities
+    quality-registry: Quality registry
+    regional-authority: Regional authority
+    research-academic-org: Research and Academic organizations
+    research-infra: Research Infrastructures
+    software-manufacturer: Software manufacturer
+    university: University
   fr:
     National Statistics Institute: Institut national de statistiques
     Registry: Registre
@@ -36,3 +90,28 @@ PublisherType:
     Pharmaceutical and Biotechnology Company: Société pharmaceutique et biotechnologique
     International Health Organization: Organisation internationale de santé
     Health Insurance Company: Compagnie d'assurance santé
+    administrative-institution: Institution administrative
+    gov-public-sector-org: Organisations gouvernementales et du secteur public
+    health-technology-manufacturer: 'Fabricant d''applications/de technologies de santé'
+    inpatient-institute: 'Établissement d''hospitalisation/Hôpital'
+    laboratory: Laboratoire
+    mental-health-org: Organisation de santé mentale
+    municipality-or-other-area: Municipalité ou autre zone
+    national-cancer-institute: Institut national du cancer
+    not-for-profit-org: Organisation à but non lucratif
+    other-company: 'Autre type d''entreprise qui collecte d''une manière ou d''une autre des données de santé'
+    other-government-agency: Autre agence gouvernementale
+    other-public-institute: Autres instituts publics qui collectent des données de santé
+    outpatient-institution: Établissement ambulatoire
+    pathology-registry: Registre de pathologie
+    pharmacy: Pharmacie
+    primary-care-org: Organisation de soins primaires
+    private-company: Entreprise privée
+    private-health-insurance: Assurance maladie privée
+    private-sector-entities: Entités du secteur privé
+    quality-registry: Registre de la qualité
+    regional-authority: Autorité régionale
+    research-academic-org: Organismes de recherche et universitaires
+    research-infra: Infrastructures de recherche
+    software-manufacturer: Fabricant de logiciels
+    university: Université

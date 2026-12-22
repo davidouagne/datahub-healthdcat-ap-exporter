@@ -1,18 +1,18 @@
 """foaf:Agent / vcard:Kind / dct:PeriodOfTime → triples RDF.
 
-Contraintes SHACL suivies (shapes/ehds/hdap-validator-sensitivity-shape.ttl) :
+Règles de la Release 8 (`shapes/*-shapes.ttl`, publiées avec le validateur officiel) :
 
-- `:Agent_Shape` (tout foaf:Agent) : foaf:name ≥1 littéral.
-- `:HealthAgent_Shape` (healthdcatap:hdab) : + foaf:homepage =1 IRI, foaf:mbox =1 IRI.
-- `:HealthPublisherAgent_Shape` (dct:publisher) : + healthdcatap:publisherType =1,
-  healthdcatap:publisherNote ≥1 littéral, healthdcatap:trustedDataHolder =1 xsd:boolean.
-- `:Kind_Shape` (tout vcard:Kind, dcat:contactPoint) : vcard:hasURL ≥1 IRI,
-  vcard:hasEmail ≥1 IRI (forme `<mailto:...>`, pas un littéral).
-- `:PeriodOfTime_Shape` : dcat:startDate / dcat:endDate ≤1, typés date/dateTime.
+- tout foaf:Agent : foaf:name ≥1 littéral.
+- `:HealthAgent_Shape` (healthdcatap:hdab) et `:HealthPublisherAgent_Shape`
+  (dct:publisher) : + cv:contactPoint =1, un cv:ContactPoint avec au moins un
+  cv:email (littéral) ou une cv:contactPage (IRI).
+- dct:publisher : + dct:type (vocabulaire européen) et dct:description ≤1, facultatifs.
+- `:Kind_Shape` (tout vcard:Kind, dcat:contactPoint) : vcard:hasURL et vcard:hasEmail
+  en IRI (forme `<mailto:...>`, pas un littéral). La sensitivity shape exige les deux.
+- dct:PeriodOfTime : dcat:startDate / dcat:endDate ≤1, typés date/dateTime.
 
-`dct:creator` n'a, lui, aucune contrainte HealthDCAT-AP spécifique au-delà de
-`:Agent_Shape` — on lui applique néanmoins les mêmes triples de base (nom,
-homepage, mbox) par cohérence, sans exiger les champs propres au publisher.
+`dct:creator` n'a pas de contrainte au-delà du nom : son site et son email, s'ils
+sont renseignés, restent en foaf:homepage et foaf:mbox.
 
 Chaque fonction `add_*` accumule dans `issues` (en place) une `ValidationIssue`
 de sévérité ERROR pour tout champ obligatoire absent, avec le nom de la
@@ -25,7 +25,7 @@ from rdflib import RDF, XSD, Graph, Literal, URIRef
 from rdflib.namespace import RDFS
 
 from dh_healthdcat import sp
-from dh_healthdcat.mapping.namespaces import DCAT, DCT, FOAF, HEALTHDCATAP, VCARD
+from dh_healthdcat.mapping.namespaces import CV, DCAT, DCT, FOAF, HEALTHDCATAP, VCARD
 from dh_healthdcat.mapping.nodes import node_uri
 from dh_healthdcat.model import (
     Agent,
@@ -67,46 +67,13 @@ def add_publisher(
 
     node = node_uri("publisher", dataset_urn)
     graph.add((dataset_uri, DCT.publisher, node))
-    _add_base_agent(graph, node, agent, dataset_urn, dataset_name, issues, role="publisher")
+    _add_named_agent(graph, node, agent, dataset_urn, dataset_name, issues, role="publisher")
+    _add_agent_contact(graph, node, agent, dataset_urn, dataset_name, issues, role="publisher")
 
     if agent.publisher_type:
-        graph.add((node, HEALTHDCATAP.publisherType, URIRef(agent.publisher_type)))
-    else:
-        _missing(
-            issues,
-            dataset_name,
-            dataset_urn,
-            "healthdcatap:publisherType",
-            f"{sp.qualified('publisherType')} (CorpGroup)",
-        )
-
+        graph.add((node, DCT.type, URIRef(agent.publisher_type)))
     if agent.publisher_note:
-        graph.add((node, HEALTHDCATAP.publisherNote, Literal(agent.publisher_note, lang="fr")))
-    else:
-        _missing(
-            issues,
-            dataset_name,
-            dataset_urn,
-            "healthdcatap:publisherNote",
-            f"{sp.qualified('publisherNote')} (CorpGroup)",
-        )
-
-    if agent.trusted_data_holder is not None:
-        graph.add(
-            (
-                node,
-                HEALTHDCATAP.trustedDataHolder,
-                Literal(agent.trusted_data_holder, datatype=XSD.boolean),
-            )
-        )
-    else:
-        _missing(
-            issues,
-            dataset_name,
-            dataset_urn,
-            "healthdcatap:trustedDataHolder",
-            f"{sp.qualified('trustedDataHolder')} (CorpGroup)",
-        )
+        graph.add((node, DCT.description, Literal(agent.publisher_note, lang="fr")))
 
     return node
 
@@ -123,9 +90,11 @@ def add_creator(
 
     node = node_uri("creator", dataset_urn)
     graph.add((dataset_uri, DCT.creator, node))
-    _add_base_agent(
-        graph, node, agent, dataset_urn, dataset_name, issues, role="creator", require_contact=False
-    )
+    _add_named_agent(graph, node, agent, dataset_urn, dataset_name, issues, role="creator")
+    if agent.homepage:
+        graph.add((node, FOAF.homepage, URIRef(agent.homepage)))
+    if agent.mbox:
+        graph.add((node, FOAF.mbox, URIRef(f"mailto:{agent.mbox}")))
     return node
 
 
@@ -137,15 +106,16 @@ def add_hdab(
     dataset_name: str,
     issues: list[ValidationIssue],
 ) -> URIRef:
-    """healthdcatap:hdab → :HealthAgent_Shape (homepage et mbox obligatoires)."""
+    """healthdcatap:hdab → :HealthAgent_Shape (cv:contactPoint obligatoire)."""
 
     node = node_uri("hdab", dataset_urn)
     graph.add((dataset_uri, HEALTHDCATAP.hdab, node))
-    _add_base_agent(graph, node, agent, dataset_urn, dataset_name, issues, role="hdab")
+    _add_named_agent(graph, node, agent, dataset_urn, dataset_name, issues, role="hdab")
+    _add_agent_contact(graph, node, agent, dataset_urn, dataset_name, issues, role="hdab")
     return node
 
 
-def _add_base_agent(
+def _add_named_agent(
     graph: Graph,
     node: URIRef,
     agent: Agent,
@@ -154,37 +124,42 @@ def _add_base_agent(
     issues: list[ValidationIssue],
     *,
     role: str,
-    require_contact: bool = True,
 ) -> None:
     graph.add((node, RDF.type, FOAF.Agent))
     if agent.name:
         graph.add((node, FOAF.name, Literal(agent.name)))
     else:
-        _missing(
-            issues, dataset_name, dataset_urn, "foaf:name", f"owner ({role}) sans CorpGroup name"
-        )
+        _missing(issues, dataset_name, dataset_urn, "foaf:name", sp.qualified(f"{role}Name"))
 
-    if agent.homepage:
-        graph.add((node, FOAF.homepage, URIRef(agent.homepage)))
-    elif require_contact:
+
+def _add_agent_contact(
+    graph: Graph,
+    node: URIRef,
+    agent: Agent,
+    dataset_urn: str,
+    dataset_name: str,
+    issues: list[ValidationIssue],
+    *,
+    role: str,
+) -> None:
+    """cv:contactPoint → cv:ContactPoint : un email ou une page web suffit."""
+
+    if not (agent.mbox or agent.homepage):
         _missing(
             issues,
             dataset_name,
             dataset_urn,
-            "foaf:homepage",
-            f"{sp.qualified('agentHomepage')} (CorpGroup {role})",
+            "cv:contactPoint",
+            f"{sp.qualified(f'{role}Email')} ou {sp.qualified(f'{role}Homepage')}",
         )
-
+        return
+    contact = node_uri("contactPoint", dataset_urn, role)
+    graph.add((node, CV.contactPoint, contact))
+    graph.add((contact, RDF.type, CV.ContactPoint))
     if agent.mbox:
-        graph.add((node, FOAF.mbox, URIRef(f"mailto:{agent.mbox}")))
-    elif require_contact:
-        _missing(
-            issues,
-            dataset_name,
-            dataset_urn,
-            "foaf:mbox",
-            f"{sp.qualified('agentEmail')} (CorpGroup {role})",
-        )
+        graph.add((contact, CV.email, Literal(agent.mbox)))
+    if agent.homepage:
+        graph.add((contact, CV.contactPage, URIRef(agent.homepage)))
 
 
 def add_contact_point(

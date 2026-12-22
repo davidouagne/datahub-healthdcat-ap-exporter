@@ -11,14 +11,14 @@ divergence, la documentation officielle fait foi** (HealthDCAT-AP, DPV ; ADR-000
 le fichier est corrigé ici, et la correction consignée. Une resynchronisation avec
 le HDH ne doit pas l'écraser.
 
-Fichiers vendus : `AccessRights`, `ApplicableRegulations`, `Booleans`,
-`DatasetType`, `FileType`, `Frequency`, `HealthCategories`, `HealthTheme`,
+Fichiers vendus : `AccessRights`, `ApplicableRegulations`, `DatasetType`,
+`FileType`, `Frequency`, `HealthCategories`, `HealthTheme`,
 `PersonalData`, `PublicationsEuropAuthorityCountry`,
 `PublicationsEuropAuthorityLanguage`, `PublisherType`.
 
 ⚠️ Les écarts connus entre ces fichiers vendus et la documentation officielle
-(`PersonalData`, `HealthCategories`, `HealthTheme`, `DatasetType`) et leurs corrections
-sont consignés dans
+(`PersonalData`, `HealthCategories`, `HealthTheme`, `DatasetType`, `PublisherType`) et
+leurs corrections sont consignés dans
 [`docs/research/hdh-healthdcat-ap-gaps.md`](../../../../docs/research/hdh-healthdcat-ap-gaps.md),
 avec la politique appliquée.
 

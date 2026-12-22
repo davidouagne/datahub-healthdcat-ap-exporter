@@ -60,10 +60,7 @@ def read_publisher(
     dataset_urn: str,
     issues: list[ValidationIssue],
 ) -> Agent | None:
-    """dct:publisher → :HealthPublisherAgent_Shape.
-
-    (publisherType / .Note / .trustedDataHolder en plus.)
-    """
+    """dct:publisher → :HealthPublisherAgent_Shape (publisherType et publisherNote en plus)."""
 
     agent = _read_base_agent(ctx, entity, dataset_name, dataset_urn, issues, prefix="publisher")
     if agent is None:
@@ -83,9 +80,6 @@ def read_publisher(
     publisher_note = props.get_string(
         ctx, entity, "publisherNote", dataset_name, dataset_urn, issues
     )
-    trusted_data_holder = props.get_bool(
-        entity, "trustedDataHolder", dataset_name, dataset_urn, issues
-    )
 
     return Agent(
         name=agent.name,
@@ -93,7 +87,6 @@ def read_publisher(
         mbox=agent.mbox,
         publisher_type=publisher_type,
         publisher_note=publisher_note,
-        trusted_data_holder=trusted_data_holder,
     )
 
 
@@ -116,7 +109,7 @@ def read_hdab(
     dataset_urn: str,
     issues: list[ValidationIssue],
 ) -> Agent | None:
-    """healthdcatap:hdab → :HealthAgent_Shape (homepage et mbox obligatoires)."""
+    """healthdcatap:hdab → :HealthAgent_Shape (email ou page web obligatoire)."""
 
     return _read_base_agent(ctx, entity, dataset_name, dataset_urn, issues, prefix="hdab")
 
