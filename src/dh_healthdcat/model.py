@@ -154,6 +154,7 @@ class HealthDataset:
     keywords: tuple[str, ...] = ()
     theme: tuple[str, ...] = ()  # dcat:theme, URIs data-theme
     dataset_type: str | None = None  # dct:type, URI, cardinalité SHACL = 1
+    dataset_type_label: str | None = None  # skos:prefLabel de dct:type, en français
     access_rights: str | None = None  # dct:accessRights, URI, cardinalité SHACL = 1
     applicable_legislation: tuple[str, ...] = ()
     language: tuple[str, ...] = ()

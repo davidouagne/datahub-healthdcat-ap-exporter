@@ -19,11 +19,12 @@ coquille supposée du fichier de shapes.
 from __future__ import annotations
 
 from rdflib import RDF, XSD, Graph, Literal, URIRef
-from rdflib.namespace import RDFS
+from rdflib.namespace import RDFS, SKOS
 
 from dh_healthdcat import sp
 from dh_healthdcat.mapping import agent as agent_mapping
 from dh_healthdcat.mapping import distribution as distribution_mapping
+from dh_healthdcat.mapping.cited import cite
 from dh_healthdcat.mapping.namespaces import (
     CSVW,
     DCAT,
@@ -112,22 +113,29 @@ def _add_classification(graph: Graph, uri: URIRef, dataset: HealthDataset) -> No
         _missing(dataset, "dcat:theme", sp.qualified("theme"))
 
     if dataset.dataset_type:
-        graph.add((uri, DCT.type, URIRef(dataset.dataset_type)))
+        dataset_type = URIRef(dataset.dataset_type)
+        graph.add((uri, DCT.type, dataset_type))
+        # Un skos:Concept sans skos:prefLabel est une violation : les deux ou aucun.
+        if dataset.dataset_type_label:
+            graph.add((dataset_type, RDF.type, SKOS.Concept))
+            graph.add(
+                (dataset_type, SKOS.prefLabel, Literal(dataset.dataset_type_label, lang="fr"))
+            )
     else:
         _missing(dataset, "dct:type", sp.qualified("datasetType"))
 
     if dataset.access_rights:
-        graph.add((uri, DCT.accessRights, URIRef(dataset.access_rights)))
+        cite(graph, uri, DCT.accessRights, dataset.access_rights)
     else:
         _missing(dataset, "dct:accessRights", sp.qualified("accessRights"))
 
     for legislation in dataset.applicable_legislation:
-        graph.add((uri, DCATAP.applicableLegislation, URIRef(legislation)))
+        cite(graph, uri, DCATAP.applicableLegislation, legislation)
     if not dataset.applicable_legislation:
         _missing(dataset, "dcatap:applicableLegislation", sp.qualified("applicableLegislation"))
 
     for lang in dataset.language:
-        graph.add((uri, DCT.language, URIRef(lang)))
+        cite(graph, uri, DCT.language, lang)
 
 
 def _add_agents(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
@@ -200,7 +208,7 @@ def _add_health_coverage(graph: Graph, uri: URIRef, dataset: HealthDataset) -> N
         _missing(dataset, "healthdcatap:healthTheme", sp.qualified("healthTheme"))
 
     for spatial in dataset.spatial:
-        graph.add((uri, DCT.spatial, URIRef(spatial)))
+        cite(graph, uri, DCT.spatial, spatial)
     if not dataset.spatial:
         _missing(dataset, "dct:spatial", sp.qualified("spatialCoverage"))
 
@@ -213,17 +221,17 @@ def _add_optional_metadata(graph: Graph, uri: URIRef, dataset: HealthDataset) ->
     if dataset.modified:
         graph.add((uri, DCT.modified, Literal(dataset.modified, datatype=XSD.dateTime)))
     if dataset.accrual_periodicity:
-        graph.add((uri, DCT.accrualPeriodicity, URIRef(dataset.accrual_periodicity)))
+        cite(graph, uri, DCT.accrualPeriodicity, dataset.accrual_periodicity)
     if dataset.license:
         graph.add((uri, DCT.license, URIRef(dataset.license)))
     for ref in dataset.is_referenced_by:
         graph.add((uri, DCT.isReferencedBy, URIRef(ref)))
     for conforms in dataset.conforms_to:
-        graph.add((uri, DCT.conformsTo, URIRef(conforms)))
+        cite(graph, uri, DCT.conformsTo, conforms)
     if dataset.landing_page:
-        graph.add((uri, DCAT.landingPage, URIRef(dataset.landing_page)))
+        cite(graph, uri, DCAT.landingPage, dataset.landing_page)
     for page in dataset.pages:
-        graph.add((uri, FOAF.page, URIRef(page)))
+        cite(graph, uri, FOAF.page, page)
     if dataset.parent_iri:
         _add_parent_relation(graph, uri, dataset.source_urn, dataset.parent_iri)
 
@@ -250,7 +258,9 @@ def _add_parent_relation(graph: Graph, uri: URIRef, source_urn: str, parent: str
     graph.add((uri, DCAT.qualifiedRelation, relation))
     graph.add((relation, RDF.type, DCAT.Relationship))
     graph.add((relation, DCT.relation, URIRef(parent)))
-    graph.add((relation, DCAT.hadRole, IANA_RELATION.up))
+    cite(graph, relation, DCAT.hadRole, IANA_RELATION.up)
+    # dcat:Role est une sous-classe de skos:Concept, dont le libellé est obligatoire.
+    graph.add((IANA_RELATION.up, SKOS.prefLabel, Literal("up", lang="en")))
 
 
 def _add_quantitative_metadata(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
@@ -277,13 +287,13 @@ def _add_semantic_and_legal(graph: Graph, uri: URIRef, dataset: HealthDataset) -
     healthdcatap:hasStructuredData (toujours émis, `false` compris — R7)."""
 
     for coding in dataset.coding_system:
-        graph.add((uri, HEALTHDCATAP.hasCodingSystem, URIRef(coding)))
+        cite(graph, uri, HEALTHDCATAP.hasCodingSystem, coding)
     for text in dataset.code_values:
         graph.add((uri, HEALTHDCATAP.hasCodeValues, Literal(text)))
     for basis in dataset.legal_basis:
-        graph.add((uri, DPV.hasLegalBasis, URIRef(basis)))
+        cite(graph, uri, DPV.hasLegalBasis, basis)
     for pd in dataset.personal_data:
-        graph.add((uri, DPV.hasPersonalData, URIRef(pd)))
+        cite(graph, uri, DPV.hasPersonalData, pd)
 
     graph.add(
         (
