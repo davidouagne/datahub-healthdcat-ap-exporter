@@ -1,0 +1,45 @@
+name: Validateur officiel
+
+# Conformité Release 8 des exports de référence (ADR-0007 § 5, #230).
+# Hors de `CI status`, donc non bloquant : dépend du site de la Commission
+# européenne et de Docker Hub.
+on:
+  push:
+    branches: [main] # remplit le cache que les PR peuvent lire
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: validateur-officiel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validateur-officiel:
+    name: validateur officiel
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Installer uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: "3.13"
+
+      - name: Installer les dépendances de dev
+        run: uv sync --frozen
+
+      # Sommes revérifiées à chaque passage, cache compris.
+      - name: Cache des fichiers officiels
+        uses: actions/cache@v6
+        with:
+          path: .cache/validateur-officiel
+          key: validateur-officiel-${{ hashFiles('tests/integration/conformance/manifest.yml') }}
+
+      - name: Valider les exports de référence
+        run: scripts/validate-official.sh
