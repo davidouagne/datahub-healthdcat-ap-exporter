@@ -159,6 +159,36 @@ def _select_or_exit(
     return selected
 
 
+def _write_one(graph: Graph, dataset: HealthDataset, output: Path, *, fmt: str) -> bool:
+    """Écrit un jeu dans son propre fichier (`--split-per-dataset`). False si le
+    fichier ne peut pas être écrit : les jeux suivants doivent l'être quand même."""
+
+    from dh_healthdcat.emit.turtle import FORMAT_TO_EXTENSION, file_stem, write_graph
+
+    out_path = output / f"{file_stem(dataset.dataset_id)}{FORMAT_TO_EXTENSION[fmt]}"
+    try:
+        write_graph(graph, out_path, fmt=fmt)
+    except OSError as exc:  # nom trop long, droits, disque plein…
+        typer.secho(f'  -> "{dataset.title}" non écrit : {exc}', fg=typer.colors.RED, err=True)
+        return False
+    typer.echo(f"  -> {out_path}")
+    return True
+
+
+def _write_merged(graphs: list[Graph], output: Path, *, fmt: str) -> Graph:
+    """Écrit tous les jeux dans un seul fichier et renvoie le graphe écrit."""
+
+    from dh_healthdcat.emit.turtle import write_graph
+    from dh_healthdcat.mapping.namespaces import bind_prefixes
+
+    merged = Graph()
+    for graph in graphs:
+        merged += graph
+    bind_prefixes(merged)
+    write_graph(merged, output, fmt=fmt)
+    return merged
+
+
 @app.command("export-file")
 def export_file(
     output: Path = typer.Option(
@@ -217,8 +247,6 @@ def export_file(
 ) -> None:
     """Exporte le catalogue DataHub (DataProducts) en HealthDCAT-AP."""
 
-    from dh_healthdcat.emit.turtle import write_graph
-
     resolved_base_uri = _resolve_base_uri_or_exit(
         cli_base_uri=base_uri, cli_profile=profile, cli_config=config
     )
@@ -232,6 +260,8 @@ def export_file(
     graphs: list[Graph] = []
     any_error = False
     any_shacl_violation = False
+    write_failed = False
+    any_forceable = False
     excluded = 0
 
     for outcome in pipeline.prepare(ctx, selected, base_uri=resolved_base_uri, strict=strict):
@@ -251,9 +281,10 @@ def export_file(
         _echo_shacl_violation(dataset, outcome.shacl)
 
         if isinstance(outcome, pipeline.Rejected):
+            any_forceable = any_forceable or outcome.writable
+            hint = " (--no-strict pour forcer)" if outcome.writable else ""
             typer.secho(
-                f'  -> "{dataset.title}" exclu de l\'export : erreurs ci-dessus '
-                "(--no-strict pour forcer)",
+                f'  -> "{dataset.title}" exclu de l\'export : erreurs ci-dessus{hint}',
                 fg=typer.colors.YELLOW,
                 err=True,
             )
@@ -261,14 +292,11 @@ def export_file(
             continue
 
         graph = outcome.graph
+        if split_per_dataset and not _write_one(graph, dataset, output, fmt=fmt):
+            write_failed = True
+            excluded += 1
+            continue
         graphs.append(graph)
-
-        if split_per_dataset:
-            from dh_healthdcat.emit.turtle import FORMAT_TO_EXTENSION
-
-            out_path = output / f"{dataset.dataset_id}{FORMAT_TO_EXTENSION[fmt]}"
-            write_graph(graph, out_path, fmt=fmt)
-            typer.echo(f"  -> {out_path}")
 
     suffix = f", {excluded} exclu(s)" if excluded else ""
 
@@ -277,26 +305,20 @@ def export_file(
     else:
         if not graphs:
             typer.secho(
-                "Export non écrit : aucun DataProduct valide dans la sélection "
-                "(--no-strict pour forcer).",
+                "Export non écrit : aucun DataProduct valide dans la sélection"
+                + (" (--no-strict pour forcer)." if any_forceable else "."),
                 fg=typer.colors.RED,
                 err=True,
             )
             raise typer.Exit(code=1)
 
-        merged = Graph()
-        for g in graphs:
-            merged += g
-        from dh_healthdcat.mapping.namespaces import bind_prefixes
-
-        bind_prefixes(merged)
-        write_graph(merged, output, fmt=fmt)
+        merged = _write_merged(graphs, output, fmt=fmt)
         typer.echo(
             f"Écrit : {output} ({len(merged)} triplets, "
             f"{len(graphs)}/{len(selected)} jeu(x){suffix})"
         )
 
-    if strict and (any_error or any_shacl_violation):
+    if write_failed or (strict and (any_error or any_shacl_violation)):
         raise typer.Exit(code=1)
 
 
@@ -500,8 +522,7 @@ def push_hdh(
 
         if isinstance(outcome, pipeline.Rejected):
             typer.secho(
-                f'IGNORÉ "{dataset.title}" : invalide '
-                "(SHACL et/ou champs obligatoires manquants, voir ci-dessus)",
+                f'IGNORÉ "{dataset.title}" : invalide (voir les erreurs ci-dessus)',
                 fg=typer.colors.RED,
                 err=True,
             )

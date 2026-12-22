@@ -31,7 +31,7 @@ class ContactPoint:
     """dcat:contactPoint — vcard:Kind."""
 
     name: str
-    email: str
+    email: str | None = None  # sans le préfixe "mailto:"
     url: str | None = None
 
 
