@@ -9,6 +9,7 @@ jusqu'ici jamais exercés par la suite (issue #79)."""
 from __future__ import annotations
 
 import httpx
+import pytest
 from rdflib import RDF, Graph
 from typer.testing import CliRunner
 
@@ -528,3 +529,51 @@ def test_push_hdh_unreadable_whoami_does_not_blame_the_key(tmp_path, monkeypatch
     assert "Vérification de la clé API impossible" in result.output
     assert "réponse illisible" in result.output
     assert "Clé API invalide" not in result.output
+
+
+# --- Format et écriture (#271) -------------------------------------------------
+
+
+@pytest.mark.parametrize("options", [(), ("--split-per-dataset",)])
+def test_export_file_refuses_an_unknown_format_before_reading_datahub(
+    tmp_path, monkeypatch, options
+):
+    def never_called():
+        raise AssertionError("DataHub ne doit pas être appelé")
+
+    monkeypatch.setattr(cli_module, "from_env", never_called)
+    args = ["export-file", "--base-uri", BASE_URI, "--output", str(tmp_path / "out")]
+
+    result = runner.invoke(cli_module.app, [*args, "--format", "rdfxml", *options])
+
+    assert result.exit_code == 2
+    assert isinstance(result.exception, SystemExit)  # pas de trace Python
+    for accepted in ("turtle", "json-ld", "n-triples"):
+        assert accepted in result.output
+
+
+def test_validate_refuses_an_unknown_format(tmp_path):
+    path = tmp_path / "jeu.ttl"
+    export("PUBLIC").serialize(str(path), format="turtle")
+
+    result = runner.invoke(cli_module.app, ["validate", str(path), "--format", "rdfxml"])
+
+    assert result.exit_code == 2
+    assert "n-triples" in result.output
+
+
+@pytest.mark.parametrize("strict", ["--strict", "--no-strict"])
+def test_export_file_that_cannot_be_written_is_an_error_without_a_traceback(
+    tmp_path, monkeypatch, strict
+):
+    """`--output` désigne un dossier existant : un fichier unique ne peut pas y être écrit."""
+
+    monkeypatch.setattr(cli_module, "from_env", build_context)
+    args = ["export-file", "--base-uri", BASE_URI, "--output", str(tmp_path), strict]
+
+    result = runner.invoke(cli_module.app, [*args, "--urn", DATAPRODUCT_URN])
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert "Export non écrit" in result.output
+    assert list(tmp_path.iterdir()) == []
