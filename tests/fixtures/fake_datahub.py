@@ -257,6 +257,9 @@ class FakeDataProduct(_FakeEntity):
     def set_title(self, title: str) -> None:
         self._properties.name = title
 
+    def set_description(self, description: str | None) -> None:
+        self._properties.description = description
+
     def set_documentation(self, *, external_url: str | None, links: list[str]) -> None:
         self._properties.externalUrl = external_url
         self._aspects["institutionalMemory"] = NS(
@@ -299,6 +302,15 @@ class FakeAsset(_FakeEntity):
 
     def set_external_url(self, url: str) -> None:
         self._aspects["datasetProperties"].externalUrl = url
+
+    def set_descriptions(self, *, ingested: str | None, edited: str | None) -> None:
+        """Description de l'ingestion, et celle saisie dans l'interface."""
+
+        self._aspects["datasetProperties"].description = ingested
+        self._aspects["editableDatasetProperties"] = NS(description=edited, name=None)
+
+    def set_created(self, millis: int) -> None:
+        self._aspects["datasetProperties"].created = NS(time=millis)
 
     def set_last_modified(self, millis: int) -> None:
         self._aspects["datasetProperties"].lastModified = NS(time=millis)
@@ -348,6 +360,7 @@ class FakeGraph:
 
     def __init__(self) -> None:
         self._entities = _entities()
+        self._profiles = dict(_PROFILES)
         self.get_entity_semityped_calls: list[str] = []
         self.requested_aspects: dict[str, list[str]] = {}
         # Réponse de /config ; une Exception simule un /config inaccessible.
@@ -386,6 +399,11 @@ class FakeGraph:
         self.data_product().replace_asset(old_urn, new_urn)
         return self.asset(new_urn)
 
+    def set_size(self, size: int, urn: str = ASSET_URN) -> None:
+        """Taille en octets du profil de l'asset."""
+
+        self._profiles[urn] = NS(sizeInBytes=size)
+
     def add_glossary_term(self, urn: str, label: str) -> None:
         self._entities[urn] = {"glossaryTermInfo": NS(name=label)}
 
@@ -414,7 +432,7 @@ class FakeGraph:
         return self.config
 
     def get_latest_timeseries_value(self, entity_urn, aspect_type, filter_criteria_map):
-        return _PROFILES.get(entity_urn)
+        return self._profiles.get(entity_urn)
 
 
 def build_context() -> ReadContext:

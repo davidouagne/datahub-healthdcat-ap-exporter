@@ -1,0 +1,131 @@
+"""Valeurs saisies inutilisables (#279) : elles comptent comme absentes et n'arrêtent
+jamais le lot. Les règles propres à une structured property sont dans test_sp_reader.py."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+import pytest
+
+from dh_healthdcat.model import Severity
+from dh_healthdcat.pipeline import Prepared, Rejected, Unreadable, prepare
+from tests.fixtures.fake_datahub import ASSET_URN, BASE_URI, DATAPRODUCT_URN, build_context
+
+SECOND_URN = "urn:li:dataProduct:second"
+MICROSECONDS = 1_780_000_000_000_000  # au lieu de millisecondes
+
+
+def _prepare(ctx, *urns: str):
+    return list(prepare(ctx, urns or [DATAPRODUCT_URN], base_uri=BASE_URI))
+
+
+def _about(outcome, field: str) -> list[tuple[Severity, str]]:
+    return [(i.severity, i.message) for i in outcome.issues if field in i.datahub_field]
+
+
+@pytest.mark.parametrize("name", ["hdabName", "accessRights"])
+def test_blank_required_field_excludes_the_dataset_with_one_error(name):
+    ctx = build_context()
+    ctx.graph.data_product().set_sp(name, "   ")
+
+    [outcome] = _prepare(ctx)
+
+    assert isinstance(outcome, Rejected)
+    assert _about(outcome, name) == [(Severity.ERROR, "manquant")]
+
+
+def test_blank_description_excludes_the_dataset():
+    ctx = build_context()
+    ctx.graph.data_product().set_description("  ")
+
+    [outcome] = _prepare(ctx)
+
+    assert isinstance(outcome, Rejected)
+    assert (Severity.ERROR, "manquant") in _about(outcome, "dataProductProperties.description")
+
+
+def test_blank_title_makes_the_data_product_unreadable():
+    ctx = build_context()
+    ctx.graph.data_product().set_title("  ")
+
+    [outcome] = _prepare(ctx)
+
+    assert isinstance(outcome, Unreadable)
+
+
+def test_blank_provenance_is_not_exported():
+    ctx = build_context()
+    ctx.graph.data_product().set_sp("provenance", "  ")
+
+    [outcome] = _prepare(ctx)
+
+    assert outcome.dataset.provenance is None
+
+
+def test_blank_asset_texts_fall_back_like_missing_ones():
+    ctx = build_context()
+    asset = ctx.graph.asset()
+    asset.set_title(" ")
+    asset.set_descriptions(ingested="Ressources FHIR", edited="  ")
+    asset.set_sp("distributionFormat", " ")
+
+    [outcome] = _prepare(ctx)
+
+    [distribution] = outcome.dataset.distributions
+    assert distribution.title == "sharing_layer_Patient.ndjson"
+    assert distribution.description == "Ressources FHIR"
+    assert distribution.format_uri is not None
+    assert distribution.format_uri.endswith("/JSON")
+
+
+def test_invalid_timestamp_is_ignored_and_the_batch_goes_on():
+    ctx = build_context()
+    ctx.graph.copy_data_product(SECOND_URN, title="Second")
+    ctx.graph.asset().set_last_modified(MICROSECONDS)
+    ctx.graph.asset().set_created(MICROSECONDS)
+
+    outcomes = _prepare(ctx, DATAPRODUCT_URN, SECOND_URN)
+
+    assert [type(o) for o in outcomes] == [Prepared, Prepared]
+    [distribution] = outcomes[0].dataset.distributions
+    assert (distribution.issued, distribution.modified) == (None, None)
+    warnings = [i for i in outcomes[0].issues if "horodatage" in i.message]
+    assert [(i.rdf_property, i.datahub_field) for i in warnings] == [
+        ("dct:issued", "datasetProperties.created.time"),
+        ("dct:modified", "datasetProperties.lastModified.time"),
+    ]
+    assert {(i.severity, i.dataset_urn) for i in warnings} == {(Severity.WARNING, ASSET_URN)}
+    assert str(MICROSECONDS) in warnings[0].message
+
+
+def test_valid_timestamp_keeps_its_milliseconds():
+    ctx = build_context()
+    ctx.graph.asset().set_last_modified(1_780_000_000_123)
+
+    [outcome] = _prepare(ctx)
+
+    [distribution] = outcome.dataset.distributions
+    assert distribution.modified == datetime(2026, 5, 28, 20, 26, 40, 123_000, tzinfo=UTC)
+
+
+def test_negative_size_is_ignored_with_a_warning():
+    ctx = build_context()
+    ctx.graph.set_size(-5)
+
+    [outcome] = _prepare(ctx)
+
+    [distribution] = outcome.dataset.distributions
+    assert distribution.byte_size is None
+    assert _about(outcome, "datasetProfile.sizeInBytes") == [
+        (Severity.WARNING, "entier positif ou nul attendu, valeur ignorée (-5)")
+    ]
+
+
+def test_blank_glossary_label_falls_back_to_the_term_id():
+    ctx = build_context()
+    ctx.graph.add_glossary_term("urn:li:glossaryTerm:sejour", "  ")
+    ctx.graph.data_product().set_glossary_terms("urn:li:glossaryTerm:sejour")
+
+    [outcome] = _prepare(ctx)
+
+    assert "sejour" in outcome.dataset.keywords

@@ -21,8 +21,13 @@ from dh_healthdcat import sp, sp_definitions
 from dh_healthdcat.mapping.vocabularies import Vocabulary, load, resolve_or_warn
 from dh_healthdcat.model import IssueReport
 from dh_healthdcat.reader import urns
-from dh_healthdcat.reader.addresses import absolute_iri_or_warn, email_or_warn
 from dh_healthdcat.reader.graph import SemitypedEntity
+from dh_healthdcat.reader.values import (
+    absolute_iri_or_warn,
+    count_or_warn,
+    email_or_warn,
+    text_or_none,
+)
 
 _T = TypeVar("_T")
 _TEXT = ("string", "rich_text")
@@ -139,11 +144,19 @@ class SpReader:
         }
 
     def _raw(self, name: str) -> list[str | float]:
+        """Valeurs saisies, sans les textes vides : ils comptent comme absents (#279)."""
+
         aspect = self._entity.get("structuredProperties")
         if aspect is None:
             return []
         urn = urns.structured_property_urn(sp.qualified(name))
-        return [v for a in aspect.properties if a.propertyUrn == urn for v in a.values]
+        return [
+            v
+            for a in aspect.properties
+            if a.propertyUrn == urn
+            for v in a.values
+            if not isinstance(v, str) or text_or_none(v) is not None
+        ]
 
     def _entered_texts(self, name: str) -> tuple[str, ...]:
         """Converties une seule fois : lire le code puis l'URI n'avertit pas deux fois."""
@@ -159,10 +172,8 @@ class SpReader:
     def _integers(self, name: str) -> tuple[int, ...]:
         out: list[int] = []
         for v in self._raw(name):
-            try:
-                number = int(float(v)) if isinstance(v, str) else int(v)
-            except (ValueError, OverflowError):  # OverflowError : infini (#255)
-                self.warn(name, f"valeur non numérique ignorée ({v!r})")
+            number = count_or_warn(v, self.report, **self._cited(name))
+            if number is None:
                 continue
             out.append(number)
             if isinstance(v, str):

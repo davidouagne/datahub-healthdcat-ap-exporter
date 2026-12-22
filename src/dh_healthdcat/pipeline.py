@@ -37,9 +37,9 @@ from dh_healthdcat.emit.hdh_client import HdhClientError, HdhTarget
 from dh_healthdcat.emit.state import PushState
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
-from dh_healthdcat.reader.addresses import is_absolute_iri
 from dh_healthdcat.reader.dataproduct import read_data_product
 from dh_healthdcat.reader.graph import ReadContext
+from dh_healthdcat.reader.values import is_absolute_iri
 from dh_healthdcat.validate.shacl import ShaclResult, validate_graph
 
 

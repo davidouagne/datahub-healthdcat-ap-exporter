@@ -7,13 +7,11 @@ le tag `dcat:sample` (globalTags) — voir `docs/mapping.md`,
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Any
 
 from dh_healthdcat.mapping import vocabularies as v
 from dh_healthdcat.model import Column, Distribution, IssueReport, Table
 from dh_healthdcat.reader import urns
-from dh_healthdcat.reader.addresses import absolute_iri_or_warn
 from dh_healthdcat.reader.graph import (
     ReadContext,
     SemitypedEntity,
@@ -21,12 +19,12 @@ from dh_healthdcat.reader.graph import (
     readable_field_path,
 )
 from dh_healthdcat.reader.props import SpReader
-
-
-def _millis_to_datetime(millis: int | None) -> datetime | None:
-    if not millis:
-        return None
-    return datetime.fromtimestamp(millis / 1000, tz=UTC)
+from dh_healthdcat.reader.values import (
+    absolute_iri_or_warn,
+    count_or_warn,
+    datetime_or_warn,
+    text_or_none,
+)
 
 
 def is_sample_asset(ctx: ReadContext, dataset_urn: str) -> bool:
@@ -55,12 +53,6 @@ def _infer_format_code(dataset_name: str) -> str | None:
     return None
 
 
-def _text(value: str | None) -> str | None:
-    """`value`, ou None si elle est vide ou faite d'espaces."""
-
-    return value if value and value.strip() else None
-
-
 def _edited_descriptions(entity: SemitypedEntity) -> dict[str, str | None]:
     """Descriptions de colonnes saisies dans l'interface DataHub, par `fieldPath`
     exact et première entrée retenue, comme l'interface elle-même (#241)."""
@@ -68,7 +60,7 @@ def _edited_descriptions(entity: SemitypedEntity) -> dict[str, str | None]:
     editable = entity.get("editableSchemaMetadata")
     descriptions: dict[str, str | None] = {}
     for info in editable.editableSchemaFieldInfo if editable else []:
-        descriptions.setdefault(info.fieldPath, _text(info.description))
+        descriptions.setdefault(info.fieldPath, text_or_none(info.description))
     return descriptions
 
 
@@ -76,8 +68,8 @@ def _map_column(field: Any, edited: dict[str, str | None]) -> Column:
     return Column(
         name=field.fieldPath,
         title=readable_field_path(field.fieldPath),
-        description=edited.get(field.fieldPath) or _text(field.description),
-        datatype=field.nativeDataType or "string",
+        description=edited.get(field.fieldPath) or text_or_none(field.description),
+        datatype=text_or_none(field.nativeDataType) or "string",
         is_primary_key=bool(field.isPartOfKey),
     )
 
@@ -102,11 +94,11 @@ def read_distribution(
     # un displayName sans extension et faisait systématiquement échouer la
     # détection de .ndjson/.csv/etc.
     technical_name = urns.dataset_name(dataset_urn)
-    title = dp.name if dp and dp.name else technical_name
+    title = (text_or_none(dp.name) if dp else None) or technical_name
     report = dataset_report.about(dataset_urn, title)
     sps = SpReader(entity, report)
-    description = (editable.description if editable and editable.description else None) or (
-        dp.description if dp else None
+    description = (text_or_none(editable.description) if editable else None) or (
+        text_or_none(dp.description) if dp else None
     )
 
     access_url = sps.iri("accessUrl")
@@ -146,11 +138,29 @@ def read_distribution(
 
     is_sample = is_sample_asset(ctx, dataset_urn)
 
+    issued = datetime_or_warn(
+        dp.created.time if dp and dp.created else None,
+        report,
+        rdf_property="dct:issued",
+        datahub_field="datasetProperties.created.time",
+    )
+    modified = datetime_or_warn(
+        dp.lastModified.time if dp and dp.lastModified else None,
+        report,
+        rdf_property="dct:modified",
+        datahub_field="datasetProperties.lastModified.time",
+    )
+
     # datasetProfile est un aspect timeseries (get_dataset_profile fait un appel
     # séparé de get_entity_semityped). Absence de profil -> byte_size reste
     # None, sans anomalie : la Release 8 n'exige pas dcat:byteSize (#247).
     profile = ctx.get_dataset_profile(dataset_urn)
-    byte_size = profile.sizeInBytes if profile is not None else None
+    byte_size = count_or_warn(
+        profile.sizeInBytes if profile is not None else None,
+        report,
+        rdf_property="dcat:byteSize",
+        datahub_field="datasetProfile.sizeInBytes",
+    )
 
     return Distribution(
         node_id=dataset_urn,
@@ -162,8 +172,8 @@ def read_distribution(
         format_uri=format_uri,
         byte_size=byte_size,
         status_uri=status_uri,
-        issued=_millis_to_datetime(dp.created.time if dp and dp.created else None),
-        modified=_millis_to_datetime(dp.lastModified.time if dp and dp.lastModified else None),
+        issued=issued,
+        modified=modified,
         table=table,
         source_urn=dataset_urn,
         data_products=data_products_of(entity),
