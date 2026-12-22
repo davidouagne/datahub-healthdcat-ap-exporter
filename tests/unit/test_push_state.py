@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import json
 
-from dh_healthdcat.emit.state import PushState
+import pytest
+
+from dh_healthdcat.emit.state import PushState, PushStateError
 
 INSTANCE_A = "https://a.test"
 INSTANCE_B = "https://b.test"
@@ -188,3 +190,80 @@ class TestFlatFormatMigration:
         PushState.open(path, instance=INSTANCE_A, on_warning=warnings.append)
 
         assert warnings == []
+
+
+class TestFailures:
+    """#280 : les échecs du disque et les fichiers inutilisables ont leur propre erreur."""
+
+    def test_record_that_cannot_be_written_raises_a_push_state_error(self, tmp_path):
+        path = tmp_path / "dir" / "state.json"
+        state = PushState.open(path, instance=INSTANCE_A)
+        (tmp_path / "dir").write_text("un fichier à la place du dossier", encoding="utf-8")
+
+        with pytest.raises(PushStateError) as error:
+            state.record("urn:li:dataProduct:a", "hdh-id-1")
+
+        assert str(path) in str(error.value)
+
+    def test_failed_replacement_keeps_the_file_and_leaves_no_temp_file(self, tmp_path, monkeypatch):
+        path = tmp_path / "state.json"
+        state = PushState.open(path, instance=INSTANCE_A)
+        state.record("urn:li:dataProduct:a", "hdh-id-1")
+        before = path.read_bytes()
+
+        def locked(src, dst):
+            raise PermissionError(13, "fichier verrouillé")
+
+        monkeypatch.setattr("os.replace", locked)
+        with pytest.raises(PushStateError, match="verrouillé"):
+            state.record("urn:li:dataProduct:b", "hdh-id-2")
+
+        assert path.read_bytes() == before
+        assert [p.name for p in tmp_path.iterdir()] == ["state.json"]
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            pytest.param(b"", id="vide"),
+            pytest.param(b'{"version": 2, "inst', id="JSON tronqué"),
+            pytest.param(b"\xff\xfe", id="pas de l'UTF-8"),
+            pytest.param(b"[]", id="pas un objet"),
+            pytest.param(b'{"version": 3, "instances": {}}', id="version inconnue"),
+            pytest.param(b'{"version": 2}', id="sans instances"),
+            pytest.param(b'{"version": 2, "instances": []}', id="instances mal formées"),
+            pytest.param(b'{"version": 2, "instances": {"x": 1}}', id="instance mal formée"),
+            pytest.param(b'{"version": 2, "instances": {"x": {"urn": 1}}}', id="id mal formé"),
+            pytest.param(b'{"urn:li:dataProduct:a": {}}', id="format historique mal formé"),
+        ],
+    )
+    def test_unusable_file_is_refused_and_left_untouched(self, tmp_path, content):
+        path = tmp_path / "state.json"
+        path.write_bytes(content)
+
+        with pytest.raises(PushStateError) as error:
+            PushState.open(path, instance=INSTANCE_A)
+
+        assert str(path) in str(error.value)
+        assert path.read_bytes() == content
+
+    def test_directory_in_place_of_the_file_is_refused(self, tmp_path):
+        with pytest.raises(PushStateError):
+            PushState.open(tmp_path, instance=INSTANCE_A)
+
+    def test_id_that_cannot_be_encoded_raises_a_push_state_error(self, tmp_path):
+        state = PushState.open(tmp_path / "state.json", instance=INSTANCE_A)
+
+        with pytest.raises(PushStateError):
+            state.record("urn:li:dataProduct:a", "\ud800")
+
+        assert list(tmp_path.iterdir()) == []
+
+    def test_file_edited_with_a_windows_editor_is_accepted(self, tmp_path):
+        """Certains éditeurs ajoutent une marque BOM, et l'id se corrige à la main."""
+
+        path = tmp_path / "state.json"
+        path.write_text('{"urn:li:dataProduct:a": "hdh-id-1"}', encoding="utf-8-sig")
+
+        state = PushState.open(path, instance=INSTANCE_A)
+
+        assert state.hdh_id_for("urn:li:dataProduct:a") == "hdh-id-1"

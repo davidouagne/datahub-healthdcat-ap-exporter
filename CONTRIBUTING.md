@@ -58,7 +58,7 @@ reader/  →  mapping/  →  validate/  →  emit/
   injecté), pour rester testable hors ligne sans `monkeypatch`.
 - **`pipeline.py`** — orchestre les quatre étapes ci-dessus et produit une
   séquence d'outcomes typés (`Prepared`/`Unreadable`/`Rejected` pour
-  `prepare()`, plus `Pushed`/`Planned`/`PushFailed` pour `push()`) : c'est le
+  `prepare()`, plus `Pushed`/`Planned`/`PushFailed`/`Unrecorded` pour `push()`) : c'est le
   seul seam traversé par `export-file`, `push-hdh` et les tests
   (`tests/unit/test_pipeline.py`, `test_push.py`).
 

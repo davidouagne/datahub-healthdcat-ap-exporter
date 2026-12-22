@@ -8,6 +8,7 @@ sortie du processus."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,6 +26,7 @@ from dh_healthdcat.validate.shacl import ShaclResult, validate_graph
 
 if TYPE_CHECKING:
     from dh_healthdcat.config import Config, Resolved
+    from dh_healthdcat.emit.state import PushState
 
 app = typer.Typer(add_completion=False, help="Exporteur DataHub -> HealthDCAT-AP")
 
@@ -41,6 +43,29 @@ def _echo_shacl_violation(dataset: HealthDataset, shacl: ShaclResult) -> None:
             f'DataProduct "{dataset.title}" : non conforme SHACL', fg=typer.colors.RED, err=True
         )
         typer.echo(shacl.report_text, err=True)
+
+
+def _echo_unrecorded(outcome: pipeline.Unrecorded, *, instance: str) -> None:
+    """Jeu envoyé dont l'id n'est pas enregistré (#280) : le steward doit pouvoir
+    l'ajouter lui-même à l'état de poussée."""
+
+    title = outcome.dataset.title
+    if outcome.action is pipeline.PushAction.CREATED:
+        example = {"version": 2, "instances": {instance: {outcome.urn: outcome.hdh_id}}}
+        lines = [
+            f'ÉCHEC "{title}" : créé au HDH sous l\'id {outcome.hdh_id}, mais {outcome.error}.',
+            "Relancé tel quel, l'envoi le créerait en double. Corrigez d'abord la cause, puis "
+            "ajoutez cet id aux autres dans l'état de poussée :",
+            json.dumps(example, indent=2, ensure_ascii=False),
+        ]
+    else:
+        lines = [
+            f'ÉCHEC "{title}" ({outcome.urn}) : mis à jour au HDH sous l\'id {outcome.hdh_id}, '
+            f"mais {outcome.error}."
+        ]
+    if outcome.not_sent:
+        lines.append(f"Envoi arrêté : {len(outcome.not_sent)} jeu(x) suivant(s) non traité(s).")
+    typer.secho("\n".join(lines), fg=typer.colors.RED, err=True)
 
 
 def _resolve_target_or_exit(
@@ -367,6 +392,70 @@ def validate(
     raise typer.Exit(code=1)
 
 
+def _open_state_or_exit(state_file: Path | None, *, instance: str) -> PushState:
+    from dh_healthdcat.emit import state as state_module
+
+    try:
+        return state_module.PushState.open(
+            state_file or state_module.DEFAULT_STATE_PATH,
+            instance=instance,
+            on_warning=lambda m: typer.secho(m, fg=typer.colors.YELLOW, err=True),
+        )
+    except state_module.PushStateError as exc:
+        typer.secho(
+            f"Aucun jeu envoyé : {exc}. Corrigez ce fichier ou restaurez-en une copie : "
+            "sans lui, les jeux déjà envoyés seraient créés en double.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1) from exc
+
+
+def _echo_push_outcome(outcome: pipeline.PushOutcome, *, instance: str) -> bool:
+    """Affiche le résultat d'un jeu ; False si c'est un échec."""
+
+    if isinstance(outcome, pipeline.Unreadable):
+        typer.secho(f"IGNORÉ {outcome.urn} : {outcome.reason}", fg=typer.colors.RED, err=True)
+        return False
+
+    dataset = outcome.dataset
+    _echo_issues(outcome.issues)
+
+    if isinstance(outcome, pipeline.Rejected):
+        typer.secho(
+            f'IGNORÉ "{dataset.title}" : invalide (voir les erreurs ci-dessus)',
+            fg=typer.colors.RED,
+            err=True,
+        )
+        if not outcome.shacl.conforms:
+            typer.echo(outcome.shacl.report_text, err=True)
+        return False
+
+    if isinstance(outcome, pipeline.Planned):
+        action = (
+            f"PUT (mise à jour de {outcome.existing_id})"
+            if outcome.existing_id
+            else "POST (création)"
+        )
+        typer.echo(
+            f'[dry-run] "{dataset.title}" -> {action} · {outcome.turtle_bytes} octets Turtle'
+        )
+        return True
+
+    if isinstance(outcome, pipeline.PushFailed):
+        typer.secho(f'ÉCHEC "{dataset.title}" : {outcome.error}', fg=typer.colors.RED, err=True)
+        return False
+
+    if isinstance(outcome, pipeline.Unrecorded):
+        _echo_unrecorded(outcome, instance=instance)
+        return False
+
+    # pipeline.Pushed — story 10 : indiquer création vs mise à jour.
+    action_label = "créé" if outcome.action is pipeline.PushAction.CREATED else "mis à jour"
+    typer.echo(f'"{dataset.title}" -> {outcome.hdh_id} ({action_label})')
+    return True
+
+
 @app.command("push-hdh")
 def push_hdh(
     hdh_url: str | None = typer.Option(
@@ -449,7 +538,6 @@ def push_hdh(
 
     import os
 
-    from dh_healthdcat.emit import state as state_module
     from dh_healthdcat.emit.hdh_client import HdhAuthError, HdhClient, HdhClientError
 
     resolved = _resolve_target_or_exit(
@@ -489,55 +577,13 @@ def push_hdh(
         ctx, urn=urn, domain=domain, tag=tag, tag_mode=tag_mode, exclude_tag=exclude_tag
     )
 
-    state_path = state_file or state_module.DEFAULT_STATE_PATH
-    state = state_module.PushState.open(
-        state_path,
-        instance=resolved.url,
-        on_warning=lambda m: typer.secho(m, fg=typer.colors.YELLOW, err=True),
-    )
+    state = _open_state_or_exit(state_file, instance=resolved.url)
     any_failure = False
 
     for outcome in pipeline.push(
         ctx, selected, target=client, state=state, base_uri=resolved_base_uri, dry_run=dry_run
     ):
-        if isinstance(outcome, pipeline.Unreadable):
-            typer.secho(f"IGNORÉ {outcome.urn} : {outcome.reason}", fg=typer.colors.RED, err=True)
-            any_failure = True
-            continue
-
-        dataset = outcome.dataset
-        _echo_issues(outcome.issues)
-
-        if isinstance(outcome, pipeline.Rejected):
-            typer.secho(
-                f'IGNORÉ "{dataset.title}" : invalide (voir les erreurs ci-dessus)',
-                fg=typer.colors.RED,
-                err=True,
-            )
-            if not outcome.shacl.conforms:
-                typer.echo(outcome.shacl.report_text, err=True)
-            any_failure = True
-            continue
-
-        if isinstance(outcome, pipeline.Planned):
-            action = (
-                f"PUT (mise à jour de {outcome.existing_id})"
-                if outcome.existing_id
-                else "POST (création)"
-            )
-            typer.echo(
-                f'[dry-run] "{dataset.title}" -> {action} · {outcome.turtle_bytes} octets Turtle'
-            )
-            continue
-
-        if isinstance(outcome, pipeline.PushFailed):
-            typer.secho(f'ÉCHEC "{dataset.title}" : {outcome.error}', fg=typer.colors.RED, err=True)
-            any_failure = True
-            continue
-
-        # pipeline.Pushed — story 10 : indiquer création vs mise à jour.
-        action_label = "créé" if outcome.action is pipeline.PushAction.CREATED else "mis à jour"
-        typer.echo(f'"{dataset.title}" -> {outcome.hdh_id} ({action_label})')
+        any_failure |= not _echo_push_outcome(outcome, instance=resolved.url)
 
     if any_failure:
         raise typer.Exit(code=1)
