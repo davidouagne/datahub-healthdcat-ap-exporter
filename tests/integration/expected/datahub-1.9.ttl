@@ -16,8 +16,8 @@
     healthdcatap:hasStructuredData true ;
     healthdcatap:hasVariables <tablegroup:0cc5c754-fcdb-537d-a43c-2ee568ba3ef9> ;
     healthdcatap:hdab <hdab:5fdc253d-a384-5f9f-aa59-abc9fc9eabe3> ;
-    healthdcatap:healthCategory <http://healthdataportal.eu/resource/authority/healthcategories/HRAD> ;
-    healthdcatap:healthTheme <http://healthdataportal.eu/resource/authority/health-theme/HEALTH_SYSTEMS> ;
+    healthdcatap:healthCategory <https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/HRAD> ;
+    healthdcatap:healthTheme <https://hdeu-dcat.data.health.europa.eu/resource/authority/health-theme/HEALTH_SYSTEMS> ;
     healthdcatap:numberOfRecords "1000"^^xsd:nonNegativeInteger ;
     dct:accessRights <http://publications.europa.eu/resource/authority/access-right/NON_PUBLIC> ;
     dct:accrualPeriodicity <http://publications.europa.eu/resource/authority/frequency/DAILY> ;

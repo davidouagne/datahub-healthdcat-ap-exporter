@@ -2,8 +2,7 @@
 
 Les fichiers sous `vocab/*.yml` sont soit vendus depuis le HDH, soit (pour
 `LegalBasis`) documentés par nos soins — voir `vocab/README.md` pour le détail
-et les mises en garde (notamment Q1 : `HealthCategories`/`HealthTheme`
-pointent sur un hôte de développement HDH en dur).
+et les mises en garde.
 
 `resolve()` échoue fort sur un code inconnu plutôt que de retomber sur un
 `skos:prefLabel "NA"@en` silencieux comme le fait le HDH à l'ingestion : notre

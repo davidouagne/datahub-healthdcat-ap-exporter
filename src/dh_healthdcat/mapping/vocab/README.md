@@ -18,7 +18,7 @@ Fichiers vendus : `AccessRights`, `ApplicableRegulations`, `Booleans`,
 
 ⚠️ Écarts connus entre ces fichiers vendus et la spec HealthDCAT-AP/DPV
 officielle (namespace `PersonalData.yml`, terme `Death` sans équivalent DPV,
-hôte `HealthCategories`/`HealthTheme` non canonique) : consolidés dans
+hôte `HealthCategories`/`HealthTheme`, corrigé ici) : consolidés dans
 [`docs/research/hdh-healthdcat-ap-gaps.md`](../../../../docs/research/hdh-healthdcat-ap-gaps.md),
 avec la politique appliquée et les corrections faites ou prévues.
 

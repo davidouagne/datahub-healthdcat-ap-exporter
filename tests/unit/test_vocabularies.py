@@ -70,16 +70,60 @@ def test_coding_system_maps_french_nomenclatures_to_ans_smt_uris():
     assert not any("aphp.fr" in uri for uri in v.CODING_SYSTEM.code_to_uri.values())
 
 
-def test_health_category_and_theme_use_semic_authority_host():
-    # Aucun hôte de vocab canonique n'existe encore pour healthCategory /
-    # healthTheme (vocab HealthDCAT-AP non publié). On aligne sur le namespace
-    # SEMIC healthdataportal.eu, comme PublisherType.yml — non déréférençable
-    # pour l'instant, mais un identifiant SEMIC plutôt qu'une IP de dev.
-    assert (
-        v.HEALTH_CATEGORY.resolve("HRAD")
-        == "http://healthdataportal.eu/resource/authority/healthcategories/HRAD"
-    )
-    assert (
-        v.HEALTH_THEME.resolve("health_systems")
-        == "http://healthdataportal.eu/resource/authority/health-theme/HEALTH_SYSTEMS"
-    )
+# Listes de la Release 8, lues le 2026-12-22 dans les fichiers publiés avec le
+# validateur officiel (`catalogue/healthcategories.rdf`, `catalogue/health-theme.rdf`).
+EU_AUTHORITY = "https://hdeu-dcat.data.health.europa.eu/resource/authority"
+EU_HEALTH_CATEGORIES = [
+    "DIOH",
+    "EHCT",
+    "EHRS",
+    "EINS",
+    "EMRD",
+    "HGPD",
+    "HPML",
+    "HRAD",
+    "IDHP",
+    "MRMR",
+    "NRPE",
+    "PGEH",
+    "PHDR",
+    "RMMD",
+    "RPDG",
+    "RQSH",
+    "WELA",
+]
+EU_HEALTH_THEMES = [
+    "ANTIMICROBIAL_CONTROL",
+    "BLOOD_INFECTIONS",
+    "CANCER_DISEASE",
+    "CLIMATE_HEALTH",
+    "EMERGENCY_SETTINGS",
+    "ENTERIC_INFECTIONS",
+    "ENVIRONMENTAL_HEALTH",
+    "HEALTH_PRODUCTS",
+    "HEALTH_SYSTEMS",
+    "IMMUNIZATION_DISEASES",
+    "INJURY_PREVENTION",
+    "LIFECOURSE_HEALTH",
+    "MENTAL_HEALTH",
+    "NONCOMMUNICABLE_DISEASES",
+    "NUTRITION_SECURITY",
+    "REPRODUCTIVE_HEALTH",
+    "RESPIRATORY_DISEASES",
+    "SENSORY_HEALTH",
+    "TROPICAL_DISEASES",
+    "VECTOR_DISEASES",
+]
+
+
+def test_health_categories_resolve_to_the_official_eu_vocabulary():
+    assert {code: v.HEALTH_CATEGORY.resolve(code) for code in v.HEALTH_CATEGORY.code_to_uri} == {
+        code: f"{EU_AUTHORITY}/healthcategories/{code}" for code in EU_HEALTH_CATEGORIES
+    }
+
+
+def test_health_themes_resolve_to_the_official_eu_vocabulary():
+    # Codes DataHub en minuscules, codes européens en majuscules.
+    assert {code: v.HEALTH_THEME.resolve(code) for code in v.HEALTH_THEME.code_to_uri} == {
+        code.lower(): f"{EU_AUTHORITY}/health-theme/{code}" for code in EU_HEALTH_THEMES
+    }
