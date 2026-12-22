@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.7.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.6.0...v0.7.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* `healthdcatap.license` et `healthdcatap.referenceSpecification` ne se saisissent plus sur un asset (Dataset DataHub), seulement sur le DataProduct. Selon sa documentation, DataHub refuse de retirer un type d'entité d'une propriété existante : recréer l'instance DataHub, puis y charger les définitions et les métadonnées. Ne pas supprimer ces propriétés pour les recréer sous le même nom : DataHub le refuse tant que ses index n'ont pas été nettoyés.
+
+### Features
+
+* dire dans chaque anomalie quel champ de quel asset corriger ([2ad3b9a](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/2ad3b9a7ab205c889c39781c07c473965464d6ac)), refs [#262](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/262)
+* émettre la licence sur chaque distribution ([3fe6e4a](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/3fe6e4a077df6ebf3c4015ac9cc82e38a7c2de65)), refs [#261](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/261)
+
+
+### Bug Fixes
+
+* ignorer une valeur numérique infinie au lieu d'échouer ([0f8da5d](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/0f8da5dd8c9ef122511c7ec67bafb09cef22415b)), refs [#255](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/255)
+* réserver license et referenceSpecification au DataProduct ([7a958e9](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/7a958e920a32aba4802e3bb417d4b029f7b1a9e4))
+
 ## [0.6.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.5.0...v0.6.0) (2026-12-22)
 
 
