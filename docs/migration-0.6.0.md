@@ -46,10 +46,14 @@ Garder `essai.log` : il sert aussi au § 5.
 
 ## 2. Appliquer les définitions, en deux `upsert`
 
-DataHub refuse de retirer une valeur autorisée (« Cannot restrict values that were previously
-allowed »), sauf si la définition porte une `version` supérieure à la précédente. Sans elle,
-`datahub properties upsert` s'arrête à `personalData`, et les définitions suivantes du fichier ne
-sont pas mises à jour.
+La 0.6.0 retire `Death` et `Other` de la liste des valeurs possibles de `healthdcatap.personalData`. Or
+DataHub refuse qu'on enlève une valeur d'une liste existante (« Cannot restrict values that were
+previously allowed »). La commande `datahub properties upsert`, qui charge les définitions une par une,
+échoue donc sur cette propriété, et celles qui suivent dans le fichier ne sont pas mises à jour.
+
+DataHub accepte le retrait si la définition porte un numéro de `version`, mais la recherche ne trouve
+alors plus les valeurs de cette propriété. Il faut donc charger le fichier deux fois : avec ce numéro
+pour retirer les valeurs, puis sans lui pour rétablir la recherche.
 
 1. **Générer les définitions**, avec la 0.6.0 :
 
