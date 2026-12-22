@@ -65,7 +65,7 @@ def _read_parent_iri(
             severity=Severity.WARNING,
             dataset_name=title,
             dataset_urn=urn,
-            rdf_property="dcat:qualifiedRelation",
+            rdf_property="dct:relation",
             datahub_field="dataProductProperties.parentDataProduct",
             message=f"URN de DataProduct attendu, parent ignoré ({parent_urn!r})",
         )

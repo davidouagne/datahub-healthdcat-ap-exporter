@@ -452,21 +452,16 @@ def test_asset_that_is_not_a_dataset_outside_the_ports_is_silently_ignored():
 
 
 PARENT_URN = "urn:li:dataProduct:dhhc-parent"
-IANA_UP = URIRef("http://www.iana.org/assignments/relation/up")
 
 
 def _parent_relations(graph, dataset):
-    uri = URIRef(f"dataset:{dataset.dataset_id}")
-    return [
-        (graph.value(rel, DCT.relation), graph.value(rel, DCAT.hadRole))
-        for rel in graph.objects(uri, DCAT.qualifiedRelation)
-    ]
+    return list(graph.objects(URIRef(f"dataset:{dataset.dataset_id}"), DCT.relation))
 
 
-def test_parent_data_product_is_linked_by_qualified_relation():
-    """#146, ADR-0006 §2-4 : l'enfant pointe vers l'IRI stable de son parent
-    direct (son dct:identifier), rôle IANA `up` ; le parent n'a pas à être lu
-    ni sélectionné."""
+def test_parent_data_product_is_linked_by_a_direct_relation():
+    """#146, #222, ADR-0006 §2-4 : l'enfant pointe vers l'IRI stable de son
+    parent direct (son dct:identifier) ; le parent n'a pas à être lu ni
+    sélectionné. La Release 8 refuse une dcat:qualifiedRelation vers une IRI nue."""
 
     ctx = build_context()
     ctx.graph._entities[DATAPRODUCT_URN]["dataProductProperties"].parentDataProduct = PARENT_URN
@@ -475,9 +470,8 @@ def test_parent_data_product_is_linked_by_qualified_relation():
 
     assert dataset.parent_iri == f"{BASE_URI}/dataset/dhhc-parent"
     graph = dataset_to_graph(dataset)
-    assert _parent_relations(graph, dataset) == [
-        (URIRef(f"{BASE_URI}/dataset/dhhc-parent"), IANA_UP)
-    ]
+    assert _parent_relations(graph, dataset) == [URIRef(f"{BASE_URI}/dataset/dhhc-parent")]
+    assert (None, DCAT.qualifiedRelation, None) not in graph
     assert validate_graph(graph).conforms is True
 
 
@@ -518,7 +512,7 @@ def test_parent_that_is_not_a_data_product_urn_is_ignored_with_a_warning():
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     assert dataset.parent_iri is None
-    [warning] = [i for i in dataset.issues if i.rdf_property == "dcat:qualifiedRelation"]
+    [warning] = [i for i in dataset.issues if i.rdf_property == "dct:relation"]
     assert warning.severity is Severity.WARNING
     assert warning.datahub_field == "dataProductProperties.parentDataProduct"
     assert not dataset.has_errors

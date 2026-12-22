@@ -2,6 +2,8 @@
 
 Status: accepted
 
+> **Révisé le 2026-12-22 (#222)** : § 3, le lien vers le parent est un `dct:relation` direct.
+
 Contexte : session de grilling du 2026-10-29 sur
 [#146](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/146) et
 [#147](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/147), à partir de
@@ -33,7 +35,14 @@ réécrit. `dct:relation`, `dct:isPartOf` et `dcat:inSeries` y sont perdus ;
    parent → enfants (il faudrait rechercher les enfants de chaque parent), pas de chaîne
    d'ancêtres (elle se reconstitue de proche en proche).
 
-3. **Forme RDF : relation qualifiée, rôle IANA `up`.**
+3. **Forme RDF : `<enfant> dct:relation <{base_uri}/dataset/{id du parent}>`** (révisé le
+   2026-12-22, #222). La Release 8 exige que la cible d'une `dcat:qualifiedRelation` soit
+   déclarée et décrite comme `Catalog`, `Dataset`, `DataService` ou `DatasetSeries`. Or le
+   parent n'est pas lu, et le décrire comme `Dataset` imposerait toutes les propriétés
+   obligatoires d'un jeu. On perd le rôle `up` et, côté HDH, le lien lui-même
+   (`docs/research/hdh-healthdcat-ap-gaps.md`) : la spec fait foi (ADR-0007 § 5).
+
+   Forme d'origine, **remplacée** : relation qualifiée, rôle IANA `up`.
 
    ```turtle
    <enfant> dcat:qualifiedRelation [
@@ -80,6 +89,7 @@ réécrit. `dct:relation`, `dct:isPartOf` et `dcat:inSeries` y sont perdus ;
 
 - **`dct:isPartOf`** : sens exact, mais absent de la shape `Dataset` et perdu par le HDH.
 - **`dct:relation` direct** : admis par la shape, mais perdu par le HDH et sans rôle.
+  *Retenu depuis le 2026-12-22, voir § 3.*
 - **`dcat:inSeries`** : une série regroupe des éditions d'un même jeu de données, pas une
   taxonomie ; perdu par le HDH.
 - **Rôle IANA `collection`** : désigne la ressource collection d'un élément ; `up` dit
@@ -96,8 +106,8 @@ réécrit. `dct:relation`, `dct:isPartOf` et `dcat:inSeries` y sont perdus ;
 - Les adoptants qui alimentent DataHub par `datahub-yaml-source` ne peuvent déclarer ni
   ports ni parent tant que cet outil ne les modélise pas (`DataProductDoc` : id, name,
   description, assets). L'évolution est suivie sur #146 et #147, pas sur le dépôt frère.
-- Dans le catalogue HDH, le lien vers le parent apparaît comme une relation vers un
-  « service » dont l'URL est celle du parent.
+- Dans le catalogue HDH, le lien vers le parent est perdu depuis #222. Avant, il
+  apparaissait comme une relation vers un « service » dont l'URL est celle du parent.
 - La validation SHACL locale (shape sensibilité) continue de s'appliquer : un Data Product
   dont tous les ports sont des échantillons n'a aucune `dcat:distribution`, signalé comme
   aujourd'hui.
