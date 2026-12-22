@@ -266,5 +266,6 @@ obligatoire pour merger, car il dépend du site de la Commission.
 2. Toute nouvelle correspondance de champ DataHub → HealthDCAT-AP doit être
    reflétée dans `docs/mapping.md`.
 3. Si le changement touche un vocabulaire contrôlé (`mapping/vocab/*.yml`),
-   vérifier la valeur exacte attendue par les shapes SHACL du HDH plutôt que
-   de supposer l'identifiant DPV/DCAT-AP nu (voir `mapping/vocab/README.md`).
+   vérifier la valeur exacte dans la documentation officielle (ADR-0007), puis avec
+   le validateur officiel, plutôt que de supposer l'identifiant DPV/DCAT-AP nu
+   (voir `mapping/vocab/README.md`).
