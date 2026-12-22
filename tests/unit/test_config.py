@@ -474,6 +474,22 @@ class TestResolveBaseUri:
         with pytest.raises(ConfigError, match="--base-uri doit être une URI http"):
             resolve_base_uri(config=None, env={}, cli_base_uri="exemple.fr", cli_profile=None)
 
+    @pytest.mark.parametrize("value", ["https://exa mple.org", "https://x.org/a b", "http://[x"])
+    def test_invalid_iri_is_rejected(self, value):
+        with pytest.raises(ConfigError, match="--base-uri doit être une URI http"):
+            resolve_base_uri(config=None, env={}, cli_base_uri=value, cli_profile=None)
+
+    def test_invalid_port_is_rejected(self):
+        with pytest.raises(ConfigError, match="--base-uri a un port invalide"):
+            resolve_base_uri(
+                config=None, env={}, cli_base_uri="https://x.org:abc", cli_profile=None
+            )
+
+    @pytest.mark.parametrize("value", ["https://x.org/#c", "https://x.org/?a=b", "https://x.org/#"])
+    def test_query_or_fragment_is_rejected(self, value):
+        with pytest.raises(ConfigError, match=r"--base-uri .*`\?` ni `#`"):
+            resolve_base_uri(config=None, env={}, cli_base_uri=value, cli_profile=None)
+
     def test_profile_base_uri_is_validated_at_load(self, tmp_path):
         path = tmp_path / "config.yml"
         path.write_text("profiles:\n  prod:\n    base_uri: data.exemple.fr\n", encoding="utf-8")
