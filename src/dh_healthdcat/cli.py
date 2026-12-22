@@ -189,10 +189,7 @@ def export_file(
     base_uri: str | None = typer.Option(
         None,
         "--base-uri",
-        help=(
-            "URI de base de l'adoptant (dct:identifier, repli dct:conformsTo) ; "
-            "sinon celle du profil"
-        ),
+        help="URI de base de l'adoptant (dct:identifier) ; sinon celle du profil",
     ),
     profile: str | None = typer.Option(
         None,
@@ -417,10 +414,7 @@ def push_hdh(
     base_uri: str | None = typer.Option(
         None,
         "--base-uri",
-        help=(
-            "URI de base de l'adoptant (dct:identifier, repli dct:conformsTo) ; "
-            "sinon celle du profil"
-        ),
+        help="URI de base de l'adoptant (dct:identifier) ; sinon celle du profil",
     ),
     state_file: Path | None = typer.Option(
         None,

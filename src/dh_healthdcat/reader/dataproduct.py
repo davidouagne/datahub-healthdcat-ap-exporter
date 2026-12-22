@@ -11,7 +11,7 @@ G4/P0-6.
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
 from dh_healthdcat import sp
 from dh_healthdcat.mapping import vocabularies as v
@@ -191,16 +191,6 @@ def _doi_to_uri(value: str) -> str:
     return stripped
 
 
-def _as_uri(value: str, base: str) -> str:
-    """Si `value` ressemble déjà à une URI, la renvoie telle quelle ; sinon la
-    forge sous `base` (`<base>/<code>`) pour rester `sh:nodeKind sh:IRI`-
-    compatible (ex. dct:conformsTo attend une IRI, pas un code libre)."""
-
-    if value.startswith(("http://", "https://")) or ":" in value.split("/", 1)[0]:
-        return value
-    return f"{base}/{quote(value, safe='')}"
-
-
 def _absolute_iri_or_warn(
     value: str | None,
     rdf_property: str,
@@ -284,26 +274,6 @@ def _read_spatial(
         except UnknownVocabularyValueError:
             spatial.append(code)
     return spatial
-
-
-def _read_conforms_to(
-    ctx: ReadContext,
-    entity: SemitypedEntity,
-    title: str,
-    urn: str,
-    issues: list[ValidationIssue],
-    base_uri: str,
-) -> list[str]:
-    """dct:conformsTo : code résolu via v.REFERENCE_SPECIFICATION, sinon
-    forgé sous l'URI de base, `<base_uri>/conformsTo/<code>` (OSIRIS & co.)."""
-
-    conforms_to: list[str] = []
-    for code in props.get_strings(ctx, entity, "referenceSpecification", title, urn, issues):
-        try:
-            conforms_to.append(v.REFERENCE_SPECIFICATION.resolve(code))
-        except UnknownVocabularyValueError:
-            conforms_to.append(_as_uri(code, f"{base_uri}/conformsTo"))
-    return conforms_to
 
 
 def _read_period(
@@ -488,7 +458,14 @@ def read_data_product(
     )
 
     spatial = _read_spatial(ctx, entity, title, dataproduct_urn, issues)
-    conforms_to = _read_conforms_to(ctx, entity, title, dataproduct_urn, issues, base_uri)
+    conforms_to = _resolve_many(
+        v.REFERENCE_SPECIFICATION,
+        props.get_strings(ctx, entity, "referenceSpecification", title, dataproduct_urn, issues),
+        title,
+        dataproduct_urn,
+        sp.qualified("referenceSpecification"),
+        issues,
+    )
     license_ = props.get_string(ctx, entity, "license", title, dataproduct_urn, issues)
     is_referenced_by = tuple(
         _doi_to_uri(ref)
@@ -577,7 +554,7 @@ def read_data_product(
         modified=modified,
         temporal=temporal,
         accrual_periodicity=accrual_periodicity,
-        conforms_to=tuple(c for c in conforms_to if c),
+        conforms_to=conforms_to,
         license=license_,
         is_referenced_by=is_referenced_by,
         landing_page=landing_page,

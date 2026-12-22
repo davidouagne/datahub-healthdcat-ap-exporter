@@ -8,6 +8,10 @@ vers de vraies IRI. Sans ce vocab, l'exporteur produit `URIRef("HL7-FHIR-R4")`,
 c'est-à-dire une IRI relative invalide (cf.
 `datahub-data-gov-registry/docs/research/healthdcat-ap-sp-file-audit.md`).
 
+> **Mise à jour du 2026-12-22 (#228, ADR-0007 § 4).** Les URI retenues ici ne sont plus
+> émises : la Release 8 réserve `dct:conformsTo` au vocabulaire européen « Standard ».
+> Un code sans entrée européenne, `OSIRIS` compris, est ignoré avec un WARNING.
+
 Périmètre : `HL7-FHIR-R4`, `OMOP-CDM-5.4`, `HL7v2`. `OSIRIS` **reste hors périmètre**
 et conserve son enveloppe `urn:aphp:conformsTo:OSIRIS` (pas d'URI publique stable).
 

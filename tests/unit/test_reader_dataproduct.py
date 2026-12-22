@@ -48,22 +48,50 @@ def test_read_data_product_end_to_end():
     assert dataset.samples[0].source_urn == SAMPLE_URN
 
 
-def test_reference_specification_codes_resolve_to_canonical_uris_local_fallback_kept():
-    """`healthdcatap.referenceSpecification` : les codes du vocab
-    ReferenceSpecification deviennent leur URI canonique ; un code hors vocab
-    (OSIRIS) retombe silencieusement sur <URI de base>/conformsTo/<code>
-    (ADR-0005 §4)."""
+EU_STANDARD = "https://hdeu-dcat.data.health.europa.eu/resource/authority/standard"
 
+
+@pytest.mark.parametrize(
+    ("value", "standard"),
+    [
+        ("HL7-FHIR-R4", "FHIR"),
+        ("OMOP-CDM-5.4", "OMOP-CDM"),
+        ("HL7v2", "HL7"),
+        (f"{EU_STANDARD}/DICOM", "DICOM"),  # URI européenne saisie telle quelle
+    ],
+)
+def test_reference_specification_resolves_to_the_eu_standard_vocabulary(value, standard):
+    dataset = _read_with_reference_specification(value)
+
+    assert dataset.conforms_to == (f"{EU_STANDARD}/{standard}",)
+    assert not _issues_on(dataset, "healthdcatap.referenceSpecification")
+
+
+@pytest.mark.parametrize(
+    "value", ["MODELE-LOCAL", "http://hl7.org/fhir/4.0.1", f"{EU_STANDARD}/MODELE-LOCAL"]
+)
+def test_reference_specification_outside_the_eu_vocabulary_is_skipped_with_a_warning(value):
+    """#228 : ni repli sur l'URI de base, ni URI libre (ADR-0007 §4)."""
+
+    dataset = _read_with_reference_specification("HL7-FHIR-R4", value)
+
+    assert dataset.conforms_to == (f"{EU_STANDARD}/FHIR",)
+    (issue,) = _issues_on(dataset, "healthdcatap.referenceSpecification")
+    assert issue.severity is Severity.WARNING
+    assert value in issue.message
+    assert "ou une URI du vocabulaire officiel" in issue.message
+
+
+def _read_with_reference_specification(*values: str):
     ctx = build_context()
-    dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
+    for prop in ctx.graph._entities[DATAPRODUCT_URN]["structuredProperties"].properties:
+        if prop.propertyUrn.endswith(".referenceSpecification"):
+            prop.values = list(values)
+    return read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
-    assert dataset.conforms_to == (
-        "http://hl7.org/fhir/4.0.1",
-        f"{BASE_URI}/conformsTo/OSIRIS",
-    )
-    assert not [
-        i for i in dataset.issues if i.datahub_field == "healthdcatap.referenceSpecification"
-    ]
+
+def _issues_on(dataset, datahub_field: str) -> list:
+    return [i for i in dataset.issues if i.datahub_field == datahub_field]
 
 
 EU_CODING_SYSTEM = "https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system"
@@ -115,7 +143,7 @@ def test_coding_systems_take_the_release_8_form(codes, systems, code_values):
     assert set(graph.objects(uri, HEALTHDCATAP.hasCodeValues)) == {
         Literal(text) for text in code_values
     }
-    issues = [i for i in dataset.issues if i.datahub_field == "healthdcatap.coding"]
+    issues = _issues_on(dataset, "healthdcatap.coding")
     assert [i.severity for i in issues] == [Severity.WARNING] * len(code_values)
     # La validation embarquée ne doit pas exclure un export conforme à la Release 8.
     result = validate_graph(graph)

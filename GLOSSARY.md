@@ -30,8 +30,8 @@ _Avoid_: client, utilisateur (ambigu avec la personne qui lance la CLI), établi
 
 **URI de base**:
 L'espace de noms HTTP appartenant à l'adoptant, sous lequel l'exporteur forge les
-identifiants qu'aucun vocabulaire ne fournit (`dct:identifier`, spécifications de
-référence non résolues). Toujours déclarée explicitement, jamais devinée.
+identifiants de ses jeux de données (`dct:identifier`). Toujours déclarée explicitement,
+jamais devinée.
 _Avoid_: base URL, namespace, domaine
 
 **Version DataHub supportée**:

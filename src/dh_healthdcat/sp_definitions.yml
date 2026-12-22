@@ -166,7 +166,7 @@
   entity_types: [dataProduct]
 - name: referenceSpecification
   display_name: "Standard de référence"
-  description: "dct:conformsTo — standard du modèle de données. Codes connus : HL7-FHIR-R4, OMOP-CDM-5.4, HL7v2 ; une URI absolue ou un autre code est aussi accepté (repli local)."
+  description: "dct:conformsTo — standard du modèle de données. Codes connus : HL7-FHIR-R4, OMOP-CDM-5.4, HL7v2 ; une URI du vocabulaire européen « Standard » est aussi acceptée. Toute autre valeur n'est pas exportée."
   type: string
   cardinality: MULTIPLE
   entity_types: [dataset, dataProduct]

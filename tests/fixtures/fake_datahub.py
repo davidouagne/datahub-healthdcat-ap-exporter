@@ -101,8 +101,7 @@ def _entities() -> dict[str, dict]:
                     _sp("healthdcatap.contactPointEmail", "eds-coord@aphp.fr"),
                     _sp("healthdcatap.contactPointUrl", "https://eds.aphp.fr"),
                     _sp("healthdcatap.license", "https://eds.aphp.fr/licence"),
-                    # referenceSpecification : un code du vocab + un code local (OSIRIS)
-                    _sp("healthdcatap.referenceSpecification", "HL7-FHIR-R4", "OSIRIS"),
+                    _sp("healthdcatap.referenceSpecification", "HL7-FHIR-R4"),
                     # isReferencedBy : DOI nu, DOI préfixé "doi:", et URL complète
                     _sp(
                         "healthdcatap.isReferencedBy",

@@ -144,7 +144,7 @@ def build() -> list[MetadataChangeProposalWrapper]:
                 contactPointEmail="eds-coord@example.org",
                 contactPointUrl="https://eds.example.org",
                 license="https://eds.example.org/licence",
-                referenceSpecification=["HL7-FHIR-R4", "OSIRIS"],
+                referenceSpecification="HL7-FHIR-R4",
                 isReferencedBy=["10.1234/abcd.2019", "https://hal.science/hal-04"],
                 numberOfRecords=1000.0,
                 publishingFrequency="DAILY",

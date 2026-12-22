@@ -383,9 +383,6 @@
             "values": [
               {
                 "string": "HL7-FHIR-R4"
-              },
-              {
-                "string": "OSIRIS"
               }
             ]
           },
