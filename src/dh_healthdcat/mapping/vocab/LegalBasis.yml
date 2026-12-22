@@ -1,9 +1,9 @@
 # Vocabulaire d'auteur (dh-healthdcat), pas un fichier HDH vendu.
 #
-# Les clés reprennent EXACTEMENT la forme stockée par
-# `healthdcatap.legalBasis` (assets.yml, kind: STRUCTURED_PROPERTY) :
+# Les clés deviennent les valeurs autorisées de `healthdcatap.legalBasis` dans
+# les définitions générées. Elles ont EXACTEMENT la forme stockée par DataHub :
 # préfixées "eu-gdpr:", pas les identifiants locaux bruts du DPV. Les 12
-# `allowedValues` d'assets.yml correspondent terme à terme à l'extension GDPR
+# clés correspondent terme à terme à l'extension GDPR
 # du DPV (Data Privacy Vocabulary), confirmé le 2026-08-14 par lecture de
 # https://w3id.org/dpv/legal/eu/gdpr (redirige vers
 # https://w3c-cg.github.io/dpv/2.3/legal/eu/gdpr).

@@ -90,8 +90,8 @@ def _warn_undeclared_properties(
 ) -> None:
     """Signale toute structured property assignée sur l'entité mais absente du
     référentiel (`ctx.property_definitions`, chargé une fois via
-    `StructuredProperties.list()` — P0-2). Un cas typique : une propriété
-    renommée ou retirée d'`assets.yml` mais encore assignée sur d'anciens
+    `StructuredProperties.list()` — P0-2). Un cas typique : une définition
+    renommée ou supprimée dans DataHub, mais dont la valeur reste sur d'anciens
     DataProducts — un signe de dérive qu'on veut voir, pas laisser filer en
     silence."""
 
@@ -111,7 +111,7 @@ def _warn_undeclared_properties(
                     datahub_field=qualified_name,
                     message=(
                         "propriété structurée assignée mais absente du référentiel "
-                        "DataHub (assets.yml a-t-il changé ?)"
+                        "DataHub (définition supprimée ou renommée ?)"
                     ),
                 )
             )

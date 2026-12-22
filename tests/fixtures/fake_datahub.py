@@ -23,7 +23,7 @@ BASE_URI = "https://example.org"
 ASSET_URN = "urn:li:dataset:(urn:li:dataPlatform:s3,sharing_layer_Patient.ndjson,PROD)"
 SAMPLE_URN = "urn:li:dataset:(urn:li:dataPlatform:s3,sharing_layer_Patient_sample.ndjson,PROD)"
 
-# Volontairement absente de assets.yml, pour vérifier la détection de dérive
+# Volontairement absente des définitions ci-dessous, pour vérifier la détection de dérive
 # (reader/dataproduct.py::_warn_undeclared_properties).
 UNDECLARED_PROPERTY = "healthdcatap.oldRemovedProperty"
 
@@ -277,7 +277,7 @@ class FakeGraph:
         return _PROFILES.get(entity_urn)
 
 
-# Sous-ensemble des définitions réellement déclarées dans assets.yml — UNDECLARED_PROPERTY
+# Sous-ensemble des définitions canoniques (sp_definitions.yml) — UNDECLARED_PROPERTY
 # est intentionnellement absente.
 _DECLARED_QUALIFIED_NAMES = [
     "healthdcatap.datasetType",
