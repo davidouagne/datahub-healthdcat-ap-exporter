@@ -116,7 +116,7 @@ valide avec la seule `dcat:accessURL`.
 
 ## Vocabulaires (`mapping/vocab/`)
 
-12 fichiers vendus tels quels depuis
+12 fichiers vendus depuis
 `hdh/.../controlled_vocabulary/controled_voc_dicts/` (voir `vocab/README.md`
 pour la liste et la procédure de resynchronisation), plus quatre fichiers
 d'auteur :
@@ -165,6 +165,6 @@ détail exact.
 | `prov:qualifiedAttribution` (dataController/dataProcessor) | Propriétés existantes non reprises, pas d'équivalent HealthDCAT-AP direct | P2 |
 | `dqv:hasQualityAnnotation` | Entités `ASSERTION` (quality-layer) non lues | P2 |
 | `healthdcatap.publishingFrequency` allowedValue `IRREGULAR` | Le vocabulaire HDH `Frequency` attend `IRREG` — écart détecté par `resolve_or_warn` (dégradé en avertissement, pas d'échec) | à corriger dans `assets.yml` |
-| `HealthCategories`/`HealthTheme` (URIs) | Repointées de l'hôte de dév en dur (`13.81.34.152:1101`) vers le namespace SEMIC `http://healthdataportal.eu/resource/authority/...` (issue #6). Aucun hôte canonique publié à ce jour → IRI pas encore déréférençables — voir `docs/research/hdh-healthdcat-ap-gaps.md` | resynchroniser quand l'EC/HDH publiera le vocabulaire officiel |
+| `HealthCategories`/`HealthTheme` (URIs) | Repointées de l'hôte de dév en dur (`13.81.34.152:1101`) vers le namespace SEMIC `http://healthdataportal.eu/resource/authority/...` (issue #6). Vocabulaire officiel publié depuis par la Release 8 (ADR-0007) | #219 |
 | `healthdcatap.retentionPeriod` (ancienne, texte ISO 8601) | Dépréciée au profit de `retentionPeriodStart`/`retentionPeriodEnd`, toujours déclarée dans `assets.yml` mais plus exportée | à retirer une fois la curation terminée |
-| `PersonalData.yml` : mélange `dpv-pd#`/`pd#` + entrée `Death` sans terme DPV correspondant | Écarts confirmés présents à l'identique dans la source HDH (fichier vendu) le 2026-09-18, non corrigés localement (« HDH fait foi » — décision confirmée après un aller-retour sur `Death`, voir #86) — détail dans `docs/research/hdh-healthdcat-ap-gaps.md` | à signaler côté HDH pour resynchronisation |
+| `PersonalData.yml` : mélange `dpv-pd#`/`pd#` + entrée `Death` sans terme DPV correspondant | Écarts confirmés présents à l'identique dans la source HDH (fichier vendu) le 2026-09-18, à corriger ici depuis l'ADR-0007 — détail dans `docs/research/hdh-healthdcat-ap-gaps.md` | #227 |

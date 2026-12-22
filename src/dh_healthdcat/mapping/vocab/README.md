@@ -1,14 +1,15 @@
 # Vocabulaires contrôlés
 
-La plupart des fichiers de ce dossier sont une copie conforme (vendue) des
+La plupart des fichiers de ce dossier sont issus (vendus) des
 dictionnaires de vocabulaire du catalogue HDH :
 
 `hdh/catalogue-de-metadonnees/api/app/tableur_rdf_extractor/controlled_vocabulary/controled_voc_dicts/`
 
 Ils sont dupliqués ici plutôt que référencés par chemin pour que ce dépôt reste
 autonome (pas de dépendance de build sur un autre dépôt AP-HP). **En cas de
-divergence constatée avec le HDH, le HDH fait foi** — resynchroniser ces
-fichiers, pas l'inverse.
+divergence, la documentation officielle fait foi** (HealthDCAT-AP, DPV ; ADR-0007) :
+le fichier est corrigé ici, et la correction consignée. Une resynchronisation avec
+le HDH ne doit pas l'écraser.
 
 Fichiers vendus : `AccessRights`, `ApplicableRegulations`, `Booleans`,
 `DatasetType`, `FileType`, `Frequency`, `HealthCategories`, `HealthTheme`,
@@ -19,9 +20,7 @@ Fichiers vendus : `AccessRights`, `ApplicableRegulations`, `Booleans`,
 officielle (namespace `PersonalData.yml`, terme `Death` sans équivalent DPV,
 hôte `HealthCategories`/`HealthTheme` non canonique) : consolidés dans
 [`docs/research/hdh-healthdcat-ap-gaps.md`](../../../../docs/research/hdh-healthdcat-ap-gaps.md),
-avec la politique appliquée (ne jamais corriger un fichier vendu localement,
-signaler au HDH). Un seul de ces écarts est corrigé ici (le repoint d'hôte
-`HealthCategories`/`HealthTheme`, issue #6, antérieur à cette politique).
+avec la politique appliquée et les corrections faites ou prévues.
 
 Quatre fichiers sont d'auteur (pas vendus du HDH, qui ne publie pas de
 dictionnaire équivalent) :
