@@ -577,3 +577,80 @@ def test_export_file_that_cannot_be_written_is_an_error_without_a_traceback(
     assert isinstance(result.exception, SystemExit)
     assert "Export non écrit" in result.output
     assert list(tmp_path.iterdir()) == []
+
+
+def _push_two(tmp_path, monkeypatch, state_path):
+    """Envoi de deux jeux valides, avec un HDH qui accepte tout."""
+
+    other_urn = "urn:li:dataProduct:autre"
+
+    def context():
+        ctx = build_context()
+        ctx.graph.copy_data_product(other_urn, title="Autre jeu")
+        return ctx
+
+    monkeypatch.setattr(cli_module, "from_env", context)
+    monkeypatch.setattr(HdhClient, "whoami", lambda self: {"role": "data-provider"})
+    created = []
+    monkeypatch.setattr(
+        HdhClient, "create_dataset", lambda self, turtle: created.append(turtle) or "hdh-new-1"
+    )
+    monkeypatch.setattr(HdhClient, "update_dataset", lambda self, original_id, turtle: original_id)
+    args = ["push-hdh", "--base-uri", BASE_URI, "--hdh-url", "https://hdh.test"]
+    args += ["--api-key", "mdc_x", "--config", str(_write_config(tmp_path))]
+    args += ["--urn", DATAPRODUCT_URN, "--urn", other_urn, "--state-file", str(state_path)]
+    return runner.invoke(cli_module.app, args), created
+
+
+def _lock_state(monkeypatch):
+    def locked(src, dst):
+        raise PermissionError(13, "fichier verrouillé")
+
+    monkeypatch.setattr("os.replace", locked)
+
+
+def test_push_hdh_shows_the_id_that_could_not_be_recorded(tmp_path, monkeypatch):
+    _lock_state(monkeypatch)
+
+    result, created = _push_two(tmp_path, monkeypatch, tmp_path / "state.json")
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)  # pas de trace Python
+    assert len(created) == 1
+    # Recopié tel quel, l'exemple affiché est un état de poussée valide.
+    start, end = result.output.index("{\n"), result.output.rindex("}") + 1
+    repaired = tmp_path / "repare.json"
+    repaired.write_text(result.output[start:end], encoding="utf-8")
+    state = PushState.open(repaired, instance="https://hdh.test")
+    assert state.hdh_id_for(DATAPRODUCT_URN) == "hdh-new-1"
+    assert "fichier verrouillé" in result.output
+    assert "double" in result.output
+    assert "1 jeu(x) suivant(s) non traité(s)" in result.output
+
+
+def test_push_hdh_does_not_mention_duplicates_after_an_update(tmp_path, monkeypatch):
+    state_path = tmp_path / "state.json"
+    PushState.open(state_path, instance="https://hdh.test").record(DATAPRODUCT_URN, "id-connu")
+    _lock_state(monkeypatch)
+
+    result, created = _push_two(tmp_path, monkeypatch, state_path)
+
+    assert result.exit_code == 1
+    assert created == []
+    assert "id-connu" in result.output
+    assert DATAPRODUCT_URN in result.output
+    assert "fichier verrouillé" in result.output
+    assert "double" not in result.output
+
+
+def test_push_hdh_refuses_an_unusable_state_before_sending(tmp_path, monkeypatch):
+    state_path = tmp_path / "state.json"
+    state_path.write_text("{tronqué", encoding="utf-8")
+
+    result, created = _push_two(tmp_path, monkeypatch, state_path)
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert created == []
+    assert str(state_path) in result.output
+    assert state_path.read_text(encoding="utf-8") == "{tronqué"

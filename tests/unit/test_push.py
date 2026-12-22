@@ -20,6 +20,7 @@ from dh_healthdcat.pipeline import (
     PushFailed,
     Rejected,
     Unreadable,
+    Unrecorded,
     push,
 )
 from tests.fixtures.fake_datahub import (
@@ -30,6 +31,8 @@ from tests.fixtures.fake_datahub import (
     build_context,
 )
 from tests.fixtures.fake_hdh import InMemoryHdhCatalog
+
+OTHER_URN = "urn:li:dataProduct:autre"
 
 
 def test_new_dataproduct_is_created_and_id_recorded(tmp_path):
@@ -176,9 +179,8 @@ def test_a_creation_with_an_unknown_outcome_only_fails_its_own_dataset(
 ):
     """#269, #274 : page HTML reçue avec un statut 200, ou délai dépassé."""
 
-    other_urn = "urn:li:dataProduct:autre"
     ctx = build_context()
-    ctx.graph.copy_data_product(other_urn, title="Autre jeu")
+    ctx.graph.copy_data_product(OTHER_URN, title="Autre jeu")
     answers = iter([first_answer, lambda: httpx.Response(200, json={"id": "u2"})])
     monkeypatch.setattr(httpx, "post", lambda url, **kw: next(answers)())
     state = PushState.open(tmp_path / "state.json", instance="https://hdh.test")
@@ -186,7 +188,7 @@ def test_a_creation_with_an_unknown_outcome_only_fails_its_own_dataset(
     outcomes = list(
         push(
             ctx,
-            [DATAPRODUCT_URN, other_urn],
+            [DATAPRODUCT_URN, OTHER_URN],
             base_uri=BASE_URI,
             target=HdhClient(base_url="https://hdh.test", api_key="mdc_x"),
             state=state,
@@ -196,4 +198,51 @@ def test_a_creation_with_an_unknown_outcome_only_fails_its_own_dataset(
     assert [type(o) for o in outcomes] == [PushFailed, Pushed]
     assert "peut-être été créé" in outcomes[0].error
     assert state.hdh_id_for(DATAPRODUCT_URN) is None
-    assert state.hdh_id_for(other_urn) == "u2"
+    assert state.hdh_id_for(OTHER_URN) == "u2"
+
+
+def _break_state(tmp_path, *known: tuple[str, str]) -> PushState:
+    """État qui connaît déjà ces ids, mais que le disque refuse maintenant d'écrire."""
+
+    folder = tmp_path / "etat"
+    state = PushState.open(folder / "state.json", instance="https://hdh.test")
+    for urn, hdh_id in known:
+        state.record(urn, hdh_id)
+    if folder.exists():
+        (folder / "state.json").unlink()
+        folder.rmdir()
+    folder.write_text("un fichier à la place du dossier", encoding="utf-8")
+    return state
+
+
+def _push_two(target, state) -> list:
+    ctx = build_context()
+    ctx.graph.copy_data_product(OTHER_URN, title="Autre jeu")
+    urns = [DATAPRODUCT_URN, OTHER_URN]
+    return list(push(ctx, urns, base_uri=BASE_URI, target=target, state=state))
+
+
+def test_unwritable_state_after_a_creation_gives_the_id_and_stops(tmp_path):
+    """#280 : l'id attribué par le HDH ne doit pas se perdre, ni un autre jeu être créé."""
+
+    target = InMemoryHdhCatalog()
+    state = _break_state(tmp_path)
+
+    [outcome] = _push_two(target, state)
+
+    assert isinstance(outcome, Unrecorded)
+    assert (outcome.urn, outcome.action) == (DATAPRODUCT_URN, PushAction.CREATED)
+    assert outcome.hdh_id.startswith("hdh-")
+    assert str(state.path) in outcome.error
+    assert outcome.not_sent == (OTHER_URN,)
+    assert len(target.created) == 1
+
+
+def test_unwritable_state_after_an_update_stops_too(tmp_path):
+    target = InMemoryHdhCatalog()
+
+    [outcome] = _push_two(target, _break_state(tmp_path, (DATAPRODUCT_URN, "id-connu")))
+
+    assert isinstance(outcome, Unrecorded)
+    assert (outcome.action, outcome.hdh_id) == (PushAction.UPDATED, "id-connu")
+    assert target.created == []

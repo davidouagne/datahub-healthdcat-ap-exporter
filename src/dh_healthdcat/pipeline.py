@@ -34,7 +34,7 @@ from enum import StrEnum
 from rdflib import Graph, URIRef
 
 from dh_healthdcat.emit.hdh_client import HdhClientError, HdhTarget
-from dh_healthdcat.emit.state import PushState
+from dh_healthdcat.emit.state import PushState, PushStateError
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
 from dh_healthdcat.reader.dataproduct import read_data_product
@@ -257,7 +257,21 @@ class PushFailed:
     error: str
 
 
-PushOutcome = Pushed | Planned | PushFailed | Unreadable | Rejected
+@dataclass(frozen=True, slots=True)
+class Unrecorded:
+    """Jeu créé ou mis à jour au HDH, mais dont l'id n'a pas pu être enregistré dans
+    `PushState` (#280). Dernier outcome du lot : `not_sent` sont les URN suivants."""
+
+    urn: str
+    dataset: HealthDataset
+    issues: tuple[ValidationIssue, ...]
+    action: PushAction
+    hdh_id: str
+    error: str
+    not_sent: tuple[str, ...]
+
+
+PushOutcome = Pushed | Planned | PushFailed | Unrecorded | Unreadable | Rejected
 
 
 def push(
@@ -272,9 +286,14 @@ def push(
     """Créer ou mettre à jour chaque jeu préparé, puis enregistrer l'id
     aussitôt (persistance immédiate — story 8/12/18). Ne pousse jamais un jeu
     invalide : consomme `prepare(strict=True)`, politique fixée à un seul
-    endroit (`push-hdh` n'expose pas de `--no-strict`, story 9)."""
+    endroit (`push-hdh` n'expose pas de `--no-strict`, story 9).
 
-    for outcome in prepare(ctx, urns, base_uri=base_uri, strict=True):
+    S'arrête au premier id impossible à enregistrer (`Unrecorded`) : continuer
+    créerait d'autres jeux dont l'id serait perdu (#280)."""
+
+    ordered_urns = list(urns)
+    outcomes = prepare(ctx, ordered_urns, base_uri=base_uri, strict=True)
+    for position, outcome in enumerate(outcomes, start=1):  # un outcome par URN, dans l'ordre
         if not isinstance(outcome, Prepared):
             yield outcome
             continue
@@ -305,7 +324,19 @@ def push(
             )
             continue
 
-        state.record(outcome.urn, hdh_id)
+        try:
+            state.record(outcome.urn, hdh_id)
+        except PushStateError as exc:
+            yield Unrecorded(
+                urn=outcome.urn,
+                dataset=outcome.dataset,
+                issues=outcome.issues,
+                action=action,
+                hdh_id=hdh_id,
+                error=str(exc),
+                not_sent=tuple(ordered_urns[position:]),
+            )
+            return
         yield Pushed(
             urn=outcome.urn,
             dataset=outcome.dataset,
