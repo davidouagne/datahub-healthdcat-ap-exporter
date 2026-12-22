@@ -395,6 +395,11 @@ class FakeAsset(_FakeEntity):
     def set_last_modified(self, millis: int) -> None:
         _set(self._properties, lastModified=dh.TimeStampClass(time=millis))
 
+    def set_deprecated(self, deprecated: bool) -> None:
+        """Déprécie l'asset ; False : dépréciation annulée, l'aspect reste présent."""
+
+        self._put(dh.DeprecationClass(deprecated=deprecated, note="", actor=_STAMP.actor))
+
     def clear_sps(self) -> None:
         self._put(dh.StructuredPropertiesClass(properties=[]))
 
