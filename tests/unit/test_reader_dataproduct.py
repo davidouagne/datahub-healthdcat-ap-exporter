@@ -201,6 +201,10 @@ def test_undeclared_structured_property_is_flagged():
     drift_warnings = [i for i in dataset.issues if i.datahub_field == UNDECLARED_PROPERTY]
     assert len(drift_warnings) == 1
     assert drift_warnings[0].severity is Severity.WARNING
+    assert drift_warnings[0].message == (
+        "propriété structurée assignée mais absente du référentiel DataHub "
+        "(définition supprimée ou renommée ?)"
+    )
 
 
 def test_ndjson_format_falls_back_to_json_with_warning():

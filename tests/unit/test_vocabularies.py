@@ -40,7 +40,7 @@ def test_resolve_or_warn_degrades_gracefully():
 
 def test_legal_basis_matches_dpv_gdpr_extension():
     # Clé "eu-gdpr:A9-2-j" : forme exacte stockée par healthdcatap.legalBasis
-    # (assets.yml), pas l'identifiant DPV nu — voir vocab/README.md.
+    # (clés de LegalBasis.yml), pas l'identifiant DPV nu — voir vocab/README.md.
     assert v.LEGAL_BASIS.resolve("eu-gdpr:A9-2-j") == "https://w3id.org/dpv/legal/eu/gdpr#A9-2-j"
 
 

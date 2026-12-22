@@ -3,7 +3,7 @@
 `PrimitivePropertyValue` (le type PDL sur le fil) n'est qu'une union
 `string | double` — une propriété déclarée `number` ou `date` peut donc
 arriver en chaîne (cas avéré sur la SP `numberOfRecords`,
-stocké `"1000000000"` dans dataproduct-layer/assets.yml). Ce module coerce
+stockée `"1000000000"`). Ce module coerce
 selon la *définition* de la propriété (résolue une fois via
 `ReadContext.property_definitions`), pas selon le type Python reçu, et
 journalise un avertissement dans `issues` en cas d'écart (P0-3).
