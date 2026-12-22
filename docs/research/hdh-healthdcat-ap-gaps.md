@@ -45,8 +45,9 @@ européenne #132) : la spec fait foi, pas ce que le Catalogue conserve.
 |---|---|---|---|
 | `dcat:landingPage` | Perdue : lue par le parseur, mais le modèle n'a pas de champ | `app/form/services/rdf_graph_parser.py` (`_parse_dataset_from_graph`) | #145 |
 | `foaf:page` | Perdue : idem | idem | #145 |
-| `dct:relation` (direct), `dct:isPartOf`, `dct:hasPart`, `dcat:inSeries` | Perdues : non lues | idem | non émises (ADR-0006) |
-| `dcat:qualifiedRelation` | Conservée, mais la cible `dct:relation` est réémise comme `dcat:DataService` (`dct:title` et `dcat:endpointURL` = l'IRI cible) ; un rôle hors vocabulaire `RoleQualifiedRelation` (relations IANA) est libellé « NA » | `app/form/serializers/dataset.py` (`to_turtle`) | #146 (ADR-0006) |
+| `dct:relation` (direct) | Perdue : non lue. Le lien vers le DataProduct parent n'apparaît donc plus dans le Catalogue HDH | idem | #222 (ADR-0006) |
+| `dct:isPartOf`, `dct:hasPart`, `dcat:inSeries` | Perdues : non lues | idem | non émises (ADR-0006) |
+| `dcat:qualifiedRelation` | Conservée, mais la cible `dct:relation` est réémise comme `dcat:DataService` (`dct:title` et `dcat:endpointURL` = l'IRI cible) ; un rôle hors vocabulaire `RoleQualifiedRelation` (relations IANA) est libellé « NA » | `app/form/serializers/dataset.py` (`to_turtle`) | non émise depuis #222 (ADR-0006) |
 | `cv:contactPoint` du publisher et du HDAB, `dct:type` et `dct:description` du publisher | Perdus : le parseur lit encore `foaf:homepage`, `foaf:mbox`, `healthdcatap:publisherType`, `healthdcatap:publisherNote` et `healthdcatap:trustedDataHolder` | `app/form/services/rdf_graph_parser.py` (`_parse_dataset_from_graph`) | #222 |
 | `dcat:accessService` d'une distribution | Conservée en partie : seuls `dct:title`, `dcat:endpointURL`, une `dcatap:applicableLegislation` et `dct:publisher` sont gardés. S'il y en a plusieurs, un seul est lu, sans ordre garanti. Sans `dct:title`, il disparaît à la réécriture | `app/form/services/rdf_graph_parser.py` (`_parse_distributions_from_graph`), `app/form/serializers/distribution.py` | non émise (#194) |
 | `dcat:DataService` autonome (avec `dcat:servesDataset`) | Perdu : le parseur ne suit que le dataset, ses distributions et ses échantillons | `app/form/services/rdf_graph_parser.py` | non émis (#194) |
@@ -68,6 +69,8 @@ Vérifié sur le clone `healthdatahub/catalogue-de-metadonnees` au commit `fc514
 - 2026-12-22 (#194) : sort des `dcat:DataService` à l'ingestion HDH.
 - 2026-12-22 (#218, ADR-0007) : la documentation officielle devient la référence ; la
   correction locale d'un fichier vendu est désormais permise.
+- 2026-12-22 (#222) : structure Release 8 ; pertes du publisher, du HDAB et du lien vers le
+  parent relues dans le code du HDH, même commit, sans push réel.
 - 2026-12-22 (#227) : les 73 URI de `PersonalData.yml` comparées une à une au DPV PD v2.3 (pas les libellés).
   L'audit de #85 donnait `pd#` comme cible ; la Release 8 impose `dpv-pd#`.
 

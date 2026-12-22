@@ -153,7 +153,6 @@ def test_cited_resources_declare_the_class_required_by_release_8():
         DCAT.mediaType: DCT.MediaType,
         DCAT.landingPage: FOAF.Document,
         FOAF.page: FOAF.Document,
-        DCAT.hadRole: DCAT.Role,
         DPV.hasLegalBasis: DPV.LegalBasis,
         DPV.hasPersonalData: DPV.PersonalData,
         DCT.type: SKOS.Concept,
@@ -167,8 +166,7 @@ def test_cited_resources_declare_the_class_required_by_release_8():
         }
         assert cited, predicate
         assert all((uri, RDF.type, rdf_class) in graph for uri in cited), predicate
-    # dcat:Role est une sous-classe de skos:Concept : libellé obligatoire aussi.
-    for concept in [*graph.subjects(RDF.type, SKOS.Concept), *graph.subjects(RDF.type, DCAT.Role)]:
+    for concept in graph.subjects(RDF.type, SKOS.Concept):
         assert graph.value(concept, SKOS.prefLabel), concept
     assert validate_graph(graph).conforms
 

@@ -31,7 +31,6 @@ _CITED_CLASSES: dict[URIRef, URIRef] = {
     DCAT.mediaType: DCT.MediaType,
     DCAT.landingPage: FOAF.Document,
     FOAF.page: FOAF.Document,
-    DCAT.hadRole: DCAT.Role,
     DPV.hasLegalBasis: DPV.LegalBasis,
     DPV.hasPersonalData: DPV.PersonalData,
 }
