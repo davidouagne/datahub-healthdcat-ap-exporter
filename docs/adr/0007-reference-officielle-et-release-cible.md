@@ -33,9 +33,14 @@ Deux choix antérieurs expliquent ces refus :
    release cible, sans option de configuration. L'objectif est **0 violation** sur les profils
    `public`, `restricted` et `non-public`. Tout est réexaminé à la sortie de la Release 9 (#223).
 
-4. **Une valeur hors des vocabulaires imposés n'est pas émise.** L'exporteur le signale par un
-   WARNING. Cela vaut pour les codes sans entrée européenne : certaines terminologies
-   françaises (#220), et le repli de `conformsTo` sur l'URI de base (#228).
+4. **Une URI hors des vocabulaires imposés n'est pas émise** : le validateur y voit une
+   violation. L'exporteur le signale par un WARNING.
+   - **Terminologies nationales** (#220) : l'information est gardée en texte dans
+     `healthdcatap:hasCodeValues`, avec le nom et l'URI de l'ANS. CCAM et NABM déclarent en plus
+     la catégorie européenne `PROC-CODES-NAT` dans `hasCodingSystem`. CIP13 et UCD n'ont pas de
+     catégorie équivalente ; `ATC` ou `EMA-SPOR` désigneraient un autre système.
+   - **Spécifications de référence** (#228) : un code sans entrée européenne est ignoré, sans
+     repli sur l'URI de base.
 
 5. **Le validateur officiel est l'arbitre.** La conformité se confirme avec le validateur
    HealthData@EU de la Commission européenne : l'image `isaitb/shacl-validator` et la
