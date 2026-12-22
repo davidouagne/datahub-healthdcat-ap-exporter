@@ -4,9 +4,9 @@ Ce dépôt en est la source de vérité (ADR-0005 §3) : `sp_definitions.yml`,
 embarqué dans le paquet, porte les noms locaux, types, cardinalités et types
 d'entités. `write()` les sérialise au format natif de `datahub properties
 upsert -f`, en ajoutant le préfixe de `sp.py` et en générant les valeurs
-autorisées depuis le vocabulaire nommé : elles ne peuvent pas diverger de ce
-que le reader résout. L'exporteur reste en lecture seule sur DataHub ; c'est
-l'adoptant qui applique le fichier.
+autorisées depuis le vocabulaire nommé, sauf s'il admet aussi des URI : elles
+ne peuvent pas diverger de ce que le reader résout. L'exporteur reste en
+lecture seule sur DataHub ; c'est l'adoptant qui applique le fichier.
 """
 
 from __future__ import annotations
@@ -45,6 +45,11 @@ def definitions() -> tuple[Definition, ...]:
     )
 
 
+@cache
+def by_name() -> dict[str, Definition]:
+    return {definition.name: definition for definition in definitions()}
+
+
 def to_upsert(definition: Definition) -> dict[str, Any]:
     """Une entrée du format `datahub properties upsert`."""
 
@@ -56,8 +61,9 @@ def to_upsert(definition: Definition) -> dict[str, Any]:
         "cardinality": definition.cardinality,
         "entity_types": list(definition.entity_types),
     }
-    if definition.vocabulary is not None:
-        vocabulary = vocabularies.load(definition.vocabulary)
+    vocabulary = vocabularies.load(definition.vocabulary) if definition.vocabulary else None
+    # Un vocabulaire qui admet aussi des URI ne peut pas limiter la saisie à ses codes.
+    if vocabulary is not None and not vocabulary.accepted_uris:
         entry["allowed_values"] = [
             {"value": code, "description": vocabulary.labels_fr[code]}
             if code in vocabulary.labels_fr

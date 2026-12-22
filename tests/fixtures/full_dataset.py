@@ -30,7 +30,7 @@ EXPORT_DIR = Path(__file__).parents[1] / "integration" / "conformance" / "export
 ACCESS_RIGHTS = ("PUBLIC", "RESTRICTED", "NON_PUBLIC")
 
 _LEGISLATION = (
-    v.APPLICABLE_REGULATIONS.resolve("COMMISSION IMPLEMENTING REGULATION (EU) 2023/138"),
+    v.load("ApplicableRegulations").resolve("COMMISSION IMPLEMENTING REGULATION (EU) 2023/138"),
 )
 _CREATED = datetime(2024, 1, 1, tzinfo=UTC)
 _MODIFIED = datetime(2024, 6, 1, tzinfo=UTC)
@@ -85,12 +85,12 @@ def full_dataset(access_right: str) -> HealthDataset:
         dataset_type_label=v.DATASET_TYPE.label("PERSONAL_DATA"),
         access_rights=v.ACCESS_RIGHTS.resolve(access_right),
         applicable_legislation=_LEGISLATION,
-        language=(v.LANGUAGE.resolve("FRA"),),
+        language=(v.load("PublicationsEuropAuthorityLanguage").resolve("FRA"),),
         publisher=Agent(
             name="Établissement exemple",
             homepage="https://example.org",
             mbox="contact@example.org",
-            publisher_type=v.PUBLISHER_TYPE.resolve("Hospital or Healthcare System"),
+            publisher_type=v.load("PublisherType").resolve("Hospital or Healthcare System"),
             publisher_note="Entrepôt de données de santé",
         ),
         creator=Agent("Équipe exemple", "https://equipe.example.org", "equipe@example.org"),
@@ -98,10 +98,10 @@ def full_dataset(access_right: str) -> HealthDataset:
         hdab=Agent("Organisme exemple", "https://hdab.example.org", "hdab@example.org"),
         provenance="Dossier patient informatisé",
         purpose="Recherche",
-        legal_basis=(v.LEGAL_BASIS.resolve("eu-gdpr:A9-2-j"),),
-        personal_data=(v.PERSONAL_DATA.resolve("Age"),),
-        health_category=(v.HEALTH_CATEGORY.resolve("HRAD"),),
-        health_theme=(v.HEALTH_THEME.resolve("health_systems"),),
+        legal_basis=(v.load("LegalBasis").resolve("eu-gdpr:A9-2-j"),),
+        personal_data=(v.load("PersonalData").resolve("Age"),),
+        health_category=(v.load("HealthCategories").resolve("HRAD"),),
+        health_theme=(v.load("HealthTheme").resolve("health_systems"),),
         spatial=(v.COUNTRY.resolve("FRA"),),
         number_of_records=1000,
         number_of_unique_individuals=100,
@@ -114,8 +114,8 @@ def full_dataset(access_right: str) -> HealthDataset:
         issued=date(2024, 1, 15),
         modified=_MODIFIED,
         temporal=PeriodOfTime(date(2015, 1, 1), date(2023, 12, 31), "Période de collecte"),
-        accrual_periodicity=v.FREQUENCY.resolve("DAILY"),
-        conforms_to=(v.REFERENCE_SPECIFICATION.resolve("HL7-FHIR-R4"),),
+        accrual_periodicity=v.load("Frequency").resolve("DAILY"),
+        conforms_to=(v.load("ReferenceSpecification").resolve("HL7-FHIR-R4"),),
         license="https://example.org/licence",
         is_referenced_by=("https://doi.org/10.1234/abcd",),
         landing_page="https://example.org/jeu",

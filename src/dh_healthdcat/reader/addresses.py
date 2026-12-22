@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlsplit
 
-from dh_healthdcat.model import Severity, ValidationIssue
+from dh_healthdcat.model import IssueReport
 
 # Caractères interdits dans une IRIREF (grammaire Turtle), espaces Unicode, et
 # demi-codets isolés, qui n'ont pas de forme UTF-8.
@@ -35,12 +35,10 @@ def is_absolute_iri(value: str) -> bool:
 
 def absolute_iri_or_warn(
     value: str | None,
+    report: IssueReport,
     *,
     rdf_property: str,
     datahub_field: str,
-    dataset_name: str,
-    dataset_urn: str,
-    issues: list[ValidationIssue],
     expected: str = "IRI absolue attendue",
 ) -> str | None:
     """`value` sans espaces autour si c'est une IRI absolue ; sinon None et un
@@ -51,18 +49,12 @@ def absolute_iri_or_warn(
         return None
     if is_absolute_iri(candidate):
         return candidate
-    issues.append(_ignored(expected, value, rdf_property, datahub_field, dataset_name, dataset_urn))
+    report.warn(rdf_property, datahub_field, f"{expected}, valeur ignorée ({value!r})")
     return None
 
 
 def email_or_warn(
-    value: str | None,
-    *,
-    rdf_property: str,
-    datahub_field: str,
-    dataset_name: str,
-    dataset_urn: str,
-    issues: list[ValidationIssue],
+    value: str | None, report: IssueReport, *, rdf_property: str, datahub_field: str
 ) -> str | None:
     """Adresse nue, sans le `mailto:` parfois saisi par erreur ; None et un
     WARNING si la valeur n'a pas la forme d'une adresse."""
@@ -74,27 +66,5 @@ def email_or_warn(
         candidate = candidate[len(_MAILTO) :].strip()
     if _EMAIL.fullmatch(candidate) and is_absolute_iri(_MAILTO + candidate):
         return candidate
-    issues.append(
-        _ignored(
-            "adresse email attendue", value, rdf_property, datahub_field, dataset_name, dataset_urn
-        )
-    )
+    report.warn(rdf_property, datahub_field, f"adresse email attendue, valeur ignorée ({value!r})")
     return None
-
-
-def _ignored(
-    expected: str,
-    value: str | None,
-    rdf_property: str,
-    datahub_field: str,
-    dataset_name: str,
-    dataset_urn: str,
-) -> ValidationIssue:
-    return ValidationIssue(
-        severity=Severity.WARNING,
-        dataset_name=dataset_name,
-        dataset_urn=dataset_urn,
-        rdf_property=rdf_property,
-        datahub_field=datahub_field,
-        message=f"{expected}, valeur ignorée ({value!r})",
-    )

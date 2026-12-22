@@ -37,7 +37,7 @@ def _fully_conformant_dataset() -> HealthDataset:
         name="Assistance Publique - Hopitaux de Paris",
         homepage="https://www.aphp.fr",
         mbox="eds-contact@aphp.fr",
-        publisher_type=v.PUBLISHER_TYPE.resolve("Hospital or Healthcare System"),
+        publisher_type=v.load("PublisherType").resolve("Hospital or Healthcare System"),
         publisher_note="EDS de l'AP-HP",
     )
     cp = ContactPoint(name="Coordination EDS", email="eds-coord@aphp.fr", url="https://eds.aphp.fr")
@@ -60,7 +60,9 @@ def _fully_conformant_dataset() -> HealthDataset:
         rights="Usage restreint EDS",
         license="https://eds.aphp.fr/licence",
         applicable_legislation=(
-            v.APPLICABLE_REGULATIONS.resolve("COMMISSION IMPLEMENTING REGULATION (EU) 2023/138"),
+            v.load("ApplicableRegulations").resolve(
+                "COMMISSION IMPLEMENTING REGULATION (EU) 2023/138"
+            ),
         ),
         source_urn="urn:li:dataset:(urn:li:dataPlatform:s3,sharing_layer_Patient.ndjson,PROD)",
     )
@@ -87,20 +89,22 @@ def _fully_conformant_dataset() -> HealthDataset:
         dataset_type_label=v.DATASET_TYPE.label("PERSONAL_DATA"),
         access_rights=v.ACCESS_RIGHTS.resolve("NON_PUBLIC"),
         applicable_legislation=(
-            v.APPLICABLE_REGULATIONS.resolve("COMMISSION IMPLEMENTING REGULATION (EU) 2023/138"),
+            v.load("ApplicableRegulations").resolve(
+                "COMMISSION IMPLEMENTING REGULATION (EU) 2023/138"
+            ),
         ),
-        language=(v.LANGUAGE.resolve("FRA"),),
+        language=(v.load("PublicationsEuropAuthorityLanguage").resolve("FRA"),),
         publisher=publisher,
         hdab=hdab,
         contact_point=cp,
         provenance="Donnees issues du dossier patient informatise ORBIS.",
         purpose="Recherche et pilotage de l'activite hospitaliere.",
-        health_category=(v.HEALTH_CATEGORY.resolve("HRAD"),),
-        health_theme=(v.HEALTH_THEME.resolve("health_systems"),),
+        health_category=(v.load("HealthCategories").resolve("HRAD"),),
+        health_theme=(v.load("HealthTheme").resolve("health_systems"),),
         spatial=(v.COUNTRY.resolve("FRA"),),
         issued=date(2019, 1, 1),
         modified=datetime(2026, 8, 1),
-        accrual_periodicity=v.FREQUENCY.resolve("DAILY"),
+        accrual_periodicity=v.load("Frequency").resolve("DAILY"),
         number_of_records=1_000_000_000,
         temporal=PeriodOfTime(start_date=date(2019, 1, 1)),
         distributions=(dist,),
@@ -122,10 +126,10 @@ def _with_every_cited_resource() -> HealthDataset:
     (dist,) = dataset.distributions
     return replace(
         dataset,
-        conforms_to=(v.REFERENCE_SPECIFICATION.resolve("HL7-FHIR-R4"),),
+        conforms_to=(v.load("ReferenceSpecification").resolve("HL7-FHIR-R4"),),
         coding_system=(v.CODING_SYSTEM.resolve("SNOMED-CT"),),
-        legal_basis=(v.LEGAL_BASIS.resolve("eu-gdpr:A9-2-j"),),
-        personal_data=(v.PERSONAL_DATA.resolve("Age"),),
+        legal_basis=(v.load("LegalBasis").resolve("eu-gdpr:A9-2-j"),),
+        personal_data=(v.load("PersonalData").resolve("Age"),),
         landing_page="https://eds.aphp.fr/produits/venues",
         pages=("https://wiki.aphp.fr/venues",),
         parent_iri="https://eds.aphp.fr/dataset/parcours",

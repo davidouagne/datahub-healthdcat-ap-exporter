@@ -129,6 +129,33 @@ class ValidationIssue:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class IssueReport:
+    """Où le reader consigne les avertissements d'une entité, DataProduct ou asset,
+    lue pour un jeu. `issues` est la liste du jeu, commune à toutes ses entités."""
+
+    dataset_name: str
+    dataset_urn: str  # l'entité à corriger : le DataProduct, ou un de ses assets
+    issues: list[ValidationIssue]
+
+    def about(self, urn: str) -> IssueReport:
+        """Le même compte rendu, pour une autre entité du jeu."""
+
+        return IssueReport(self.dataset_name, urn, self.issues)
+
+    def warn(self, rdf_property: str, datahub_field: str, message: str) -> None:
+        self.issues.append(
+            ValidationIssue(
+                severity=Severity.WARNING,
+                dataset_name=self.dataset_name,
+                dataset_urn=self.dataset_urn,
+                rdf_property=rdf_property,
+                datahub_field=datahub_field,
+                message=message,
+            )
+        )
+
+
 @dataclass(slots=True)
 class HealthDataset:
     """dcat:Dataset — la racine du graphe HealthDCAT-AP pour un DataProduct.

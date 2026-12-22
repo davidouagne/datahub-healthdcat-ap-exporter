@@ -163,9 +163,9 @@ CASES: dict[tuple[str, str], Case] = {
     ),
 }
 
-# Le reader traduit leurs codes, mais la définition ne nomme pas de vocabulaire, qui
-# limiterait la saisie dans DataHub : une URI y est aussi acceptée.
-TRANSLATED_WITHOUT_A_DECLARED_VOCABULARY = {"referenceSpecification", "spatialCoverage"}
+# Le reader traduit ses codes pays, mais la définition ne nomme pas de vocabulaire, qui
+# limiterait la saisie dans DataHub : toute URI y est aussi acceptée.
+TRANSLATED_WITHOUT_A_DECLARED_VOCABULARY = {"spatialCoverage"}
 
 
 @pytest.fixture(scope="module")
@@ -212,7 +212,8 @@ WITH_VOCABULARY = {d.name: d.vocabulary for d in sp_definitions.definitions() if
 
 @pytest.mark.parametrize("key", [k for k in CASES if k[0] in WITH_VOCABULARY], ids=" sur ".join)
 def test_reader_and_definition_name_the_same_vocabulary(dataset, key):
-    """Le vocabulaire est écrit deux fois, dans le reader et dans sp_definitions.yml."""
+    """`SpReader` suit la définition, mais les SP qui ont leur propre règle, comme
+    `coding`, nomment leur vocabulaire dans le reader."""
 
     case = CASES[key]
     vocabulary = vocabularies.load(WITH_VOCABULARY[key[0]])

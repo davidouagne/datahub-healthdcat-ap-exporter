@@ -1,13 +1,11 @@
-"""Définitions canoniques des SP (#134, ADR-0005 §3) : contrat avec ce que
-le reader lit réellement, format accepté par `datahub properties upsert`, et
-commande `dh-healthdcat properties`."""
+"""Définitions canoniques des SP (#134, ADR-0005 §3) : format accepté par
+`datahub properties upsert`, et commande `dh-healthdcat properties`. Le contrat avec
+le reader est vérifié par test_sp_reader.py et test_sp_to_pivot.py."""
 
 from __future__ import annotations
 
-import functools
 from pathlib import Path
 
-import pytest
 import yaml
 from datahub.api.entities.structuredproperties.structuredproperties import StructuredProperties
 from typer.testing import CliRunner
@@ -15,83 +13,6 @@ from typer.testing import CliRunner
 import dh_healthdcat.cli as cli_module
 from dh_healthdcat import sp, sp_definitions
 from dh_healthdcat.mapping import vocabularies
-from dh_healthdcat.reader import props
-from dh_healthdcat.reader.dataproduct import read_data_product
-from dh_healthdcat.reader.graph import _entity_type
-from tests.fixtures.fake_datahub import BASE_URI, DATAPRODUCT_URN, build_context
-
-# Getter du reader → (types DataHub compatibles, cardinalité attendue).
-GETTERS = {
-    "get_string": ({"string", "rich_text"}, "SINGLE"),
-    "get_strings": ({"string", "rich_text"}, "MULTIPLE"),
-    "get_int": ({"number"}, "SINGLE"),
-    "get_ints": ({"number"}, "MULTIPLE"),
-    "get_date": ({"date"}, "SINGLE"),
-    "get_dates": ({"date"}, "MULTIPLE"),
-}
-# Position du paramètre `dataset_urn` (l'entité lue) : get_string(s) prennent
-# `ctx` en plus.
-_URN_INDEX = {name: 4 if name in ("get_string", "get_strings") else 3 for name in GETTERS}
-
-
-@pytest.fixture(scope="module")
-def reads() -> dict[str, set[tuple[str, str]]]:
-    """SP lues pendant la lecture complète du DataProduct de la fixture :
-    nom local → {(getter, type d'entité)}. Seul l'appel le plus externe compte
-    (`get_string` délègue à `get_strings`)."""
-
-    recorded: dict[str, set[tuple[str, str]]] = {}
-    depth = 0
-    originals = {name: getattr(props, name) for name in GETTERS}
-
-    def spy(getter_name, original):
-        @functools.wraps(original)
-        def wrapper(*args, **kwargs):
-            nonlocal depth
-            if depth == 0:
-                name = args[2] if getter_name in ("get_string", "get_strings") else args[1]
-                urn = args[_URN_INDEX[getter_name]]
-                recorded.setdefault(name, set()).add((getter_name, _entity_type(urn)))
-            depth += 1
-            try:
-                return original(*args, **kwargs)
-            finally:
-                depth -= 1
-
-        return wrapper
-
-    with pytest.MonkeyPatch.context() as mp:
-        for name, original in originals.items():
-            mp.setattr(props, name, spy(name, original))
-        read_data_product(build_context(), DATAPRODUCT_URN, base_uri=BASE_URI)
-    return recorded
-
-
-def _by_name() -> dict[str, sp_definitions.Definition]:
-    return {d.name: d for d in sp_definitions.definitions()}
-
-
-class TestContract:
-    def test_every_read_property_has_a_definition_and_vice_versa(self, reads):
-        assert set(reads) == set(_by_name())
-
-    def test_type_and_cardinality_match_the_getter(self, reads):
-        mismatches = []
-        for name, calls in reads.items():
-            definition = _by_name()[name]
-            for getter, _ in calls:
-                types, cardinality = GETTERS[getter]
-                if definition.type not in types or definition.cardinality != cardinality:
-                    mismatches.append((name, getter, definition.type, definition.cardinality))
-        assert mismatches == []
-
-    def test_entity_types_are_exactly_the_entities_read(self, reads):
-        """Une SP déclarée pour une entité où le reader l'ignore perdrait la
-        valeur saisie, sans avertissement (#258)."""
-
-        declared = {name: set(d.entity_types) for name, d in _by_name().items()}
-        read = {name: {entity_type for _, entity_type in calls} for name, calls in reads.items()}
-        assert declared == read
 
 
 def test_definitions_file_holds_local_names_only():
@@ -125,12 +46,18 @@ class TestUpsertFormat:
                 assert "allowed_values" not in entry, definition.name
                 continue
             vocabulary = vocabularies.load(definition.vocabulary)
+            if vocabulary.accepted_uris:
+                assert "allowed_values" not in entry, definition.name
+                continue
             assert [v["value"] for v in entry["allowed_values"]] == vocabulary.codes
 
     def test_reference_specification_is_not_restricted(self):
         """Le reader accepte aussi les URI du vocabulaire européen, en plus des codes."""
 
-        assert _by_name()["referenceSpecification"].vocabulary is None
+        definition = sp_definitions.by_name()["referenceSpecification"]
+
+        assert definition.vocabulary == "ReferenceSpecification"
+        assert "allowed_values" not in sp_definitions.to_upsert(definition)
 
 
 def test_cli_writes_into_a_directory(tmp_path):
