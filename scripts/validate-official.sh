@@ -3,7 +3,8 @@
 #
 #   scripts/validate-official.sh [fichier.ttl ...]
 #
-# Sans argument, valide les exports de référence de tests/integration/expected/.
+# Sans argument, valide les exports de référence de tests/integration/expected/ et
+# les exports complets de tests/integration/conformance/exports/.
 # Sortie : 0 conforme aux écarts résiduels, 1 écart nouveau ou entrée inutile,
 # 2 défaut du contrôle lui-même.
 #
@@ -19,7 +20,7 @@ image="isaitb/shacl-validator@sha256:81ed09f65e98ad08ca4b3b5a55bcb4818fa4fcd0f40
 startup_timeout=600
 
 case "${1:-}" in
-  -h | --help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h | --help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 esac
 
 fail() { echo "ERREUR DU CONTRÔLE : $*" >&2; exit 2; }

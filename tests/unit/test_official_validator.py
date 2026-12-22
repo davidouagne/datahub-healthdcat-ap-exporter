@@ -157,3 +157,11 @@ def test_rapport_conforme_accepte(monkeypatch: pytest.MonkeyPatch) -> None:
     body = _report().serialize(format="turtle").encode()
     monkeypatch.setattr(ov.urllib.request, "urlopen", lambda *args, **kwargs: io.BytesIO(body))
     assert not ov.violations(ov.request_report("http://validateur", "", "public"))
+
+
+def test_les_trois_profils_sont_valides_par_defaut() -> None:
+    files = ov.default_files()
+    profiles = {ov.select_profile(path.read_text(encoding="utf-8")) for path in files}
+
+    assert profiles == {"public", "restricted", "non-public"}
+    assert {ov.REFERENCE_DIR, ov.COMPLETE_DIR} == {path.parent for path in files}
