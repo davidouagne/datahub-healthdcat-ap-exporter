@@ -2,6 +2,9 @@
 
 Status: accepted
 
+> **Révisé le 2026-12-22 par l'ADR-0007** : § 4, `dct:conformsTo` n'a plus de repli sur l'URI de
+> base ; un code hors du vocabulaire européen n'est pas émis (mise en œuvre : #228).
+
 Contexte : session de grilling du 2026-10-28 sur
 [#125](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/125). Le projet
 vise d'autres **adoptants** que l'AP-HP — d'abord les entrepôts de santé français poussant
