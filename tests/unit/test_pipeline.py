@@ -9,11 +9,15 @@ boucles."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from rdflib import RDF, Graph, URIRef
 
+from dh_healthdcat import pipeline
 from dh_healthdcat.mapping.namespaces import ADMS, DCAT, DCT
 from dh_healthdcat.model import Severity, has_errors
 from dh_healthdcat.pipeline import Prepared, Rejected, Unreadable, prepare
+from dh_healthdcat.reader.dataproduct import read_data_product
 from dh_healthdcat.validate.shacl import validate_graph
 from tests.fixtures.fake_datahub import (
     ALL_DATAPRODUCT_URNS,
@@ -285,3 +289,18 @@ def test_shared_asset_ids_are_stable_across_runs():
         ]
 
     assert distribution_nodes() == distribution_nodes()
+
+
+def test_ill_typed_literal_from_the_mapping_is_rejected(monkeypatch):
+    """#281 : la lecture écarte ces nombres (#279) ; la validation est le dernier filet."""
+
+    def read_unchecked(*args, **kwargs):
+        return replace(read_data_product(*args, **kwargs), number_of_records=-5)
+
+    monkeypatch.setattr(pipeline, "read_data_product", read_unchecked)
+
+    [outcome] = prepare(build_context(), [DATAPRODUCT_URN], base_uri=BASE_URI, strict=True)
+
+    assert isinstance(outcome, Rejected)
+    assert not outcome.shacl.conforms
+    assert "numberOfRecords" in outcome.shacl.report_text
