@@ -1,4 +1,9 @@
-"""Ce que dit un URN DataHub : seul module qui en connaît la forme (#268)."""
+"""Ce que dit un URN DataHub : seul module qui en connaît la forme (#268).
+
+Un id ou un nom peut contenir « : » (`urn:li:dataProduct:cardio:venues`,
+`urn:li:tag:dcat:sample`) : l'id d'un DataProduct est tout ce qui suit le type
+d'entité. Seuls les mots-clés se contentent du dernier segment (`last_segment`).
+"""
 
 from __future__ import annotations
 
@@ -25,6 +30,14 @@ def is_data_product(urn: str) -> bool:
     return urn.startswith(_DATA_PRODUCT)
 
 
+def data_product_id(urn: str) -> str:
+    """`DataProductKey.id` : `urn:li:dataProduct:cardio:venues` → `cardio:venues`."""
+
+    if not is_data_product(urn):
+        raise ValueError(f"URN de DataProduct attendu : {urn!r}")
+    return urn.removeprefix(_DATA_PRODUCT)
+
+
 def is_dataset(urn: str) -> bool:
     return urn.startswith(_DATASET)
 
@@ -43,7 +56,8 @@ def is_sample_tag(urn: str) -> bool:
 
 
 def last_segment(urn: str) -> str:
-    """`urn:li:tag:aphp:access` → `access`."""
+    """Mot-clé tiré d'un tag ou d'un terme : `urn:li:tag:aphp:access` → `access`.
+    N'identifie rien : deux URN différents peuvent avoir le même."""
 
     return urn.rsplit(":", 1)[-1]
 

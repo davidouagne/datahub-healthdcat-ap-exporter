@@ -30,7 +30,7 @@ def _stable_iri(base_uri: str, dataproduct_urn: str) -> str:
     """IRI stable d'un DataProduct, `{base_uri}/dataset/{id}` : son
     dct:identifier, et la cible des liens vers lui (ADR-0006 §4)."""
 
-    return f"{base_uri}/dataset/{urns.last_segment(dataproduct_urn)}"
+    return f"{base_uri}/dataset/{urns.data_product_id(dataproduct_urn)}"
 
 
 def _read_parent_iri(dp: Any, base_uri: str, report: IssueReport) -> str | None:
@@ -253,7 +253,7 @@ def read_data_product(
             "— DataProduct invalide ou introuvable"
         )
 
-    dataset_id = urns.last_segment(dataproduct_urn)
+    dataset_id = urns.data_product_id(dataproduct_urn)
     title = dp.name
     description = dp.description or ""
     report = IssueReport(title, dataproduct_urn, [])

@@ -8,13 +8,15 @@ jusqu'ici jamais exercés par la suite (issue #79)."""
 
 from __future__ import annotations
 
-from rdflib import Graph
+from rdflib import RDF, Graph
 from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
 from dh_healthdcat.emit.hdh_client import HdhClient, HdhClientError
 from dh_healthdcat.emit.state import PushState
+from dh_healthdcat.mapping.namespaces import DCAT, DCT
 from dh_healthdcat.reader.graph import ReadContext
+from dh_healthdcat.validate.shacl import validate_graph
 from tests.fixtures.fake_datahub import (
     BASE_URI,
     DATAPRODUCT_URN,
@@ -51,6 +53,54 @@ def test_export_file_writes_a_valid_dataproduct(tmp_path, monkeypatch):
     graph = Graph().parse(str(output), format="turtle")
     assert len(graph) > 0
     assert "Écrit" in result.output
+
+
+CARDIO_URN = "urn:li:dataProduct:cardio:venues"
+ONCO_URN = "urn:li:dataProduct:onco:venues"
+
+
+def _export_cardio_and_onco(output, monkeypatch, *options: str):
+    """Deux DataProducts dont les ids ne diffèrent que devant le « : » (#268)."""
+
+    ctx = build_context()
+    ctx.graph.copy_data_product(CARDIO_URN, title="Cardiologie")
+    ctx.graph.copy_data_product(ONCO_URN, title="Oncologie")
+    monkeypatch.setattr(cli_module, "from_env", lambda: ctx)
+    args = ["export-file", "--base-uri", BASE_URI, "--output", str(output), *options]
+    result = runner.invoke(cli_module.app, [*args, "--urn", CARDIO_URN, "--urn", ONCO_URN])
+    assert result.exit_code == 0, result.output
+
+
+def _title_by_identifier(graph: Graph) -> dict[str, str]:
+    return {
+        str(graph.value(node, DCT.identifier)): str(graph.value(node, DCT.title))
+        for node in graph.subjects(RDF.type, DCAT.Dataset)
+    }
+
+
+BOTH_DATASETS = {
+    "https://example.org/dataset/cardio:venues": "Cardiologie",
+    "https://example.org/dataset/onco:venues": "Oncologie",
+}
+
+
+def test_ids_that_differ_before_a_colon_stay_distinct_in_one_file(tmp_path, monkeypatch):
+    output = tmp_path / "out.ttl"
+
+    _export_cardio_and_onco(output, monkeypatch)
+
+    graph = Graph().parse(str(output), format="turtle")
+    assert _title_by_identifier(graph) == BOTH_DATASETS
+    assert validate_graph(graph).conforms is True
+
+
+def test_ids_that_differ_before_a_colon_get_their_own_file(tmp_path, monkeypatch):
+    _export_cardio_and_onco(tmp_path, monkeypatch, "--split-per-dataset")
+
+    files = list(tmp_path.glob("*.ttl"))
+    assert len(files) == 2
+    graphs = [Graph().parse(str(file), format="turtle") for file in files]
+    assert _title_by_identifier(graphs[0]) | _title_by_identifier(graphs[1]) == BOTH_DATASETS
 
 
 def test_export_file_default_selection_mixes_outcomes_and_exits_1(tmp_path, monkeypatch):
