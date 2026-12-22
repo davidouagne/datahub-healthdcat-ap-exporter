@@ -40,23 +40,22 @@ def is_sample_asset(ctx: ReadContext, dataset_urn: str) -> bool:
     return any(t.tag == SAMPLE_TAG_URN for t in tags.tags)
 
 
-def _infer_format_code(dataset_name: str) -> str:
+def _infer_format_code(dataset_name: str) -> str | None:
     """Dérive un code FileType à partir de l'extension du nom d'asset quand
-    la SP `distributionFormat` n'est pas renseignée."""
+    la SP `distributionFormat` n'est pas renseignée. None si elle n'est pas connue,
+    par exemple pour une table : le vocabulaire européen n'a pas de code « autre » (#251)."""
 
     lowered = dataset_name.lower()
     for suffix, code in (
-        (".ndjson", None),
+        (".ndjson", v.FILE_TYPE_NDJSON_FALLBACK),  # NDJSON absent du vocabulaire
         (".json", "JSON"),
         (".csv", "CSV"),
         (".parquet", "PARQUET"),
         (".xml", "XML"),
     ):
         if lowered.endswith(suffix):
-            if code is None:
-                return v.FILE_TYPE_NDJSON_FALLBACK  # NDJSON absent du vocabulaire HDH
             return code
-    return "Other"  # clé exacte du vocabulaire FileType du HDH (pas "OTHER")
+    return None
 
 
 def _text(value: str | None) -> str | None:
@@ -150,7 +149,7 @@ def read_distribution(
     )
     if not format_code:
         format_code = _infer_format_code(technical_name)
-        if format_code == v.FILE_TYPE_NDJSON_FALLBACK:
+        if technical_name.lower().endswith(".ndjson"):
             issues.append(
                 ValidationIssue(
                     severity=Severity.WARNING,
@@ -165,14 +164,14 @@ def read_distribution(
                 )
             )
     # resolve_or_warn plutôt que .resolve() : un code FileType invalide ne doit
-    # pas faire planter tout l'export (P0-6) — trouvé en pratique via un bug de
-    # casse ("OTHER" vs "Other") qui crashait ici avant ce garde-fou.
+    # pas faire planter tout l'export (P0-6). Sans format, mapping/distribution.py
+    # signale l'absence de dct:format, pour une dcat:distribution seulement.
     format_uri = resolve_or_warn(
         v.FILE_TYPE,
         format_code,
         dataset_name=parent_dataset_name,
         dataset_urn=dataset_urn,
-        datahub_field=sp.qualified("distributionFormat"),
+        datahub_field=f"{sp.qualified('distributionFormat')} (Dataset {title})",
         issues=issues,
     )
 

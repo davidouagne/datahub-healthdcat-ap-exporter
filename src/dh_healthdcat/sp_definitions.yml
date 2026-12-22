@@ -187,7 +187,7 @@
   entity_types: [dataset]
 - name: distributionFormat
   display_name: "Format de la distribution"
-  description: "dct:format — vocabulaire EU Publications Office file-type. Facultatif : à défaut, déduit de l'extension du nom technique de l'asset. NDJSON n'existe pas dans ce vocabulaire : choisir JSON."
+  description: "dct:format — vocabulaire EU Publications Office file-type. Facultatif : à défaut, déduit de l'extension du nom technique de l'asset, si elle est connue. NDJSON n'existe pas dans ce vocabulaire : choisir JSON."
   type: string
   cardinality: SINGLE
   entity_types: [dataset]

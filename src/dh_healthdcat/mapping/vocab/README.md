@@ -17,7 +17,8 @@ Fichiers vendus : `AccessRights`, `ApplicableRegulations`, `DatasetType`,
 `PublicationsEuropAuthorityLanguage`, `PublisherType`.
 
 ⚠️ Les écarts connus entre ces fichiers vendus et la documentation officielle
-(`PersonalData`, `HealthCategories`, `HealthTheme`, `DatasetType`, `PublisherType`) et
+(`PersonalData`, `HealthCategories`, `HealthTheme`, `DatasetType`, `PublisherType`,
+`FileType`) et
 leurs corrections sont consignés dans
 [`docs/research/hdh-healthdcat-ap-gaps.md`](../../../../docs/research/hdh-healthdcat-ap-gaps.md),
 avec la politique appliquée.
