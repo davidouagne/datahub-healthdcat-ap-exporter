@@ -147,7 +147,7 @@ def _warn_assets_shared_outside_selection(
     de la sélection reste signalé par `_warn_shared_assets`, une seule fois."""
 
     reported: set[tuple[str, str]] = set()
-    for distribution in (*dataset.distributions, *dataset.samples):
+    for distribution in (*dataset.distributions, *dataset.exported_samples):
         asset = distribution.source_urn
         for other in distribution.data_products:
             if other == dataset.source_urn or other in selection or (asset, other) in reported:
@@ -172,7 +172,7 @@ def _warn_shared_assets(dataset: HealthDataset, first_owner: dict[str, tuple[str
     que la même donnée est décrite deux fois, éventuellement avec des licences
     héritées différentes."""
 
-    for distribution in (*dataset.distributions, *dataset.samples):
+    for distribution in (*dataset.distributions, *dataset.exported_samples):
         asset = distribution.source_urn
         if not asset:
             continue

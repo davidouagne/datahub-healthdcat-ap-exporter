@@ -124,7 +124,7 @@ def read_hdab(
     dataset_urn: str,
     issues: list[ValidationIssue],
 ) -> Agent | None:
-    """healthdcatap:hdab → :HealthAgent_Shape (email ou page web obligatoire)."""
+    """healthdcatap:hdab → :HealthAgent_Shape (email ou page web exigé)."""
 
     return _read_base_agent(ctx, entity, dataset_name, dataset_urn, issues, prefix="hdab")
 
@@ -136,14 +136,13 @@ def read_contact_point(
     dataset_urn: str,
     issues: list[ValidationIssue],
 ) -> ContactPoint | None:
-    """dcat:contactPoint — point de contact opérationnel, distinct du publisher."""
+    """dcat:contactPoint — point de contact opérationnel, distinct du publisher.
+    Sans nom, il prend celui du jeu ; None si aucune valeur utilisable."""
 
     name = props.get_string(ctx, entity, "contactPointName", dataset_name, dataset_urn, issues)
     raw_email = props.get_string(
         ctx, entity, "contactPointEmail", dataset_name, dataset_urn, issues
     )
-    if not name and not raw_email:
-        return None
     email = email_or_warn(
         raw_email,
         rdf_property="vcard:hasEmail",
@@ -160,4 +159,6 @@ def read_contact_point(
         dataset_urn=dataset_urn,
         issues=issues,
     )
+    if not (name or email or url):
+        return None
     return ContactPoint(name=name or dataset_name, email=email, url=url)

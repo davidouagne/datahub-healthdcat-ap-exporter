@@ -8,16 +8,15 @@ Règles de la Release 8 (`shapes/*-shapes.ttl`, publiées avec le validateur off
   cv:email (littéral) ou une cv:contactPage (IRI).
 - dct:publisher : + dct:type (vocabulaire européen) et dct:description ≤1, facultatifs.
 - `:Kind_Shape` (tout vcard:Kind, dcat:contactPoint) : vcard:hasURL et vcard:hasEmail
-  en IRI (forme `<mailto:...>`, pas un littéral). La Release 8 exige l'un des deux ;
-  l'exporteur exige encore les deux, comme le HDH.
+  en IRI (forme `<mailto:...>`, pas un littéral), au moins l'un des deux.
 - dct:PeriodOfTime : dcat:startDate / dcat:endDate ≤1, typés date/dateTime.
 
 `dct:creator` n'a pas de contrainte au-delà du nom : son site et son email, s'ils
 sont renseignés, restent en foaf:homepage et foaf:mbox.
 
-Chaque fonction `add_*` accumule dans `issues` (en place) une `ValidationIssue`
-de sévérité ERROR pour tout champ obligatoire absent, avec le nom de la
-propriété DataHub à corriger — c'est le mécanisme derrière G4/P0-6.
+Un élément incomplet est une violation. S'il n'est pas exigé, il est donc omis avec un
+WARNING ; s'il est exigé (hdab, ou contactPoint d'un jeu `NON_PUBLIC`), il est émis avec
+une ERROR. Les deux nomment la propriété DataHub à corriger (#247, G4/P0-6).
 """
 
 from __future__ import annotations
@@ -28,32 +27,22 @@ from rdflib.namespace import RDFS
 from dh_healthdcat import sp
 from dh_healthdcat.mapping.namespaces import CV, DCAT, DCT, FOAF, HEALTHDCATAP, VCARD
 from dh_healthdcat.mapping.nodes import node_uri
-from dh_healthdcat.model import (
-    Agent,
-    ContactPoint,
-    PeriodOfTime,
-    Severity,
-    ValidationIssue,
-)
+from dh_healthdcat.mapping.requirements import report_missing, report_omitted
+from dh_healthdcat.model import Agent, ContactPoint, PeriodOfTime, ValidationIssue
+
+CONTACT_POINT_FIELDS = f"{sp.qualified('contactPointEmail')} ou {sp.qualified('contactPointUrl')}"
 
 
-def _missing(
-    issues: list[ValidationIssue],
-    dataset_name: str,
-    dataset_urn: str,
-    rdf_property: str,
-    datahub_field: str,
-) -> None:
-    issues.append(
-        ValidationIssue(
-            severity=Severity.ERROR,
-            dataset_name=dataset_name,
-            dataset_urn=dataset_urn,
-            rdf_property=rdf_property,
-            datahub_field=datahub_field,
-            message="manquant",
-        )
-    )
+def _name_field(role: str) -> str:
+    return sp.qualified(f"{role}Name")
+
+
+def _contact_fields(role: str) -> str:
+    return f"{sp.qualified(f'{role}Email')} ou {sp.qualified(f'{role}Homepage')}"
+
+
+def _has_contact(agent: Agent) -> bool:
+    return bool(agent.mbox or agent.homepage)
 
 
 def add_publisher(
@@ -63,8 +52,16 @@ def add_publisher(
     dataset_urn: str,
     dataset_name: str,
     issues: list[ValidationIssue],
-) -> URIRef:
-    """dct:publisher → :HealthPublisherAgent_Shape. Retourne le nœud créé."""
+) -> URIRef | None:
+    """dct:publisher → :HealthPublisherAgent_Shape. Retourne le nœud créé, ou None si
+    le publisher est incomplet, donc omis."""
+
+    to_fill = [] if agent.name else [_name_field("publisher")]
+    if not _has_contact(agent):
+        to_fill.append(_contact_fields("publisher"))
+    if to_fill:
+        report_omitted(issues, dataset_name, dataset_urn, "dct:publisher", " et ".join(to_fill))
+        return None
 
     node = node_uri("publisher", dataset_urn)
     graph.add((dataset_uri, DCT.publisher, node))
@@ -86,8 +83,13 @@ def add_creator(
     dataset_urn: str,
     dataset_name: str,
     issues: list[ValidationIssue],
-) -> URIRef:
-    """dct:creator → foaf:Agent (:Agent_Shape uniquement, pas de contrainte santé)."""
+) -> URIRef | None:
+    """dct:creator → foaf:Agent (:Agent_Shape uniquement, pas de contrainte santé).
+    Retourne None si son nom manque : il est alors omis."""
+
+    if not agent.name:
+        report_omitted(issues, dataset_name, dataset_urn, "dct:creator", _name_field("creator"))
+        return None
 
     node = node_uri("creator", dataset_urn)
     graph.add((dataset_uri, DCT.creator, node))
@@ -107,7 +109,7 @@ def add_hdab(
     dataset_name: str,
     issues: list[ValidationIssue],
 ) -> URIRef:
-    """healthdcatap:hdab → :HealthAgent_Shape (cv:contactPoint obligatoire)."""
+    """healthdcatap:hdab → :HealthAgent_Shape (cv:contactPoint exigé)."""
 
     node = node_uri("hdab", dataset_urn)
     graph.add((dataset_uri, HEALTHDCATAP.hdab, node))
@@ -130,7 +132,7 @@ def _add_named_agent(
     if agent.name:
         graph.add((node, FOAF.name, Literal(agent.name)))
     else:
-        _missing(issues, dataset_name, dataset_urn, "foaf:name", sp.qualified(f"{role}Name"))
+        report_missing(issues, dataset_name, dataset_urn, "foaf:name", _name_field(role))
 
 
 def _add_agent_contact(
@@ -145,14 +147,8 @@ def _add_agent_contact(
 ) -> None:
     """cv:contactPoint → cv:ContactPoint : un email ou une page web suffit."""
 
-    if not (agent.mbox or agent.homepage):
-        _missing(
-            issues,
-            dataset_name,
-            dataset_urn,
-            "cv:contactPoint",
-            f"{sp.qualified(f'{role}Email')} ou {sp.qualified(f'{role}Homepage')}",
-        )
+    if not _has_contact(agent):
+        report_missing(issues, dataset_name, dataset_urn, "cv:contactPoint", _contact_fields(role))
         return
     contact = node_uri("contactPoint", dataset_urn, role)
     graph.add((node, CV.contactPoint, contact))
@@ -170,8 +166,25 @@ def add_contact_point(
     dataset_urn: str,
     dataset_name: str,
     issues: list[ValidationIssue],
-) -> URIRef:
-    """dcat:contactPoint → vcard:Kind (hasURL et hasEmail, en IRI, exigés ici)."""
+    *,
+    required: bool,
+) -> URIRef | None:
+    """dcat:contactPoint → vcard:Kind, avec hasEmail, hasURL ou les deux, en IRI.
+    Sans aucun des deux, il est omis (None), sauf s'il est exigé (`required`)."""
+
+    if not (cp.email or cp.url):
+        if not required:
+            report_omitted(
+                issues, dataset_name, dataset_urn, "dcat:contactPoint", CONTACT_POINT_FIELDS
+            )
+            return None
+        report_missing(
+            issues,
+            dataset_name,
+            dataset_urn,
+            "vcard:hasEmail ou vcard:hasURL",
+            CONTACT_POINT_FIELDS,
+        )
 
     node = node_uri("contact", dataset_urn)
     graph.add((dataset_uri, DCAT.contactPoint, node))
@@ -179,14 +192,8 @@ def add_contact_point(
     graph.add((node, VCARD.fn, Literal(cp.name)))
     if cp.email:
         graph.add((node, VCARD.hasEmail, URIRef(f"mailto:{cp.email}")))
-    else:
-        _missing(
-            issues, dataset_name, dataset_urn, "vcard:hasEmail", sp.qualified("contactPointEmail")
-        )
     if cp.url:
         graph.add((node, VCARD.hasURL, URIRef(cp.url)))
-    else:
-        _missing(issues, dataset_name, dataset_urn, "vcard:hasURL", sp.qualified("contactPointUrl"))
     return node
 
 

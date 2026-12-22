@@ -232,10 +232,9 @@ def test_byte_size_read_from_dataset_profile_yields_full_conformance():
     assert result.conforms, result.report_text
 
 
-def test_missing_dataset_profile_still_reported_as_byte_size_error():
-    """Sans profil (SAMPLE_URN, ou tout dataset jamais profilé), la
-    distribution reste sans dcat:byteSize et mapping/distribution.py le
-    signale — inchangé par la lecture de datasetProfile."""
+def test_missing_dataset_profile_is_not_an_issue():
+    """Sans profil (SAMPLE_URN, ou tout dataset jamais profilé), dcat:byteSize est
+    simplement absent : la Release 8 ne l'exige pas (#247)."""
 
     ctx = build_context()
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
@@ -245,11 +244,7 @@ def test_missing_dataset_profile_still_reported_as_byte_size_error():
     assert sample.byte_size is None  # cohérent : pas de profil dans la fixture pour SAMPLE_URN
 
     dataset_to_graph(dataset)
-    # adms:sample n'exige pas dcat:byteSize : aucune ERREUR pour autant.
-    sample_errors = [
-        i for i in dataset.issues if i.dataset_urn == SAMPLE_URN and i.severity is Severity.ERROR
-    ]
-    assert sample_errors == []
+    assert "dcat:byteSize" not in {i.rdf_property for i in dataset.issues}
 
 
 def _set_asset_last_modified(ctx, urn: str, millis: int) -> None:

@@ -2,9 +2,7 @@
 
 Un asset devient un `adms:sample` plutôt qu'un `dcat:distribution` s'il porte
 le tag `dcat:sample` (globalTags) — convention Phase 0, voir
-`docs/mapping.md` §5.5. Sans ce tag, c'est une `dcat:distribution` normale,
-avec les exigences plus strictes que cela implique (byteSize, format, rights —
-voir mapping/distribution.py).
+`docs/mapping.md` §5.5. Sans ce tag, c'est une `dcat:distribution` normale.
 """
 
 from __future__ import annotations
@@ -207,8 +205,7 @@ def read_distribution(
 
     # datasetProfile est un aspect timeseries (get_dataset_profile fait un appel
     # séparé de get_entity_semityped). Absence de profil -> byte_size reste
-    # None ; mapping/distribution.py lève l'ERROR "dcat:byteSize manquant"
-    # pour les dcat:distribution (pas les adms:sample) — pas la peine de dupliquer le signal ici.
+    # None, sans anomalie : la Release 8 n'exige pas dcat:byteSize (#247).
     profile = ctx.get_dataset_profile(dataset_urn)
     byte_size = profile.sizeInBytes if profile is not None else None
 

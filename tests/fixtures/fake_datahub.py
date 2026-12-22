@@ -34,8 +34,8 @@ UNREADABLE_DATAPRODUCT_URN = "urn:li:dataProduct:unreadable"
 
 # Lisible mais non conforme SHACL : dataProductProperties minimal (nom +
 # description), aucune structured property, aucun asset. dataset_to_graph()
-# journalise une ERROR pour chaque champ obligatoire absent (dct:accessRights,
-# dcatap:applicableLegislation, dcat:contactPoint, dcat:distribution...) et
+# journalise une ERROR pour chaque champ exigé absent (dct:accessRights,
+# dcatap:applicableLegislation, healthdcatap:hdab, dcat:distribution...) et
 # validate_graph() renvoie conforms=False. Sert à exercer l'outcome "Rejected".
 NONCONFORMING_DATAPRODUCT_URN = "urn:li:dataProduct:nonconforming"
 

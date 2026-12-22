@@ -227,7 +227,7 @@
   entity_types: [dataProduct]
 - name: contactPointUrl
   display_name: "Point de contact — URL"
-  description: "dcat:contactPoint (vcard:hasURL). Obligatoire."
+  description: "dcat:contactPoint (vcard:hasURL) — URI absolue exigée"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
@@ -247,7 +247,7 @@
   entity_types: [dataProduct]
 - name: creatorName
   display_name: "Créateur — nom"
-  description: "dct:creator / foaf:name — obligatoire (foaf:name, minCount 1 dans le nœud)"
+  description: "dct:creator / foaf:name — sans lui, le créateur n'est pas exporté"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
@@ -255,19 +255,19 @@
 # --- Éditeur ---------------------------------------------------------------
 - name: publisherEmail
   display_name: "Éditeur — email"
-  description: "dct:publisher / cv:contactPoint / cv:email — obligatoire si publisherHomepage est absent — adresse email nue (pas de préfixe mailto:)"
+  description: "dct:publisher / cv:contactPoint / cv:email — sans email ni publisherHomepage, le publisher n'est pas exporté — adresse email nue (pas de préfixe mailto:)"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: publisherHomepage
   display_name: "Éditeur — site web"
-  description: "dct:publisher / cv:contactPoint / cv:contactPage — obligatoire si publisherEmail est absent — URI absolue exigée"
+  description: "dct:publisher / cv:contactPoint / cv:contactPage — sans page web ni publisherEmail, le publisher n'est pas exporté — URI absolue exigée"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]
 - name: publisherName
   display_name: "Éditeur — nom"
-  description: "dct:publisher / foaf:name — obligatoire (foaf:name, minCount 1 dans le nœud)"
+  description: "dct:publisher / foaf:name — sans lui, le publisher n'est pas exporté"
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]

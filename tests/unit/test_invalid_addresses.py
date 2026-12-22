@@ -38,6 +38,8 @@ def _set(ctx, urn: str, name: str, *values: str) -> None:
 
 def _read(urn: str, name: str, *values: str):
     ctx = build_context()
+    if name.startswith("creator"):  # sans nom, un creator est omis
+        _set(ctx, urn, "creatorName", "Créateur")
     _set(ctx, urn, name, *values)
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
     return dataset, dataset_to_graph(dataset)
@@ -94,8 +96,9 @@ def test_valid_address_is_exported_without_surrounding_spaces(urn, name):
 def test_blank_address_counts_as_absent():
     dataset, _ = _read(DATAPRODUCT_URN, "contactPointUrl", " ")
 
+    assert dataset.contact_point is not None
+    assert dataset.contact_point.url is None
     assert _issues(dataset, "contactPointUrl", Severity.WARNING) == []
-    assert len(_issues(dataset, "contactPointUrl", Severity.ERROR)) == 1
 
 
 def test_valid_values_of_a_multiple_property_are_kept():
@@ -208,16 +211,33 @@ def _prepare(name: str, *values: str, strict: bool = True):
 
 
 @pytest.mark.parametrize("values", [(), ("a b",)])
-def test_contact_point_without_a_valid_email_excludes_the_dataset(values):
-    outcome = _prepare("contactPointEmail", *values)
+@pytest.mark.parametrize(
+    ("name", "kept"),
+    [("contactPointEmail", VCARD.hasURL), ("contactPointUrl", VCARD.hasEmail)],
+)
+def test_contact_point_needs_only_an_email_or_a_url(name, kept, values):
+    """Jeu NON_PUBLIC : le point de contact y est exigé (#247)."""
 
-    assert isinstance(outcome, Rejected)
-    [error] = _issues(outcome.dataset, "contactPointEmail", Severity.ERROR)
-    assert error.rdf_property == "vcard:hasEmail"
+    outcome = _prepare(name, *values)
 
-    forced = _prepare("contactPointEmail", *values, strict=False)
-    assert isinstance(forced, Prepared)
-    assert list(forced.graph.objects(None, VCARD.hasEmail)) == []
+    assert isinstance(outcome, Prepared)
+    assert _issues(outcome.dataset, name, Severity.ERROR) == []
+    [contact] = outcome.graph.objects(None, DCAT.contactPoint)
+    assert outcome.graph.value(contact, kept) is not None
+
+
+def test_contact_point_with_only_a_url_is_exported():
+    ctx = build_context()
+    _set(ctx, DATAPRODUCT_URN, "contactPointName")
+    _set(ctx, DATAPRODUCT_URN, "contactPointEmail")
+    _set(ctx, DATAPRODUCT_URN, "contactPointUrl", "https://x.fr/contact")
+
+    [outcome] = prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI)
+
+    assert isinstance(outcome, Prepared)
+    assert outcome.shacl.conforms
+    [contact] = outcome.graph.objects(None, DCAT.contactPoint)
+    assert outcome.graph.value(contact, VCARD.hasURL) == URIRef("https://x.fr/contact")
 
 
 def test_contact_point_without_a_name_reports_each_invalid_value():
@@ -230,7 +250,8 @@ def test_contact_point_without_a_name_reports_each_invalid_value():
 
     assert isinstance(outcome, Rejected)
     errors = {i.rdf_property for i in outcome.dataset.issues if i.severity is Severity.ERROR}
-    assert errors == {"vcard:hasEmail", "vcard:hasURL"}
+    assert errors == {"dcat:contactPoint"}
+    assert len(_issues(outcome.dataset, "contactPointEmail", Severity.WARNING)) == 1
     assert len(_issues(outcome.dataset, "contactPointUrl", Severity.WARNING)) == 1
 
 
@@ -252,15 +273,19 @@ def test_free_text_license_is_only_exported_as_rights():
     assert str(outcome.graph.value(rights, RDFS.label)) == "Etalab 2.0"
 
 
-def test_blank_license_is_still_missing_rights():
+def test_blank_license_gives_no_rights_and_no_issue():
     outcome = _prepare("license", " ")
 
-    assert isinstance(outcome, Rejected)
-    assert "dct:rights" in {i.rdf_property for i in outcome.dataset.issues}
+    assert isinstance(outcome, Prepared)
+    assert list(outcome.graph.objects(None, DCT.rights)) == []
+    assert "dct:rights" not in {i.rdf_property for i in outcome.dataset.issues}
 
 
 def test_regional_code_is_not_a_spatial_coverage():
-    assert isinstance(_prepare("spatialCoverage", "FR-75"), Rejected)
+    alone = _prepare("spatialCoverage", "FR-75")
+    assert isinstance(alone, Prepared)  # dct:spatial n'est pas exigé (#247)
+    assert alone.dataset.spatial == ()
+    assert len(_issues(alone.dataset, "spatialCoverage", Severity.WARNING)) == 1
 
     outcome = _prepare("spatialCoverage", "FR-75", "FRA")
     assert isinstance(outcome, Prepared)
@@ -305,7 +330,8 @@ def _context_with_an_invalid_mandatory_address():
     ctx = _context_with_an_unwritable_dataproduct()
     entities = ctx.graph._entities
     entities["urn:li:dataProduct:adresse"] = entities.pop(UNWRITABLE_URN)
-    _set(ctx, "urn:li:dataProduct:adresse", "contactPointUrl", "https://x.fr/a b")
+    _set(ctx, "urn:li:dataProduct:adresse", "hdabHomepage", "https://x.fr/a b")
+    _set(ctx, "urn:li:dataProduct:adresse", "hdabEmail")
     return ctx
 
 

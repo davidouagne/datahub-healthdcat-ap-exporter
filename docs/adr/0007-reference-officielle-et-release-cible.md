@@ -88,6 +88,11 @@ Deux choix antérieurs expliquent ces refus :
   compris sur des exports non conformes.*
 - **Erreurs du mapping.** Les champs dont l'absence exclut un jeu (`HealthDataset.issues`)
   restent ceux du HDH, plus stricts que la Release 8. Les aligner est une autre décision.
+  *Alignés le même jour dans #247 : seul un champ exigé par la Release 8, selon le profil du
+  jeu, l'exclut. Un champ qu'elle recommande donne un WARNING ; un élément incomplet
+  qu'elle n'exige pas est omis, avec un WARNING. Aucune option ne rétablit l'ancien filtre : si le
+  Catalogue HDH refuse un jeu conforme, c'est à lui signaler (décision 5). La liste reste
+  écrite dans le mapping, et un test la compare aux règles embarquées.*
 - **Listes de codes.** Le 2026-12-22, le serveur des vocabulaires européens renvoyait un RDF
   vide. Les listes se lisent dans les fichiers publiés avec le validateur.
 - La Release 8 est encore un projet de spécification de la Commission européenne. La cible

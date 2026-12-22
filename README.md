@@ -50,7 +50,7 @@ Parcours d'un nouvel adoptant, de l'installation au premier export. Chaque étap
        url: https://dev.catalogue.health-data-hub.fr
        base_uri: https://example.org
    ```
-5. **Renseigner les SP `healthdcatap.*`** sur vos DataProducts (UI DataHub, `datahub dataproduct upsert`, ou votre propre connecteur). `docs/mapping.md` indique les propriétés obligatoires.
+5. **Renseigner les SP `healthdcatap.*`** sur vos DataProducts (UI DataHub, `datahub dataproduct upsert`, ou votre propre connecteur). `docs/mapping.md` indique les propriétés exigées et recommandées.
 6. **Exporter, vérifier, puis pousser** :
    ```bash
    dh-healthdcat export-file --output catalogue.ttl
@@ -133,12 +133,14 @@ dh-healthdcat export-file --tag publiable --tag urgences --tag-mode all --exclud
 
 L'URI de base est obligatoire : `--base-uri`, ou `base_uri` dans le profil du fichier de configuration (voir « Configuration de l'instance »). Les exemples suivants supposent qu'un profil la déclare.
 
-Chaque DataProduct est validé individuellement avec les règles SHACL officielles de HealthDCAT-AP Release 8, embarquées dans le paquet (ni réseau, ni Docker). Le profil dépend du droit d'accès : `PUBLIC`, `RESTRICTED` ou `NON_PUBLIC` ; un jeu invalide (champ obligatoire manquant ou violation SHACL) est **exclu de l'export, pas l'export entier** — les autres DataProducts sélectionnés sont écrits normalement (`--no-strict` pour l'inclure quand même malgré ses erreurs, utile en exploration ; un jeu impossible à écrire en RDF, par exemple si son identifiant contient une espace, reste exclu). Sans `--no-strict`, le code de sortie est non nul dès qu'au moins un jeu a été exclu, même si le fichier produit contient les autres. Un jeu invalide produit un message explicite :
+Chaque DataProduct est validé individuellement avec les règles SHACL officielles de HealthDCAT-AP Release 8, embarquées dans le paquet (ni réseau, ni Docker). Le profil dépend du droit d'accès : `PUBLIC`, `RESTRICTED` ou `NON_PUBLIC` ; un jeu invalide (champ exigé par la Release 8 absent, ou violation SHACL) est **exclu de l'export, pas l'export entier** — les autres DataProducts sélectionnés sont écrits normalement (`--no-strict` pour l'inclure quand même malgré ses erreurs, utile en exploration ; un jeu impossible à écrire en RDF, par exemple si son identifiant contient une espace, reste exclu). Sans `--no-strict`, le code de sortie est non nul dès qu'au moins un jeu a été exclu, même si le fichier produit contient les autres. Un jeu invalide produit un message explicite :
 
 ```
-ERREUR: DataProduct "Imagerie médicale" : healthdcatap:healthTheme manquant → renseigner healthdcatap.healthTheme
+ERREUR: DataProduct "Imagerie médicale" : healthdcatap:healthCategory manquant → renseigner healthdcatap.healthCategory
   -> "Imagerie médicale" exclu de l'export : erreurs ci-dessus (--no-strict pour forcer)
 ```
+
+Un champ seulement recommandé par la Release 8 donne un avertissement, sans exclure le jeu. Un élément incomplet que la Release 8 n'exige pas, par exemple un publisher sans nom, est omis de l'export, avec un avertissement lui aussi. `docs/mapping.md` donne le niveau de chaque champ.
 
 **Sémantique de sélection** (`--domain`/`--tag`/`--tag-mode`/`--exclude-tag`, partagée par `export-file` et `push-hdh`, évaluée côté serveur en une seule requête de recherche) :
 

@@ -31,12 +31,15 @@ Alignés sur `queries.yaml:prefixes_ttl` côté HDH. `DCT` est un alias de
 
 ## Correspondance DataProduct → `dcat:Dataset`
 
-`M` = obligatoire pour l'exporteur : son absence exclut le jeu · `R` = recommandé ·
-`⚙️` = dérivé/calculé, pas une saisie.
+`M` = exigé par la Release 8 : son absence est une ERROR et exclut le jeu ·
+`NP` = exigé d'un jeu `NON_PUBLIC` seulement · `R` = recommandé par la Release 8 : son
+absence donne un WARNING · `⚙️` = dérivé/calculé, pas une saisie.
 
-Les champs `M` viennent des règles du HDH, plus strictes que la Release 8. Celle-ci
-n'exige par exemple ni `dct:spatial`, ni `adms:sample`, ni `dcat:byteSize`, et
-n'impose `dct:provenance` qu'aux jeux `NON_PUBLIC` (comparé le 2026-12-22, #221).
+`NP, R` : ERROR en `NON_PUBLIC`, WARNING sinon. `NP` seul : ERROR en `NON_PUBLIC`, rien
+sinon. Un droit d'accès absent exclut le jeu ; les champs `NP` sont alors traités comme ceux
+d'un jeu `PUBLIC`. La liste est dans `mapping/requirements.py`, et
+`tests/unit/test_required_fields.py` la compare aux règles officielles (#247). La Release 8
+recommande d'autres champs, dont l'absence n'est pas encore signalée (#224).
 
 | Propriété | | Source DataHub | Module |
 |---|---|---|---|
@@ -45,22 +48,22 @@ n'impose `dct:provenance` qu'aux jeux `NON_PUBLIC` (comparé le 2026-12-22, #221
 | `dct:title` | M | `dataProductProperties.name` | dataproduct.py |
 | `dct:description` | M | `dataProductProperties.description` | dataproduct.py |
 | `dct:alternative` | | `healthdcatap.acronym` | |
-| `dcat:keyword` | M | `globalTags` (hors `dcat:sample`) | |
+| `dcat:keyword` | NP, R | `globalTags` (hors `dcat:sample`) | |
 | `dcat:theme` | M | constante `.../data-theme/HEAL` (voir note) | |
-| `dct:type` | M, =1 | `healthdcatap.datasetType` → `DatasetType` | |
+| `dct:type` | NP | `healthdcatap.datasetType` → `DatasetType` | |
 | `dct:accessRights` | M, =1 | `healthdcatap.accessRights` → `AccessRights` | |
 | `dcatap:applicableLegislation` | M | `healthdcatap.applicableLegislation` → `ApplicableRegulations` | |
-| `dct:publisher` | M, =1 | `healthdcatap.publisher{Name,Homepage,Email,Type,Note}` : `foaf:name`, `cv:contactPoint` (voir note), `dct:type` → `PublisherType` et `dct:description`, facultatifs | agents.py |
+| `dct:publisher` | R | `healthdcatap.publisher{Name,Homepage,Email,Type,Note}` : `foaf:name`, `cv:contactPoint` (voir note), `dct:type` → `PublisherType` et `dct:description`, facultatifs | agents.py |
 | `dct:creator` | | `healthdcatap.creator{Name,Homepage,Email}` | agents.py |
-| `dcat:contactPoint` | M | `healthdcatap.contactPoint{Name,Email,Url}` | agents.py |
+| `dcat:contactPoint` | NP, R | `healthdcatap.contactPoint{Name,Email,Url}` : un email ou une URL suffit | agents.py |
 | `healthdcatap:hdab` | M, =1 | `healthdcatap.hdab{Name,Homepage,Email}` : `foaf:name`, `cv:contactPoint` (voir note) | agents.py |
-| `dct:provenance` | M | `healthdcatap.provenance` | |
-| `dpv:hasPurpose` | M | `healthdcatap.purpose` | |
+| `dct:provenance` | NP | `healthdcatap.provenance` | |
+| `dpv:hasPurpose` | R | `healthdcatap.purpose` | |
 | `healthdcatap:healthCategory` | M | `healthdcatap.healthCategory` → `HealthCategories` | |
-| `healthdcatap:healthTheme` | M | `healthdcatap.healthTheme` → `HealthTheme` | |
-| `dct:spatial` | M | `healthdcatap.spatialCoverage` → `PublicationsEuropAuthorityCountry` ou URI absolue ; autre valeur (ex. `FR-75`) → WARNING, ignorée | dataproduct.py |
+| `healthdcatap:healthTheme` | R | `healthdcatap.healthTheme` → `HealthTheme` | |
+| `dct:spatial` | | `healthdcatap.spatialCoverage` → `PublicationsEuropAuthorityCountry` ou URI absolue ; autre valeur (ex. `FR-75`) → WARNING, ignorée | dataproduct.py |
 | `dcat:distribution` | M, ≥1 | assets non tagués `dcat:sample` ; seulement les output ports si le DataProduct en déclare (ADR-0006) | dataset.py (reader) |
-| `adms:sample` | M, ≥1 | assets tagués `dcat:sample` | dataset.py (reader) |
+| `adms:sample` | R | assets tagués `dcat:sample` ; sans `dcat:accessURL`, omis avec un WARNING | dataset.py (reader) |
 | `dct:language` | | `healthdcatap.language` → `PublicationsEuropAuthorityLanguage` | |
 | `dct:issued` (`xsd:date`) | | `healthdcatap.issued` (un `date` — émis en `xsd:date`, pas `xsd:dateTime`) | |
 | `dct:modified` (`xsd:dateTime`) | | ⚙️ le plus récent des `dct:modified` des distributions (`datasetProperties.lastModified` des assets, hors `adms:sample`) ; absent si aucun asset n'en porte. `dataProductProperties` n'a pas d'horodatage propre | dataproduct.py |
@@ -76,7 +79,7 @@ n'impose `dct:provenance` qu'aux jeux `NON_PUBLIC` (comparé le 2026-12-22, #221
 | `healthdcatap:hasCodeValues` (texte) | | `coding`, terminologies nationales (`CCAM`, `NABM`, `CIP13`, `UCD`) : nom et URI de l'ANS, avec un WARNING (ADR-0007 § 4) | dataproduct.py |
 | `dpv:hasLegalBasis` | | `legalBasis` → `LegalBasis` (vocabulaire d'auteur) | |
 | `dpv:hasPersonalData` | | `healthdcatap.personalData` → `PersonalData` | Termes du DPV PD v2.3 (vérifiés le 2026-12-22), sous le préfixe `dpv-pd#` imposé par la Release 8 (#227) |
-| `healthdcatap:hasStructuredData` (`xsd:boolean`, R7 1..1) | | dérivé : `true` ssi ≥1 asset porte un `schemaMetadata` (→ `csvw:Table`) | `model.py::HealthDataset.has_structured_data` ; toujours émis, `false` compris ; validateur HDH indifférent |
+| `healthdcatap:hasStructuredData` (`xsd:boolean`, R7 1..1) | | dérivé : `true` ssi ≥1 asset émis porte un `schemaMetadata` (→ `csvw:Table`) | `model.py::HealthDataset.has_structured_data` ; toujours émis, `false` compris ; validateur HDH indifférent |
 | `healthdcatap:hasVariables` → `csvw:TableGroup` (R7, `minCount 1` si `hasStructuredData`) | | ⚙️ regroupe par `csvw:table` toutes les `csvw:Table` du dataset (distributions + samples) | `dataset.py` ; émis ssi ≥1 `csvw:Table` ; nœud `<tablegroup:{uuid}>`, `dct:title` = titre du jeu |
 | `dcat:landingPage` | | `dataProductProperties.externalUrl` ; valeur qui n'est pas une IRI absolue → WARNING, ignorée | dataproduct.py |
 | `foaf:page` | | `institutionalMemory.elements[].url`, un par lien, sans doublon ; valeur qui n'est pas une IRI absolue → WARNING, ignorée | dataproduct.py |
@@ -106,6 +109,17 @@ Le publisher et le HDAB ont chacun un `cv:contactPoint` (Release 8, #222), nœud
 `cv:ContactPoint` avec `cv:email` (`…Email`, texte sans `mailto:`) et `cv:contactPage`
 (`…Homepage`). Un des deux suffit. Le creator garde `foaf:mbox` et `foaf:homepage`.
 
+### Note — éléments incomplets (#247)
+
+Un publisher sans nom, ou sans email ni page web, est une violation de la Release 8, alors
+que son absence est acceptée. De même pour un creator sans nom, un point de contact sans
+email ni URL et un échantillon sans `dcat:accessURL` (il est omis avec sa table).
+
+- **Élément non exigé** : il n'est pas émis, même avec `--no-strict`, et un WARNING dit quoi
+  compléter.
+- **Élément exigé** (HDAB, ou point de contact d'un jeu `NON_PUBLIC`) : ERROR ; il est écrit
+  tel quel avec `--no-strict`.
+
 ### Note — adresses et emails (#242)
 
 `reader/addresses.py` contrôle toutes les valeurs libres émises en IRI : pages web, `license`,
@@ -115,8 +129,8 @@ Le publisher et le HDAB ont chacun un `cv:contactPoint` (Release 8, #222), nœud
 - **Adresse** : schéma obligatoire (`https://www.x.fr`, pas `www.x.fr`), ni espace ni
   `< > " { } | \ ^` ou accent grave. Les espaces autour sont retirées.
 - **Email** : une seule adresse. Un `mailto:` saisi par erreur est retiré.
-- **Valeur invalide** : ignorée avec un WARNING, jamais complétée ni encodée. Si le champ est
-  obligatoire, il devient manquant et le jeu est exclu, sans effet sur les autres.
+- **Valeur invalide** : ignorée avec un WARNING, jamais complétée ni encodée. Le champ compte
+  ensuite comme absent : s'il est exigé, le jeu est exclu, sans effet sur les autres.
 
 Un jeu que rdflib refuse encore d'écrire (identifiant de DataProduct avec une espace, par
 exemple) est exclu avec une ERROR, même avec `--no-strict`. Avec `--split-per-dataset`, les
@@ -131,16 +145,16 @@ n'est nécessaire tant qu'aucun besoin de thème secondaire n'est identifié.
 
 ## Correspondance Dataset DataHub → `dcat:Distribution` / `adms:sample`
 
-Un `adms:sample` n'a besoin que d'une `dcat:accessURL` et de
-`dcatap:applicableLegislation`, que la Release 8 exige aussi pour lui. Les autres
-champs `M` ne valent que pour les `dcat:distribution`.
+Une `dcat:distribution` sans `dcat:accessURL` exclut le jeu : l'omettre cacherait une partie
+des données. Un `adms:sample` sans `dcat:accessURL` est omis (voir la note sur les éléments
+incomplets).
 
 | Propriété | Distribution | Sample | Source |
 |---|---|---|---|
-| `dcat:accessURL` | M | M | `healthdcatap.accessUrl` (`entityTypes:[dataset]`), repli `datasetProperties.externalUrl` |
-| `dcat:byteSize` (`xsd:nonNegativeInteger`) | M, =1 | — | `datasetProfile.sizeInBytes` (aspect **timeseries**, lu via `ReadContext.get_dataset_profile` → `graph.get_latest_timeseries_value`) |
-| `dct:format` | M, =1 | — | `healthdcatap.distributionFormat`, sinon déduit de l'extension du **nom technique** du dataset (jamais du displayName, qui ne la porte pas) |
-| `dct:rights` (nœud `dct:RightsStatement`, pas un littéral direct — exigé `sh:BlankNodeOrIRI`) | M, =1 | — | texte de `healthdcatap.license` du DataProduct, URI ou texte libre |
+| `dcat:accessURL` | M | sinon omis | `healthdcatap.accessUrl` (`entityTypes:[dataset]`), repli `datasetProperties.externalUrl` |
+| `dcat:byteSize` (`xsd:nonNegativeInteger`) | | | `datasetProfile.sizeInBytes` (aspect **timeseries**, lu via `ReadContext.get_dataset_profile` → `graph.get_latest_timeseries_value`) |
+| `dct:format` | R | | `healthdcatap.distributionFormat`, sinon déduit de l'extension du **nom technique** du dataset (jamais du displayName, qui ne la porte pas) |
+| `dct:rights` (nœud `dct:RightsStatement`, pas un littéral direct — exigé `sh:BlankNodeOrIRI`) | | | texte de `healthdcatap.license` du DataProduct, URI ou texte libre |
 | `dcatap:applicableLegislation` | M | M | hérité du DataProduct |
 | `dct:title` / `dct:description` | | | `datasetProperties.name`/`.description`, fusion `editableDatasetProperties` |
 | `adms:status` | | | `healthdcatap.distributionStatus` → `DistributionStatus` ; `deprecation.deprecated` écrase en `WITHDRAWN` |
