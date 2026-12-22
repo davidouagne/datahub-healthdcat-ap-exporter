@@ -30,7 +30,7 @@ PersonalData:
     ReligiousBelief: https://w3id.org/dpv/dpv-pd#ReligiousBelief
     Demographic: https://w3id.org/dpv/dpv-pd#Demographic
     PersonalDocuments: https://w3id.org/dpv/dpv-pd#PersonalDocuments
-    Behavioral: https://w3id.org/dpv/dpv-pd#Behavioral
+    Behavioral: https://w3id.org/dpv/dpv-pd#Behavioural
     Genetic: https://w3id.org/dpv/dpv-pd#Genetic
     HealthRecord: https://w3id.org/dpv/dpv-pd#HealthRecord
     Education: https://w3id.org/dpv/dpv-pd#Education
@@ -71,9 +71,7 @@ PersonalData:
     SkinTone: https://w3id.org/dpv/dpv-pd#SkinTone
     PhysicalTrait: https://w3id.org/dpv/dpv-pd#PhysicalTrait
     IncomeBracket: https://w3id.org/dpv/dpv-pd#IncomeBracket
-    Identifying: https://w3id.org/dpv/pd#Identifying
-    Death: https://w3id.org/dpv/pd#Death
-    Other: https://w3id.org/dpv/dpv-pd#Other
+    Identifying: https://w3id.org/dpv/dpv-pd#Identifying
 
   en:
     Domicile: Domicile
@@ -147,8 +145,6 @@ PersonalData:
     PhysicalTrait: Physical Trait
     IncomeBracket: Income Bracket
     Identifying: Initials
-    Death: Death date
-    Other: Other
 
   fr:
     Domicile: Adresse de décès
@@ -221,6 +217,4 @@ PersonalData:
     SkinTone: Teint de peau
     PhysicalTrait: Traits physiques
     IncomeBracket: Tranche de revenus
-    Death: Date de décès
     Identifying: Initiales
-    Other: Autre
