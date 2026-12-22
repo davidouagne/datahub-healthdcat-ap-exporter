@@ -263,6 +263,9 @@ class FakeDataProduct(_FakeEntity):
             elements=[NS(url=url, description="doc") for url in links]
         )
 
+    def set_tags(self, *urns: str) -> None:
+        self._aspects["globalTags"] = NS(tags=[NS(tag=urn) for urn in urns])
+
     def set_glossary_terms(self, *urns: str) -> None:
         self._aspects["glossaryTerms"] = NS(terms=[NS(urn=urn) for urn in urns])
 

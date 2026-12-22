@@ -354,6 +354,19 @@ def test_glossary_term_label_becomes_a_keyword():
     assert ctx.graph.requested_aspects[term_urn] == ["glossaryTermInfo"]
 
 
+def test_tags_become_keywords_except_the_sample_tag():
+    """docs/mapping.md : `dcat:sample` marque un échantillon, ce n'est pas un mot-clé (#268)."""
+
+    ctx = build_context()
+    ctx.graph.data_product().set_tags(
+        "urn:li:tag:aphp:access", "urn:li:tag:dcat:sample", "urn:li:tag:cardiologie"
+    )
+
+    dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
+
+    assert dataset.keywords == ("access", "cardiologie")
+
+
 INTERNAL_URN = "urn:li:dataset:(urn:li:dataPlatform:postgres,stg_ehr__patient,PROD)"
 
 

@@ -142,7 +142,7 @@ def _read_keywords(ctx: ReadContext, entity: SemitypedEntity) -> list[str]:
     keywords: list[str] = []
     tags = entity.get("globalTags")
     if tags:
-        keywords += [urns.last_segment(t.tag) for t in tags.tags]
+        keywords += [urns.last_segment(t.tag) for t in tags.tags if not urns.is_sample_tag(t.tag)]
     glossary = entity.get("glossaryTerms")
     if glossary:
         for term in glossary.terms:
