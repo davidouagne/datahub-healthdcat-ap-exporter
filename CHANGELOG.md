@@ -1,5 +1,56 @@
 # Changelog
 
+## [0.6.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.5.0...v0.6.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* `Other` n'est plus une valeur de `healthdcatap.distributionFormat`. DataHub refuse de retirer une valeur autorisée : suivre docs/migration-0.6.0.md pour appliquer les définitions.
+* `dh-healthdcat validate` refuse des fichiers qu'il acceptait : URI hors des vocabulaires européens, types RDF manquants, fichier sans dcat:Dataset ou jeu sans dct:accessRights connu.
+* des jeux exportés jusqu'ici peuvent être exclus. Vérifier dans DataHub que contactPointUrl et accessUrl ont un schéma (https://…), que contactPointEmail est renseigné, et que spatialCoverage est une URI ou un code pays (FR-75 est ignoré). Une license en texte libre n'est plus émise en dct:license, seulement en dct:rights.
+* le lien vers le DataProduct parent passe de
+* les colonnes émettent csvw:title au lieu de csvw:titles.
+* le publisher et le HDAB n'émettent plus foaf:mbox, foaf:homepage, healthdcatap:publisherType, healthdcatap:publisherNote ni healthdcatap:trustedDataHolder. La structured property `healthdcatap.trustedDataHolder` n'est plus lue ni définie.
+* les valeurs `Death` et `Other` de `healthdcatap.personalData` ne sont plus admises : elles sont ignorées avec un avertissement. Les IRI émises pour `Identifying` et `Behavioral` changent. DataHub refuse de retirer une valeur autorisée d'une propriété déjà déclarée, sauf si sa définition porte une `version` (14 chiffres) supérieure : l'ajouter à `personalData` avant `datahub properties upsert`.
+* une valeur de `healthdcatap.referenceSpecification` absente du vocabulaire européen n'est plus exportée (ignorée avec un avertissement). Le repli `<URI de base>/conformsTo/<code>` disparaît, et les IRI émises pour HL7-FHIR-R4, OMOP-CDM-5.4 et HL7v2 changent.
+
+### Features
+
+* décrire publisher et HDAB selon la Release 8 ([994cdf6](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/994cdf61d3456c4263272b06d493b8ff36862b4c))
+* lier le DataProduct parent par dct:relation ([0dd5cce](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/0dd5cce95a44e4b93f808631fb1e50b1598dee05)), refs [#222](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/222)
+* n'exclure un jeu que sur les champs exigés par la Release 8 ([45ed9b7](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/45ed9b7ac2aacf55e80ab543f76284d76ae99aee)), refs [#247](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/247)
+* titrer et décrire les variables selon la Release 8 ([9c0cb10](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/9c0cb10d53efc88c73efbc29e0be8275d87a6a85)), refs [#222](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/222)
+* valider avec les règles officielles de la Release 8 ([c16b5c2](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/c16b5c202157bd9df69fc243cd5e8263a5ce9c87))
+
+
+### Bug Fixes
+
+* aligner les libellés des types de jeux de données ([a8b3698](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/a8b36985eb602984a9192ca0fa3a798dd5898167)), refs [#231](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/231)
+* corriger les libellés de personalData selon le DPV ([8e95448](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/8e95448756b518be7879bdc7da4dcebc1378345c)), refs [#239](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/239)
+* déclarer le type RDF des ressources citées ([a6ad2b2](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/a6ad2b27ceb28879168d04ee6a64c062522bdb72)), refs [#231](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/231)
+* émettre les catégories et thèmes en URI européennes ([74e17dd](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/74e17dde27c5ea7afbc4a47eb28f09ae55e3e815)), refs [#219](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/219)
+* émettre les systèmes de codage sous la forme Release 8 ([9e9d951](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/9e9d9519ae9740972ad6aab240d7e09eedb7e0ab)), refs [#220](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/220)
+* ignorer les adresses et emails invalides ([f60e2fb](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/f60e2fb4e4ac91e45a10ce29038b7988e8c1fbc7))
+* limiter conformsTo au vocabulaire européen des standards ([f611d14](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/f611d14ff0a28f22f75d2850b3649d18c721d89e)), refs [#228](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/228)
+* limiter personalData aux termes existants du DPV ([d644237](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/d644237fdda5175e007eb00bd4de6b66c5a746a9))
+* lire les descriptions de colonnes de l'interface ([e8c222e](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/e8c222ed6dc620cc6041f350d0e7a7ec0eb11fa8)), refs [#241](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/241)
+* ne plus citer assets.yml dans un avertissement ([cb4c30d](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/cb4c30de6c5d3c66090be4efbf277ed11332396a)), refs [#249](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/249)
+* ne plus exporter le format Other ([7c68f20](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/7c68f20d0739c7a3d49f766359735392fccd1157))
+
+
+### Documentation
+
+* adopter la documentation officielle et la Release 8 ([704b4cd](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/704b4cdb95065e0eb44e45ed15ce2213648d8e64)), refs [#218](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/218)
+* désigner le validateur officiel comme arbitre ([83a7f0c](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/83a7f0caca2be0a19da2ec35b9d7c61abcd08fad))
+* étendre la recherche Data Product à DataHub 1.10 ([60d38e8](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/60d38e8c6cabdbf7b47c22d675cc0fadae8dc306)), refs [#194](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/194)
+* expliquer pourquoi charger les définitions deux fois ([03fa4b4](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/03fa4b437e0a265ebc1a4ce3999815fc67506ac6)), refs [#238](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/238)
+* garder les terminologies nationales en texte ([a19df0a](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/a19df0aa9303f1760ea546eb3b67823aa6815b7b))
+* guider la migration vers la 0.6.0 ([e9f3d58](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/e9f3d5824968a906562d389b934963e397e9c09f)), refs [#238](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/238)
+* retirer le backlog de la documentation du mapping ([63232c8](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/63232c8f150eccb563bb836c2c90808ad3753660)), refs [#226](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/226)
+* un export validé doit être accepté par la PDS ([346c3ed](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/346c3ed0297b09e245959c55bdcc76a17a48c92e))
+* vérifier les vocabulaires avec le validateur officiel ([34a23b2](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/34a23b22706e5b30c5c8ad777d0bc5e871b2343d))
+* viser la conformité totale à la Release 8 ([fd3ea6e](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/fd3ea6ef70ecf7eaff0247acdfe5f8488f391a6a))
+
 ## [0.5.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.4.4...v0.5.0) (2026-12-21)
 
 
