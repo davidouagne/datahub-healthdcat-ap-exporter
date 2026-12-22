@@ -18,6 +18,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 import yaml
 
+from dh_healthdcat.reader.values import is_absolute_iri
+
 DEFAULT_API_KEY_ENV = "HDH_API_KEY"
 CONFIG_FILENAME = ".dh-healthdcat.yml"
 
@@ -71,14 +73,23 @@ def normalize_url(raw: str) -> str:
 
 def normalize_base_uri(raw: object) -> str:
     """URI de base : URI http(s) absolue, sans `/` final (les identifiants
-    sont forgés en `<base>/dataset/<id>`). `ValueError` sinon."""
+    sont forgés en `<base>/dataset/<id>`), ni requête ni fragment, qui
+    avaleraient cette suite. `ValueError` sinon."""
 
     if not isinstance(raw, str):
         raise ValueError(f"doit être une chaîne (reçu {raw!r}).")
-    parts = urlsplit(raw.strip())
-    if parts.scheme not in ("http", "https") or not parts.hostname:
+    value = raw.strip()
+    # `is_absolute_iri` d'abord : `urlsplit` lève sur `http://[x` et retire des caractères.
+    parts = urlsplit(value) if is_absolute_iri(value) else None
+    if parts is None or parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError(f"doit être une URI http(s) absolue (reçu {raw!r}).")
-    return raw.strip().rstrip("/")
+    try:
+        _ = parts.port
+    except ValueError:
+        raise ValueError(f"a un port invalide (reçu {raw!r}).") from None
+    if "?" in value or "#" in value:
+        raise ValueError(f"ne doit contenir ni `?` ni `#` (reçu {raw!r}).")
+    return value.rstrip("/")
 
 
 def find_config_file(
