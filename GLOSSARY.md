@@ -54,11 +54,9 @@ codes courts vers des URIs d'autorité.
 _Avoid_: custom vocab, vocabulaire local
 
 **Vocabulaire vendu**:
-Un fichier `mapping/vocab/*.yml` copié verbatim des dictionnaires du Catalogue HDH. En cas
-de divergence avec HealthDCAT-AP/DPV, le HDH fait foi — jamais corrigé localement, même
-quand l'écart est avéré (le HDH est responsable de sa propre conformité auprès de
-l'écosystème européen). Écarts connus consolidés dans
-`docs/research/hdh-healthdcat-ap-gaps.md`, pour signalement côté HDH.
+Un fichier `mapping/vocab/*.yml` issu des dictionnaires du Catalogue HDH, puis corrigé là où
+la documentation officielle (HealthDCAT-AP, DPV) le contredit : c'est elle qui fait foi
+(ADR-0007). Écarts et corrections consignés dans `docs/research/hdh-healthdcat-ap-gaps.md`.
 _Avoid_: vocabulaire importé, vocabulaire miroir
 
 **HDAB**:
@@ -69,15 +67,19 @@ _Avoid_: organisme d'accès, autorité EHDS
 
 **Sensitivity shape**:
 `shapes/ehds/hdap-validator-sensitivity-shape.ttl` — la shape SHACL qu'applique le
-validateur du Catalogue HDH (profil EHDS données sensibles). C'est la porte du CI.
+validateur du Catalogue HDH (profil EHDS données sensibles). C'est la porte du CI,
+pas la référence de conformité : elle ne vérifie pas l'appartenance aux vocabulaires
+européens.
 _Avoid_: shape HDH, fichier SHACL, validateur
 
-**R7**:
-HealthDCAT-AP Release 7 (brouillon EC, 2026-05), le profil cible « officiel ». Sa SHACL
-diverge de la sensitivity shape sur ~30 termes.
-_Avoid_: profil officiel, spec EC
+**Release cible**:
+La version de HealthDCAT-AP que l'exporteur vise : la **Release 8** (projet de spécification
+de la Commission européenne), appliquée d'abord aux vocabulaires ; la structure attend la
+Release 9 (ADR-0007). Avant le 2026-12-22, la cible était la Release 7 (« R7 » dans les ADR
+et commentaires antérieurs).
+_Avoid_: profil officiel, spec EC, version HealthDCAT-AP (ambigu avec celle du Catalogue)
 
-**Écart R7 résiduel**:
-Un endroit où la sortie satisfait la sensitivity shape (donc le CI) mais pas R7, écart
-accepté délibérément et consigné (voir `docs/adr/`).
+**Écart résiduel**:
+Un endroit où la sortie satisfait la sensitivity shape (donc le CI) mais pas la release
+cible, écart accepté délibérément et consigné (voir `docs/adr/`).
 _Avoid_: divergence, non-conformité, bug

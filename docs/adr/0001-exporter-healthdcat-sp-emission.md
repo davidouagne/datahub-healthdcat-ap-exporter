@@ -31,6 +31,9 @@ Conséquences (écarts R7 résiduels, voir _Reporté_) :
 
 ## 2. Politique d'URI `dct:conformsTo` / `referenceSpecification`
 
+> **Révisé le 2026-12-22 par l'ADR-0007** : les URI viendront du vocabulaire européen
+> « Standard » (#228). Le sort des codes hors vocabulaire reste à trancher.
+
 Un vocabulaire d'auteur `mapping/vocab/ReferenceSpecification.yml` mappe les codes de
 `fr.aphp.healthdcat.referenceSpecification` vers des URIs canoniques : `HL7-FHIR-R4` →
 `http://hl7.org/fhir/4.0.1` (version épinglée, pas l'étiquette mouvante `R4`),
@@ -43,6 +46,9 @@ Conséquence : « canonique » est en partie aspirationnel — `OMOP-CDM-5.4` po
 HTML et `HL7v2` un URN non déréférençable, faute de mieux publié.
 
 ## 3. URIs des vocabulaires HealthDCAT-AP non encore publiés
+
+> **Remplacé le 2026-12-22 par l'ADR-0007** : la Release 8 publie ces vocabulaires. Le type de
+> publisher garde l'URI ci-dessous jusqu'à l'évolution de la structure.
 
 `healthCategory`, `healthTheme` (et, dans le même esprit, `publisherType`) utilisent le
 namespace SEMIC `http://healthdataportal.eu/resource/authority/...`. Aucun vocabulaire
@@ -60,3 +66,4 @@ Resynchroniser ces fichiers à la publication du vocabulaire officiel.
   sur R7.
 - **Revalidation R8** (§E.3) : revalider l'ensemble de la table des obligations et des
   décisions ci-dessus à la sortie de HealthDCAT-AP Release 8 (~2026-09).
+  *Remplacé le 2026-12-22 par l'ADR-0007 ; les écarts constatés sont dans #222.*
