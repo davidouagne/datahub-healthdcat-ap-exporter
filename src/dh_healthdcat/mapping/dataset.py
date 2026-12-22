@@ -338,6 +338,11 @@ def _add_distributions(graph: Graph, uri: URIRef, dataset: HealthDataset) -> Non
             "dataProductProperties.assets marqué du tag dcat:sample (aucun trouvé)",
         )
 
+    # Recommandée sur chaque distribution, mais héritée du DataProduct : un seul
+    # avertissement suffit (#261).
+    if any(d.license is None for d in (*dataset.distributions, *dataset.exported_samples)):
+        _missing(dataset, "dct:license", sp.qualified("license"))
+
     # hasVariables est interdit si hasStructuredData est faux, ce qui coïncide
     # avec « aucune table ».
     if table_nodes:

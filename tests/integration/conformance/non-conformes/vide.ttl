@@ -50,6 +50,8 @@
 
 <https://example.org/jeu/documentation> a foaf:Document .
 
+<https://example.org/licence> a dct:LicenseDocument .
+
 <https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/SNOMED-CT> a dct:Standard .
 
 <https://hdeu-dcat.data.health.europa.eu/resource/authority/standard/FHIR> a dct:Standard .

@@ -78,7 +78,9 @@ def test_invalid_address_is_ignored_with_a_warning(urn, name, value):
     dataset, graph = _read(urn, name, value)
 
     assert URIRef(value) not in graph.all_nodes()
-    [warning] = _issues(dataset, name, Severity.WARNING)
+    # Ignorée, la valeur compte ensuite comme absente : un champ recommandé est aussi « manquant ».
+    warnings = _issues(dataset, name, Severity.WARNING)
+    [warning] = [i for i in warnings if i.message != "manquant"]
     assert warning.dataset_urn == urn
     assert repr(value) in warning.message
     if urn == ASSET_URN:  # le message affiché doit dire quel asset corriger
@@ -271,14 +273,20 @@ def test_free_text_license_is_only_exported_as_rights():
     [distribution] = outcome.graph.objects(None, DCAT.distribution)
     rights = outcome.graph.value(distribution, DCT.rights)
     assert str(outcome.graph.value(rights, RDFS.label)) == "Etalab 2.0"
+    # Ignoré comme IRI, puis compté comme absent (#242).
+    ignored, missing = [i for i in outcome.dataset.issues if i.rdf_property == "dct:license"]
+    assert "IRI absolue attendue" in ignored.message
+    assert missing.message == "manquant"
 
 
-def test_blank_license_gives_no_rights_and_no_issue():
+def test_blank_license_counts_as_absent_and_gives_no_rights():
     outcome = _prepare("license", " ")
 
     assert isinstance(outcome, Prepared)
     assert list(outcome.graph.objects(None, DCT.rights)) == []
     assert "dct:rights" not in {i.rdf_property for i in outcome.dataset.issues}
+    [missing] = [i for i in outcome.dataset.issues if i.rdf_property == "dct:license"]
+    assert missing.message == "manquant"
 
 
 def test_regional_code_is_not_a_spatial_coverage():

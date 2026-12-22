@@ -82,7 +82,7 @@ ABSENT: dict[str, Change] = {
     **{
         f"{kind}.{name}": _assets(kind, **{name: None})
         for kind in ("distributions", "samples")
-        for name in ("byte_size", "format_uri", "rights", "table")
+        for name in ("byte_size", "format_uri", "license", "rights", "table")
     },
     "distributions.access_url": _assets("distributions", access_url=None),
 }

@@ -119,6 +119,7 @@
     dct:description "Fichier CSV"@fr ;
     dct:format <http://publications.europa.eu/resource/authority/file-type/CSV> ;
     dct:issued "2024-01-01T00:00:00+00:00"^^xsd:dateTime ;
+    dct:license <https://example.org/licence> ;
     dct:modified "2024-06-01T00:00:00+00:00"^^xsd:dateTime ;
     dct:rights <rights:3ecf0cb9-01c0-5587-b9ee-e36e9c557680> ;
     dct:title "patients.csv" ;
@@ -188,6 +189,7 @@ dpvpd:Age a dpv:PersonalData .
     dct:description "Fichier CSV"@fr ;
     dct:format <http://publications.europa.eu/resource/authority/file-type/CSV> ;
     dct:issued "2024-01-01T00:00:00+00:00"^^xsd:dateTime ;
+    dct:license <https://example.org/licence> ;
     dct:modified "2024-06-01T00:00:00+00:00"^^xsd:dateTime ;
     dct:rights <rights:812486a9-ea42-5d0e-87cb-4fc90898c304> ;
     dct:title "patients_echantillon.csv" ;
@@ -223,4 +225,6 @@ dpvpd:Age a dpv:PersonalData .
 <http://www.iana.org/assignments/media-types/text/csv> a dct:MediaType .
 
 <https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> a ont:LegalResource .
+
+<https://example.org/licence> a dct:LicenseDocument .
 

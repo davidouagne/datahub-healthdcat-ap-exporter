@@ -71,7 +71,7 @@ recommande d'autres champs, dont l'absence n'est pas encore signalée (#224).
 | `dct:temporal` | | `temporalCoverageStart`/`End` | |
 | `dct:accrualPeriodicity` | | `publishingFrequency` → `Frequency` | |
 | `dct:conformsTo` | | `referenceSpecification` → `ReferenceSpecification` (vocab d'auteur), URI du vocabulaire européen « Standard » ; une URI de cette liste passe telle quelle ; autre valeur → WARNING, ignorée (ADR-0007 § 4) | dataproduct.py |
-| `dct:license` | | `healthdcatap.license`, URI absolue ; un texte libre → WARNING, gardé seulement dans `dct:rights` | dataproduct.py |
+| `dct:license` | | `healthdcatap.license`, URI absolue, reprise sur chaque distribution ; un texte libre → WARNING, gardé seulement dans `dct:rights` | dataproduct.py |
 | `dct:isReferencedBy` | | `healthdcatap.isReferencedBy` ; DOI nu (`10.x/…`) ou `doi:` préfixé → `https://doi.org/…` | |
 | `healthdcatap:numberOfRecords`/`numberOfUniqueIndividuals`/`min|maxTypicalAge` | | `number` | |
 | `healthdcatap:populationCoverage` | | `healthdcatap.populationCoverage` | |
@@ -155,6 +155,7 @@ incomplets).
 | `dcat:byteSize` (`xsd:nonNegativeInteger`) | | | `datasetProfile.sizeInBytes` (aspect **timeseries**, lu via `ReadContext.get_dataset_profile` → `graph.get_latest_timeseries_value`) |
 | `dct:format` | R | | `healthdcatap.distributionFormat`, sinon déduit de l'extension du **nom technique** du dataset (jamais du displayName, qui ne la porte pas) : `.json`, `.ndjson` (→ `JSON`), `.csv`, `.parquet`, `.xml`. Autre nom, comme celui d'une table → rien n'est émis (#251) |
 | `dct:rights` (nœud `dct:RightsStatement`, pas un littéral direct — exigé `sh:BlankNodeOrIRI`) | | | texte de `healthdcatap.license` du DataProduct, URI ou texte libre |
+| `dct:license` | R | R | `healthdcatap.license` héritée du DataProduct, si c'est une URI absolue ; quand elle manque, un seul WARNING par DataProduct, et non un par distribution (#261) |
 | `dcatap:applicableLegislation` | M | M | hérité du DataProduct |
 | `dct:title` / `dct:description` | | | `datasetProperties.name`/`.description`, fusion `editableDatasetProperties` |
 | `adms:status` | | | `healthdcatap.distributionStatus` → `DistributionStatus` ; `deprecation.deprecated` écrase en `WITHDRAWN` |

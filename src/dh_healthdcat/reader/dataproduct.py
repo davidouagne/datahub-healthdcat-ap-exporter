@@ -10,6 +10,7 @@ G4/P0-6.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from dh_healthdcat import sp
@@ -324,11 +325,13 @@ def _read_assets(
     dp: Any,
     title: str,
     issues: list[ValidationIssue],
-    inherited_rights: str | None,
-    inherited_legislation: tuple[str, ...],
+    *,
+    rights: str | None,
+    license_: str | None,
+    applicable_legislation: tuple[str, ...],
 ) -> tuple[list[Distribution], list[Distribution]]:
     """Distributions / échantillons depuis dataProductProperties.assets, avec
-    héritage dct:rights et dcatap:applicableLegislation du DataProduct.
+    dct:rights, dct:license et dcatap:applicableLegislation hérités du DataProduct.
 
     ADR-0006 : dès qu'un asset est déclaré output port, les assets hors port
     ne sont pas lus (ni distribution, ni anomalie), sauf les échantillons
@@ -352,10 +355,12 @@ def _read_assets(
         distribution = dataset_reader.read_distribution(
             ctx, association.destinationUrn, association.destinationUrn, title, issues
         )
-        if distribution.rights is None and inherited_rights:
-            distribution = _with_rights(distribution, inherited_rights)
-        if not distribution.applicable_legislation and inherited_legislation:
-            distribution = _with_legislation(distribution, inherited_legislation)
+        distribution = replace(
+            distribution,
+            rights=rights,
+            license=license_,
+            applicable_legislation=applicable_legislation,
+        )
         (samples if distribution.is_sample else distributions).append(distribution)
     return distributions, samples
 
@@ -530,7 +535,15 @@ def read_data_product(
 
     # dct:rights accepte du texte libre : une licence qui n'est pas une IRI y reste (#242).
     rights = license_text if license_text and license_text.strip() else None
-    distributions, samples = _read_assets(ctx, dp, title, issues, rights, applicable_legislation)
+    distributions, samples = _read_assets(
+        ctx,
+        dp,
+        title,
+        issues,
+        rights=rights,
+        license_=license_,
+        applicable_legislation=applicable_legislation,
+    )
     # dct:modified : dernière modification des données, soit la plus récente
     # des distributions (datasetProperties.lastModified des assets). Le
     # DataProduct n'a pas d'horodatage propre (dataProductProperties n'en porte
@@ -584,15 +597,3 @@ def read_data_product(
         samples=tuple(samples),
         issues=issues,
     )
-
-
-def _with_rights(distribution: Distribution, rights: str) -> Distribution:
-    from dataclasses import replace
-
-    return replace(distribution, rights=rights)
-
-
-def _with_legislation(distribution: Distribution, legislation: tuple[str, ...]) -> Distribution:
-    from dataclasses import replace
-
-    return replace(distribution, applicable_legislation=legislation)
