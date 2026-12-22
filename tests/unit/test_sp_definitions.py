@@ -85,14 +85,13 @@ class TestContract:
                     mismatches.append((name, getter, definition.type, definition.cardinality))
         assert mismatches == []
 
-    def test_entity_types_cover_the_entities_read(self, reads):
-        missing = [
-            (name, entity_type)
-            for name, calls in reads.items()
-            for _, entity_type in calls
-            if entity_type not in _by_name()[name].entity_types
-        ]
-        assert missing == []
+    def test_entity_types_are_exactly_the_entities_read(self, reads):
+        """Une SP déclarée pour une entité où le reader l'ignore perdrait la
+        valeur saisie, sans avertissement (#258)."""
+
+        declared = {name: set(d.entity_types) for name, d in _by_name().items()}
+        read = {name: {entity_type for _, entity_type in calls} for name, calls in reads.items()}
+        assert declared == read
 
 
 def test_definitions_file_holds_local_names_only():
@@ -150,6 +149,8 @@ class TestMigrationGuide:
 
     # Définies en 0.3.0, retirées depuis : le guide garde leur ligne.
     REMOVED_SINCE = frozenset({"trustedDataHolder"})  # #222
+    # Le guide garde leurs types d'entités de la 0.3.0, réduits par #258.
+    ON_DATASET_UNTIL_258 = frozenset({"license", "referenceSpecification"})
     GUIDE = Path(__file__).parents[2] / "docs" / "migration-0.3.0.md"
 
     def test_error_message_points_to_the_guide(self):
@@ -168,7 +169,11 @@ class TestMigrationGuide:
                 sp.qualified(d.name),
                 d.type,
                 d.cardinality,
-                ", ".join(d.entity_types),
+                ", ".join(
+                    ("dataset", *d.entity_types)
+                    if d.name in self.ON_DATASET_UNTIL_258
+                    else d.entity_types
+                ),
             ]
             for d in sp_definitions.definitions()
         ]

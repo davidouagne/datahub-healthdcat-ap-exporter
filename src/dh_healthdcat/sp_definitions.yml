@@ -169,7 +169,7 @@
   description: "dct:conformsTo — standard du modèle de données. Codes connus : HL7-FHIR-R4, OMOP-CDM-5.4, HL7v2 ; une URI du vocabulaire européen « Standard » est aussi acceptée. Toute autre valeur n'est pas exportée."
   type: string
   cardinality: MULTIPLE
-  entity_types: [dataset, dataProduct]
+  entity_types: [dataProduct]
 
 # --- Accès et distributions ------------------------------------------------
 - name: accessRights
@@ -210,7 +210,7 @@
   description: "dct:license — URI de la licence (ex: https://creativecommons.org/licenses/by/4.0/). Un texte libre n'est exporté que dans dct:rights"
   type: string
   cardinality: SINGLE
-  entity_types: [dataset, dataProduct]
+  entity_types: [dataProduct]
 
 # --- Point de contact ------------------------------------------------------
 - name: contactPointEmail
