@@ -186,6 +186,6 @@ def _unreadable(response: httpx.Response, reason: str) -> HdhClientError:
 def _extract_detail(response: httpx.Response) -> str:
     try:
         body = response.json()
-        return str(body.get("detail", body))
     except ValueError:
         return response.text
+    return str(body.get("detail", body)) if isinstance(body, dict) else response.text

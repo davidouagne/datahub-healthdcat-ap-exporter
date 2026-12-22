@@ -172,3 +172,13 @@ def test_unreadable_answer_is_quoted_but_shortened(monkeypatch):
         CLIENT.update_dataset("orig-1", "ttl")
     assert "<html>Portail" in exc_info.value.detail
     assert len(exc_info.value.detail) < 400
+
+
+@pytest.mark.parametrize("body", ['["oops"]', "null", '"oops"'])
+def test_error_body_that_is_not_an_object_is_quoted_as_is(monkeypatch, body):
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: httpx.Response(500, text=body))
+
+    with pytest.raises(HdhClientError) as exc_info:
+        CLIENT.create_dataset("ttl")
+    assert exc_info.value.status_code == 500
+    assert exc_info.value.detail == body
