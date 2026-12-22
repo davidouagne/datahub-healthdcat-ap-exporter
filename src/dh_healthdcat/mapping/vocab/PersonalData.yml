@@ -144,23 +144,23 @@ PersonalData:
     SkinTone: Skin Tone
     PhysicalTrait: Physical Trait
     IncomeBracket: Income Bracket
-    Identifying: Initials
+    Identifying: Identifying
 
   fr:
-    Domicile: Adresse de décès
-    BirthPlace: Adresse de naissance
-    PhysicalAddress: Adresse de résidence
+    Domicile: "Domicile (ex. : région ou pays)"
+    BirthPlace: Lieu de naissance
+    PhysicalAddress: "Adresse physique (ex. : résidence)"
     EmailAddress: Adresse email
     IPAddress: Adresse IP
     BirthDate: Date de naissance
-    OfficialID: NIR / Numéro de sécurité sociale
+    OfficialID: "Identifiant ou document officiel (ex. : NIR, carte d'identité)"
     Name: Nom, prénom
     TelephoneNumber: Numéro de téléphone / fax
-    Gender: Sexe
-    AccountIdentifier: URL (site personnel, profil utilisateur, ...)
+    Gender: Genre ou sexe
+    AccountIdentifier: Identifiant de compte financier
     Identifier: Tout autre ID relié à un individu
     Age: Âge
-    MedicalHealth: Antécédents médicaux (familiaux et individuels)
+    MedicalHealth: Santé, état médical ou soins
     TradeUnionMembership: Appartenance syndicale
     Authenticating: "Authentification (ex. : identifiants de connexion)"
     PhysicalCharacteristic: Caractéristiques physiques
@@ -168,14 +168,14 @@ PersonalData:
     DNACode: Code ADN
     PINCode: Code PIN
     BankAccount: Compte bancaire
-    CriminalConviction: Condamnation criminelle
+    CriminalConviction: Condamnation pénale
     KnowledgeBelief: Connaissances et croyances
     EmailContent: "Contenu d'email"
     GPSCoordinate: Coordonnées GPS
     PhilosophicalBelief: Croyance philosophique
     ReligiousBelief: Croyance religieuse
     Demographic: Données démographiques
-    PersonalDocuments: "Documents personnels (ex. carte d’identité, permis, etc.)"
+    PersonalDocuments: "Documents personnels (ex. : journal intime, carnets)"
     Behavioral: Données comportementales
     Genetic: Données génétiques
     HealthRecord: Dossier médical
@@ -183,7 +183,7 @@ PersonalData:
     Emotion: Émotions
     Job: Emploi
     DigitalFingerprint: Empreinte numérique
-    MaritalStatus: État civil
+    MaritalStatus: Situation matrimoniale
     Ethnicity: Ethnicité
     Family: Famille
     Geographic: Données géographiques
@@ -195,10 +195,10 @@ PersonalData:
     Password: Mot de passe
     Nationality: Nationalité
     Username: "Nom d'utilisateur"
-    VehicalLicenseNumber: Numéro de permis de conduire
+    VehicalLicenseNumber: "Numéro d'immatriculation du véhicule"
     Opinion: Opinion
     PoliticalOpinion: Opinion politique
-    Sexual: Orientation sexuelle
+    Sexual: Sexualité (dont orientation et vie sexuelles)
     Passport: Passeport
     Country: Pays (si lié à une personne identifiable)
     PerformanceAtWork: Performance professionnelle
@@ -217,4 +217,4 @@ PersonalData:
     SkinTone: Teint de peau
     PhysicalTrait: Traits physiques
     IncomeBracket: Tranche de revenus
-    Identifying: Initiales
+    Identifying: Information identifiante (unique ou presque)
