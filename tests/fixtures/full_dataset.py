@@ -15,7 +15,7 @@ from pathlib import Path
 from rdflib import Graph
 
 from dh_healthdcat.mapping import vocabularies as v
-from dh_healthdcat.mapping.dataset import dataset_to_graph
+from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.model import (
     Agent,
     Column,
@@ -131,7 +131,7 @@ def export_path(access_right: str) -> Path:
 
 
 def export(access_right: str) -> Graph:
-    return dataset_to_graph(full_dataset(access_right))
+    return map_dataset(full_dataset(access_right)).graph
 
 
 if __name__ == "__main__":

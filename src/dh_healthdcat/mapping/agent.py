@@ -27,8 +27,8 @@ from rdflib.namespace import RDFS
 from dh_healthdcat import sp
 from dh_healthdcat.mapping.namespaces import CV, DCAT, DCT, FOAF, HEALTHDCATAP, VCARD
 from dh_healthdcat.mapping.nodes import node_uri
-from dh_healthdcat.mapping.requirements import report_missing, report_omitted
-from dh_healthdcat.model import Agent, ContactPoint, PeriodOfTime, ValidationIssue
+from dh_healthdcat.mapping.requirements import MappingReport
+from dh_healthdcat.model import Agent, ContactPoint, PeriodOfTime
 
 CONTACT_POINT_FIELDS = f"{sp.qualified('contactPointEmail')} ou {sp.qualified('contactPointUrl')}"
 
@@ -50,8 +50,7 @@ def add_publisher(
     dataset_uri: URIRef,
     agent: Agent,
     dataset_urn: str,
-    dataset_name: str,
-    issues: list[ValidationIssue],
+    report: MappingReport,
 ) -> URIRef | None:
     """dct:publisher → :HealthPublisherAgent_Shape. Retourne le nœud créé, ou None si
     le publisher est incomplet, donc omis."""
@@ -60,13 +59,13 @@ def add_publisher(
     if not _has_contact(agent):
         to_fill.append(_contact_fields("publisher"))
     if to_fill:
-        report_omitted(issues, dataset_name, dataset_urn, "dct:publisher", " et ".join(to_fill))
+        report.omitted("dct:publisher", " et ".join(to_fill))
         return None
 
     node = node_uri("publisher", dataset_urn)
     graph.add((dataset_uri, DCT.publisher, node))
-    _add_named_agent(graph, node, agent, dataset_urn, dataset_name, issues, role="publisher")
-    _add_agent_contact(graph, node, agent, dataset_urn, dataset_name, issues, role="publisher")
+    _add_named_agent(graph, node, agent, report, role="publisher")
+    _add_agent_contact(graph, node, agent, dataset_urn, report, role="publisher")
 
     if agent.publisher_type:
         graph.add((node, DCT.type, URIRef(agent.publisher_type)))
@@ -81,19 +80,18 @@ def add_creator(
     dataset_uri: URIRef,
     agent: Agent,
     dataset_urn: str,
-    dataset_name: str,
-    issues: list[ValidationIssue],
+    report: MappingReport,
 ) -> URIRef | None:
     """dct:creator → foaf:Agent (:Agent_Shape uniquement, pas de contrainte santé).
     Retourne None si son nom manque : il est alors omis."""
 
     if not agent.name:
-        report_omitted(issues, dataset_name, dataset_urn, "dct:creator", _name_field("creator"))
+        report.omitted("dct:creator", _name_field("creator"))
         return None
 
     node = node_uri("creator", dataset_urn)
     graph.add((dataset_uri, DCT.creator, node))
-    _add_named_agent(graph, node, agent, dataset_urn, dataset_name, issues, role="creator")
+    _add_named_agent(graph, node, agent, report, role="creator")
     if agent.homepage:
         graph.add((node, FOAF.homepage, URIRef(agent.homepage)))
     if agent.mbox:
@@ -106,15 +104,14 @@ def add_hdab(
     dataset_uri: URIRef,
     agent: Agent,
     dataset_urn: str,
-    dataset_name: str,
-    issues: list[ValidationIssue],
+    report: MappingReport,
 ) -> URIRef:
     """healthdcatap:hdab → :HealthAgent_Shape (cv:contactPoint exigé)."""
 
     node = node_uri("hdab", dataset_urn)
     graph.add((dataset_uri, HEALTHDCATAP.hdab, node))
-    _add_named_agent(graph, node, agent, dataset_urn, dataset_name, issues, role="hdab")
-    _add_agent_contact(graph, node, agent, dataset_urn, dataset_name, issues, role="hdab")
+    _add_named_agent(graph, node, agent, report, role="hdab")
+    _add_agent_contact(graph, node, agent, dataset_urn, report, role="hdab")
     return node
 
 
@@ -122,9 +119,7 @@ def _add_named_agent(
     graph: Graph,
     node: URIRef,
     agent: Agent,
-    dataset_urn: str,
-    dataset_name: str,
-    issues: list[ValidationIssue],
+    report: MappingReport,
     *,
     role: str,
 ) -> None:
@@ -132,7 +127,7 @@ def _add_named_agent(
     if agent.name:
         graph.add((node, FOAF.name, Literal(agent.name)))
     else:
-        report_missing(issues, dataset_name, dataset_urn, "foaf:name", _name_field(role))
+        report.missing("foaf:name", _name_field(role))
 
 
 def _add_agent_contact(
@@ -140,15 +135,14 @@ def _add_agent_contact(
     node: URIRef,
     agent: Agent,
     dataset_urn: str,
-    dataset_name: str,
-    issues: list[ValidationIssue],
+    report: MappingReport,
     *,
     role: str,
 ) -> None:
     """cv:contactPoint → cv:ContactPoint : un email ou une page web suffit."""
 
     if not _has_contact(agent):
-        report_missing(issues, dataset_name, dataset_urn, "cv:contactPoint", _contact_fields(role))
+        report.missing("cv:contactPoint", _contact_fields(role))
         return
     contact = node_uri("contactPoint", dataset_urn, role)
     graph.add((node, CV.contactPoint, contact))
@@ -164,27 +158,16 @@ def add_contact_point(
     dataset_uri: URIRef,
     cp: ContactPoint,
     dataset_urn: str,
-    dataset_name: str,
-    issues: list[ValidationIssue],
-    *,
-    required: bool,
+    report: MappingReport,
 ) -> URIRef | None:
     """dcat:contactPoint → vcard:Kind, avec hasEmail, hasURL ou les deux, en IRI.
-    Sans aucun des deux, il est omis (None), sauf s'il est exigé (`required`)."""
+    Sans aucun des deux, il est omis (None), sauf s'il est exigé."""
 
     if not (cp.email or cp.url):
-        if not required:
-            report_omitted(
-                issues, dataset_name, dataset_urn, "dcat:contactPoint", CONTACT_POINT_FIELDS
-            )
+        if not report.requires("dcat:contactPoint"):
+            report.omitted("dcat:contactPoint", CONTACT_POINT_FIELDS)
             return None
-        report_missing(
-            issues,
-            dataset_name,
-            dataset_urn,
-            "vcard:hasEmail ou vcard:hasURL",
-            CONTACT_POINT_FIELDS,
-        )
+        report.missing("vcard:hasEmail ou vcard:hasURL", CONTACT_POINT_FIELDS)
 
     node = node_uri("contact", dataset_urn)
     graph.add((dataset_uri, DCAT.contactPoint, node))

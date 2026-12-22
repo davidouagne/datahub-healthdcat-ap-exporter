@@ -92,7 +92,8 @@ Deux choix antérieurs expliquent ces refus :
   jeu, l'exclut. Un champ qu'elle recommande donne un WARNING ; un élément incomplet
   qu'elle n'exige pas est omis, avec un WARNING. Aucune option ne rétablit l'ancien filtre : si le
   Catalogue HDH refuse un jeu conforme, c'est à lui signaler (décision 5). La liste reste
-  écrite dans le mapping, et un test la compare aux règles embarquées.*
+  écrite dans le mapping, et un test la compare aux règles embarquées. Depuis #270, le
+  mapping rend ces erreurs avec le graphe, et non plus dans `HealthDataset.issues`.*
 - **Listes de codes.** Le 2026-12-22, le serveur des vocabulaires européens renvoyait un RDF
   vide. Les listes se lisent dans les fichiers publiés avec le validateur.
 - La Release 8 est encore un projet de spécification de la Commission européenne. La cible

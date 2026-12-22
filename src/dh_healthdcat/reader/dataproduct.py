@@ -370,5 +370,5 @@ def read_data_product(
         parent_iri=parent_iri,
         distributions=tuple(distributions),
         samples=tuple(samples),
-        issues=report.issues,
+        reading_issues=tuple(report.issues),
     )

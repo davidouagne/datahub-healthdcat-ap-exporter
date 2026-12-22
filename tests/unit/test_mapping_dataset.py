@@ -8,11 +8,12 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import date, datetime
 
-from rdflib import RDF, XSD, Literal, URIRef
+import pytest
+from rdflib import RDF, XSD, Graph, Literal, URIRef
 from rdflib.namespace import SKOS
 
 from dh_healthdcat.mapping import vocabularies as v
-from dh_healthdcat.mapping.dataset import dataset_to_graph
+from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.namespaces import CSVW, DCAT, DCATAP, DCT, DPV, FOAF, HEALTHDCATAP
 from dh_healthdcat.model import (
     Agent,
@@ -23,6 +24,8 @@ from dh_healthdcat.model import (
     PeriodOfTime,
     Severity,
     Table,
+    ValidationIssue,
+    has_errors,
 )
 from dh_healthdcat.validate.shacl import validate_graph
 
@@ -112,11 +115,16 @@ def _fully_conformant_dataset() -> HealthDataset:
     )
 
 
+def _mapped(dataset: HealthDataset) -> tuple[Graph, tuple[ValidationIssue, ...]]:
+    mapped = map_dataset(dataset)
+    return mapped.graph, mapped.issues
+
+
 def test_fully_populated_dataset_conforms_to_shacl():
     dataset = _fully_conformant_dataset()
-    graph = dataset_to_graph(dataset)
+    graph, issues = _mapped(dataset)
 
-    assert dataset.issues == []
+    assert issues == ()
     result = validate_graph(graph)
     assert result.conforms, result.report_text
 
@@ -145,7 +153,7 @@ def test_cited_resources_declare_the_class_required_by_release_8():
     """#231 : classes de `ranges/range.ttl` et de DCAT-AP 3.0, publiées avec le
     validateur officiel."""
 
-    graph = dataset_to_graph(_with_every_cited_resource())
+    graph = map_dataset(_with_every_cited_resource()).graph
 
     eli = "http://data.europa.eu/eli/ontology#"
     expected = {
@@ -184,20 +192,20 @@ def test_dataset_type_is_a_concept_only_with_its_label():
     dataset = _with_every_cited_resource()
     dataset_type = URIRef(dataset.dataset_type)
 
-    labelled = dataset_to_graph(dataset)
+    labelled = map_dataset(dataset).graph
     assert (
         dataset_type,
         SKOS.prefLabel,
         Literal("Données personnelles", lang="fr"),
     ) in labelled
 
-    unlabelled = dataset_to_graph(replace(dataset, dataset_type_label=None))
+    unlabelled = map_dataset(replace(dataset, dataset_type_label=None)).graph
     assert (None, DCT.type, dataset_type) in unlabelled
     assert (dataset_type, RDF.type, SKOS.Concept) not in unlabelled
 
 
-def test_missing_required_fields_are_reported_with_datahub_field_name():
-    dataset = HealthDataset(
+def _empty_dataset() -> HealthDataset:
+    return HealthDataset(
         source_urn="urn:li:dataProduct:empty",
         dataset_id="empty",
         identifier="https://eds.aphp.fr/dataset/empty",
@@ -205,13 +213,17 @@ def test_missing_required_fields_are_reported_with_datahub_field_name():
         description="Un jeu de test volontairement vide.",
     )
 
-    graph = dataset_to_graph(dataset)
+
+def test_missing_required_fields_are_reported_with_datahub_field_name():
+    dataset = _empty_dataset()
+
+    graph, issues = _mapped(dataset)
     result = validate_graph(graph)
 
-    assert dataset.has_errors
+    assert has_errors(issues)
     assert not result.conforms
 
-    by_property = {i.rdf_property: i for i in dataset.issues}
+    by_property = {i.rdf_property: i for i in issues}
     category = by_property["healthdcatap:healthCategory"]
     assert category.datahub_field == "healthdcatap.healthCategory"
     errors = {p for p, i in by_property.items() if i.severity is Severity.ERROR}
@@ -228,7 +240,7 @@ def test_has_structured_data_true_when_an_asset_carries_a_schema():
     (`csvw:Table` construite depuis `schemaMetadata`)."""
 
     dataset = _fully_conformant_dataset()  # le sample porte déjà une Table
-    graph = dataset_to_graph(dataset)
+    graph = map_dataset(dataset).graph
     dataset_uri = next(graph.subjects(HEALTHDCATAP.hasStructuredData, None))
     values = list(graph.objects(dataset_uri, HEALTHDCATAP.hasStructuredData))
 
@@ -240,18 +252,10 @@ def test_has_structured_data_false_is_emitted_when_no_asset_carries_a_schema():
     compris, quand aucun asset ne porte de schéma."""
 
     dataset = _fully_conformant_dataset()
-    dataset.samples = (
-        Distribution(
-            node_id=dataset.samples[0].node_id,
-            title=dataset.samples[0].title,
-            is_sample=True,
-            access_url=dataset.samples[0].access_url,
-            source_urn=dataset.samples[0].source_urn,
-        ),
-    )
+    dataset = replace(dataset, samples=(replace(dataset.samples[0], table=None),))
     assert all(d.table is None for d in (*dataset.distributions, *dataset.samples))
 
-    graph = dataset_to_graph(dataset)
+    graph = map_dataset(dataset).graph
     dataset_uri = next(graph.subjects(HEALTHDCATAP.hasStructuredData, None))
     values = list(graph.objects(dataset_uri, HEALTHDCATAP.hasStructuredData))
 
@@ -264,7 +268,7 @@ def test_has_variables_groups_every_csvw_table_under_one_tablegroup():
     schemaMetadata (distributions comme échantillons)."""
 
     dataset = _fully_conformant_dataset()  # 1 csvw:Table, portée par le sample
-    graph = dataset_to_graph(dataset)
+    graph = map_dataset(dataset).graph
 
     dataset_uri = next(graph.subjects(HEALTHDCATAP.hasVariables, None))
     groups = list(graph.objects(dataset_uri, HEALTHDCATAP.hasVariables))
@@ -281,22 +285,22 @@ def test_has_variables_groups_every_csvw_table_under_one_tablegroup():
 def _with_columns(*columns: Column) -> HealthDataset:
     dataset = _fully_conformant_dataset()
     (sample,) = dataset.samples
-    dataset.samples = (replace(sample, table=Table(title="Patient", columns=columns)),)
-    return dataset
+    table = Table(title="Patient", columns=columns)
+    return replace(dataset, samples=(replace(sample, table=table),))
 
 
 def test_tables_and_columns_have_the_titles_required_by_release_8():
     """#222 : dct:title sur le TableGroup (titre du jeu), csvw:title sur la colonne."""
 
     dataset = _with_columns(Column(name="id", description="Identifiant", datatype="string"))
-    graph = dataset_to_graph(dataset)
+    graph, issues = _mapped(dataset)
 
     (group,) = graph.subjects(RDF.type, CSVW.TableGroup)
     assert graph.value(group, DCT.title) == Literal("Venues et sejours des patients", lang="fr")
     (column,) = graph.subjects(RDF.type, CSVW.Column)
     assert graph.value(column, CSVW["title"]) == Literal("id")
     assert (column, CSVW.titles, None) not in graph
-    assert dataset.issues == []
+    assert issues == ()
 
 
 def test_column_without_description_takes_its_name_with_one_warning_per_table():
@@ -305,7 +309,7 @@ def test_column_without_description_takes_its_name_with_one_warning_per_table():
         Column(name="sexe", description=None, datatype="string"),
         Column(name="age", description="", datatype="integer"),
     )
-    graph = dataset_to_graph(dataset)
+    graph, issues = _mapped(dataset)
 
     descriptions = {
         str(graph.value(column, CSVW.name)): graph.value(column, DCT.description)
@@ -316,7 +320,7 @@ def test_column_without_description_takes_its_name_with_one_warning_per_table():
         "sexe": Literal("sexe"),
         "age": Literal("age"),
     }
-    (issue,) = dataset.issues
+    (issue,) = issues
     assert issue.severity is Severity.WARNING
     assert issue.dataset_urn == dataset.samples[0].source_urn
     assert "2 colonne(s) sur 3" in issue.message
@@ -327,17 +331,9 @@ def test_no_tablegroup_when_no_asset_carries_a_schema():
     aucune table → aucun csvw:TableGroup, aucun hasVariables."""
 
     dataset = _fully_conformant_dataset()
-    dataset.samples = (
-        Distribution(
-            node_id=dataset.samples[0].node_id,
-            title=dataset.samples[0].title,
-            is_sample=True,
-            access_url=dataset.samples[0].access_url,
-            source_urn=dataset.samples[0].source_urn,
-        ),
-    )
+    dataset = replace(dataset, samples=(replace(dataset.samples[0], table=None),))
 
-    graph = dataset_to_graph(dataset)
+    graph = map_dataset(dataset).graph
 
     assert list(graph.objects(None, HEALTHDCATAP.hasVariables)) == []
     assert list(graph.subjects(RDF.type, CSVW.TableGroup)) == []
@@ -349,7 +345,7 @@ def test_issued_is_emitted_as_xsd_date_not_datetime():
     horodatage (`xsd:dateTime`)."""
 
     dataset = _fully_conformant_dataset()
-    graph = dataset_to_graph(dataset)
+    graph = map_dataset(dataset).graph
 
     assert list(graph.objects(None, DCT.issued)) == [Literal(date(2019, 1, 1), datatype=XSD.date)]
 
@@ -359,11 +355,43 @@ def test_format_is_recommended_for_a_distribution_only():
 
     dataset = _fully_conformant_dataset()
     (distribution,) = dataset.distributions
-    dataset.distributions = (replace(distribution, byte_size=None, format_uri=None, rights=None),)
+    bare = replace(distribution, byte_size=None, format_uri=None, rights=None)
 
-    dataset_to_graph(dataset)  # enrichit dataset.issues en place
+    _, issues = _mapped(replace(dataset, distributions=(bare,)))
 
-    (issue,) = dataset.issues  # l'échantillon n'a pas non plus ces champs
+    (issue,) = issues  # l'échantillon n'a pas non plus ces champs
     assert issue.severity is Severity.WARNING
     assert issue.rdf_property == "dct:format"
     assert issue.dataset_urn == distribution.source_urn
+
+
+def _incomplete_dataset() -> HealthDataset:
+    """Chaque partie du mapping y relève une anomalie : agents, contact, assets, colonnes."""
+
+    nobody = Agent(name="", homepage="", mbox="")
+    dataset = _with_columns(Column(name="id", description=None, datatype="string"))
+    (distribution,), (sample,) = dataset.distributions, dataset.samples
+    return replace(
+        dataset,
+        publisher=nobody,
+        creator=nobody,
+        hdab=nobody,
+        contact_point=ContactPoint(name="Contact"),
+        distributions=(replace(distribution, access_url=None, format_uri=None),),
+        samples=(sample, replace(sample, access_url=None)),
+    )
+
+
+@pytest.mark.parametrize("build", [_empty_dataset, _incomplete_dataset])
+def test_mapping_twice_gives_the_same_result_and_leaves_the_dataset_unchanged(build):
+    """#270 : le mapping rend ses anomalies au lieu de les ajouter au jeu reçu."""
+
+    dataset = build()
+    before = replace(dataset)
+
+    first, second = map_dataset(dataset), map_dataset(dataset)
+
+    assert first.issues
+    assert first.issues == second.issues
+    assert set(first.graph) == set(second.graph)
+    assert dataset == before
