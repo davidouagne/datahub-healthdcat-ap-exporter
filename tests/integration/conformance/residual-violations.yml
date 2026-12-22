@@ -48,30 +48,6 @@
   path: http://purl.org/dc/terms/title
   constraint: MinCount
 
-- issue: 228
-  focus: "dataset:dhhc-verify-venues"
-  path: http://purl.org/dc/terms/conformsTo
-  constraint: Class
-  value: "http://hl7.org/fhir/4.0.1"
-
-- issue: 228
-  focus: "dataset:dhhc-verify-venues"
-  path: http://purl.org/dc/terms/conformsTo
-  constraint: Class
-  value: "https://example.org/conformsTo/OSIRIS"
-
-- issue: 228
-  focus: "dataset:dhhc-verify-venues"
-  path: http://purl.org/dc/terms/conformsTo
-  constraint: Node
-  value: "http://hl7.org/fhir/4.0.1"
-
-- issue: 228
-  focus: "dataset:dhhc-verify-venues"
-  path: http://purl.org/dc/terms/conformsTo
-  constraint: Node
-  value: "https://example.org/conformsTo/OSIRIS"
-
 - issue: 231
   focus: "dataset:dhhc-verify-venues"
   path: http://data.europa.eu/r5r/applicableLegislation

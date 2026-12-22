@@ -64,7 +64,7 @@ vérifié par le SHACL de base · `⚙️` = dérivé/calculé, pas une saisie.
 | `dct:modified` (`xsd:dateTime`) | | ⚙️ le plus récent des `dct:modified` des distributions (`datasetProperties.lastModified` des assets, hors `adms:sample`) ; absent si aucun asset n'en porte. `dataProductProperties` n'a pas d'horodatage propre | dataproduct.py |
 | `dct:temporal` | | `temporalCoverageStart`/`End` | |
 | `dct:accrualPeriodicity` | | `publishingFrequency` → `Frequency` | |
-| `dct:conformsTo` | | `referenceSpecification` → `ReferenceSpecification` (vocab d'auteur) ; code hors vocab → `{base_uri}/conformsTo/<code>` (ex. `OSIRIS`) | |
+| `dct:conformsTo` | | `referenceSpecification` → `ReferenceSpecification` (vocab d'auteur), URI du vocabulaire européen « Standard » ; une URI de cette liste passe telle quelle ; autre valeur → WARNING, ignorée (ADR-0007 § 4) | dataproduct.py |
 | `dct:license` | | `license`, passage direct | |
 | `dct:isReferencedBy` | | `healthdcatap.isReferencedBy` ; DOI nu (`10.x/…`) ou `doi:` préfixé → `https://doi.org/…` | |
 | `healthdcatap:numberOfRecords`/`numberOfUniqueIndividuals`/`min|maxTypicalAge` | | `number` | |
@@ -132,10 +132,11 @@ d'auteur :
   `https://smt.esante.gouv.fr/terminologie-*`, CIP13 et UCD partageant celle du
   référentiel CIP/UCD ; vérifiées le 2026-10-29, cf.
   `docs/research/coding-system-uris.md`).
-- **`ReferenceSpecification.yml`** — `HL7-FHIR-R4` → `http://hl7.org/fhir/4.0.1`,
-  `OMOP-CDM-5.4` → page GitHub Pages OHDSI versionnée, `HL7v2` → `urn:hl7-org:v2xml`
-  (URIs vérifiées le 2026-08-28, cf. `docs/research/reference-specification-uris.md`).
-  Câblé dans `reader/dataproduct.py` ; code hors vocab → `{base_uri}/conformsTo/<code>`.
+- **`ReferenceSpecification.yml`** — `HL7-FHIR-R4`, `OMOP-CDM-5.4` et `HL7v2` →
+  entrées `FHIR`, `OMOP-CDM` et `HL7` du vocabulaire européen « Standard » (Release 8,
+  vérifié le 2026-12-22), qui ne précise pas les versions. Les 25 URI officielles y
+  sont listées. Câblé dans `reader/dataproduct.py` ; toute autre valeur est ignorée
+  avec un WARNING.
 - **`DistributionStatus.yml`** — `COMPLETED` / `WITHDRAWN` → NAL EU Publications
   Office `.../distribution-status/*`. Câblé dans `reader/dataset.py` (`adms:status`) ;
   une dépréciation DataHub écrase en `WITHDRAWN`.

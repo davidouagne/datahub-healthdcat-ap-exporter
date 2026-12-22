@@ -4,7 +4,7 @@ explicite (REQ-011)."""
 
 from __future__ import annotations
 
-from rdflib import Graph, URIRef
+from rdflib import Graph
 from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
@@ -73,6 +73,3 @@ def test_export_uses_the_profile_base_uri(tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     identifiers = {str(o) for o in Graph().parse(output).objects(None, DCT.identifier)}
     assert any(i.startswith("https://data.exemple.fr/dataset/") for i in identifiers)
-    assert URIRef("https://data.exemple.fr/conformsTo/OSIRIS") in set(
-        Graph().parse(output).objects(None, DCT.conformsTo)
-    )

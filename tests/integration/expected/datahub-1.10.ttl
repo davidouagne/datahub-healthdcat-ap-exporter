@@ -27,8 +27,7 @@
     healthdcatap:numberOfRecords "1000"^^xsd:nonNegativeInteger ;
     dct:accessRights <http://publications.europa.eu/resource/authority/access-right/NON_PUBLIC> ;
     dct:accrualPeriodicity <http://publications.europa.eu/resource/authority/frequency/DAILY> ;
-    dct:conformsTo <http://hl7.org/fhir/4.0.1>,
-        <https://example.org/conformsTo/OSIRIS> ;
+    dct:conformsTo <https://hdeu-dcat.data.health.europa.eu/resource/authority/standard/FHIR> ;
     dct:description "Enregistrements de venues et sejours."@fr ;
     dct:identifier "https://example.org/dataset/dhhc-verify-venues"^^xsd:anyURI ;
     dct:isReferencedBy <https://doi.org/10.1234/abcd.2019>,

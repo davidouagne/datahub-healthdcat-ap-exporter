@@ -135,7 +135,7 @@ class TestUpsertFormat:
             assert [v["value"] for v in entry["allowed_values"]] == vocabulary.codes
 
     def test_reference_specification_is_not_restricted(self):
-        """Le reader accepte tout code grâce au repli dct:conformsTo local."""
+        """Le reader accepte aussi les URI du vocabulaire européen, en plus des codes."""
 
         assert _by_name()["referenceSpecification"].vocabulary is None
 

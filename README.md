@@ -203,7 +203,7 @@ Résolution par champ, chacun indépendamment, du plus prioritaire au moins prio
 | Variable de clé API | `--api-key-env` `>` `api_key_env` du profil `>` `HDH_API_KEY` |
 | URI de base | `--base-uri` `>` `base_uri` du profil sélectionné — **obligatoire**, sans valeur par défaut |
 
-L'**URI de base** est l'espace de noms HTTP de l'adoptant : l'exporteur y forge `dct:identifier` (`<base>/dataset/<id>`) et les spécifications de référence qu'aucun vocabulaire ne résout (`<base>/conformsTo/<code>`). `export-file` et `push-hdh` la lisent dans le profil (`--config`/`--profile` valent aussi pour `export-file`) ou via `--base-uri`. Sans l'une ni l'autre, la commande s'arrête avant tout appel réseau (code de sortie 2).
+L'**URI de base** est l'espace de noms HTTP de l'adoptant : l'exporteur y forge `dct:identifier` (`<base>/dataset/<id>`). `export-file` et `push-hdh` la lisent dans le profil (`--config`/`--profile` valent aussi pour `export-file`) ou via `--base-uri`. Sans l'une ni l'autre, la commande s'arrête avant tout appel réseau (code de sortie 2).
 
 Sans fichier de configuration, `push-hdh --hdh-url … --base-uri …` (clé dans `$HDH_API_KEY`) fonctionne comme avant.
 

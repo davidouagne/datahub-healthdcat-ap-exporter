@@ -29,16 +29,19 @@ class UnknownVocabularyValueError(ValueError):
 
     _SAMPLE_SIZE = 10
 
-    def __init__(self, vocabulary: str, code: str, valid_codes: list[str]) -> None:
+    def __init__(
+        self, vocabulary: str, code: str, valid_codes: list[str], *, accepts_uris: bool = False
+    ) -> None:
         self.vocabulary = vocabulary
         self.code = code
         self.valid_codes = valid_codes
         sample = ", ".join(sorted(valid_codes)[: self._SAMPLE_SIZE])
         overflow = len(valid_codes) - self._SAMPLE_SIZE
         more = f" (+{overflow} autres)" if overflow > 0 else ""
+        uris = ", ou une URI du vocabulaire officiel" if accepts_uris else ""
         super().__init__(
             f'valeur "{code}" absente du vocabulaire {vocabulary}. '
-            f"Valeurs attendues : {sample}{more}."
+            f"Valeurs attendues : {sample}{more}{uris}."
         )
 
 
@@ -49,6 +52,8 @@ class Vocabulary:
     labels_fr: dict[str, str]
     # Codes émis en texte, avec ou sans URI (terminologies nationales de CodingSystem).
     code_values: dict[str, str] = field(default_factory=dict)
+    # URI officielles admises telles quelles, à la place d'un code (ReferenceSpecification).
+    accepted_uris: frozenset[str] = frozenset()
 
     @property
     def codes(self) -> list[str]:
@@ -57,10 +62,14 @@ class Vocabulary:
         return list(dict.fromkeys([*self.code_to_uri, *self.code_values]))
 
     def resolve(self, code: str) -> str:
+        if code in self.accepted_uris:
+            return code
         try:
             return self.code_to_uri[code]
         except KeyError:
-            raise UnknownVocabularyValueError(self.name, code, self.codes) from None
+            raise UnknownVocabularyValueError(
+                self.name, code, self.codes, accepts_uris=bool(self.accepted_uris)
+            ) from None
 
     def resolve_optional(self, code: str | None) -> str | None:
         return None if code is None else self.resolve(code)
@@ -91,6 +100,7 @@ def _load(name: str) -> Vocabulary:
         code_to_uri=dict(body["vocabulary_list"]),
         labels_fr=dict(body.get("fr", {})),
         code_values=dict(body.get("code_values", {})),
+        accepted_uris=frozenset(body.get("accepted_uris", ())),
     )
 
 

@@ -36,11 +36,10 @@ dictionnaire équivalent) :
   avec les `CodeSystem.url` du SMT de l'ANS vérifiées le 2026-10-29 (voir
   `docs/research/coding-system-uris.md`).
 - `ReferenceSpecification.yml` : `HL7-FHIR-R4` / `OMOP-CDM-5.4` / `HL7v2` de
-  `healthdcatap.referenceSpecification` (→ `dct:conformsTo`) vers leurs
-  URIs canoniques, vérifiées contre les sources primaires le 2026-08-28 (voir
-  `docs/research/reference-specification-uris.md`). Tout autre code (p. ex.
-  `OSIRIS`) retombe sur `<URI de base>/conformsTo/<code>` côté
-  `reader/dataproduct.py`.
+  `healthdcatap.referenceSpecification` (→ `dct:conformsTo`) vers le
+  vocabulaire européen « Standard » (Release 8, vérifié le 2026-12-22), et la
+  liste de ses 25 URI, admises telles quelles. Toute autre valeur est ignorée
+  avec un WARNING.
 - `DistributionStatus.yml` : `COMPLETED` / `WITHDRAWN` de
   `healthdcatap.distributionStatus` (→ `adms:status`) vers le NAL EU
   Publications Office `.../distribution-status/*` (sous-ensemble retenu par le

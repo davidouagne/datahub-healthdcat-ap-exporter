@@ -42,21 +42,6 @@ def test_legal_basis_matches_dpv_gdpr_extension():
     assert v.LEGAL_BASIS.resolve("eu-gdpr:A9-2-j") == "https://w3id.org/dpv/legal/eu/gdpr#A9-2-j"
 
 
-def test_reference_specification_maps_standards_to_canonical_uris():
-    # Vocabulaire d'auteur (pas vendu du HDH) — URIs canoniques vérifiées le
-    # 2026-08-28 contre les sources primaires (voir docs/research/
-    # reference-specification-uris.md). OSIRIS n'y figure pas : il retombe sur
-    # urn:aphp:conformsTo:OSIRIS côté reader.
-    assert v.REFERENCE_SPECIFICATION.resolve("HL7-FHIR-R4") == "http://hl7.org/fhir/4.0.1"
-    assert (
-        v.REFERENCE_SPECIFICATION.resolve("OMOP-CDM-5.4")
-        == "https://ohdsi.github.io/CommonDataModel/cdm54.html"
-    )
-    assert v.REFERENCE_SPECIFICATION.resolve("HL7v2") == "urn:hl7-org:v2xml"
-    with pytest.raises(v.UnknownVocabularyValueError):
-        v.REFERENCE_SPECIFICATION.resolve("OSIRIS")
-
-
 def test_coding_system_accepts_the_nine_codes_and_names_them_all():
     # CIP13 et UCD n'ont pas d'URI européenne (#220) : ils restent des codes admis.
     # NFS, ancienne valeur ambiguë, est la NABM (#138).
