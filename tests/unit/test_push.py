@@ -8,6 +8,9 @@ invalides au HDH est une propriété de sûreté, pas une préférence."""
 
 from __future__ import annotations
 
+import httpx
+
+from dh_healthdcat.emit.hdh_client import HdhClient
 from dh_healthdcat.emit.state import PushState
 from dh_healthdcat.pipeline import (
     Planned,
@@ -156,3 +159,31 @@ def test_a_failed_push_does_not_prevent_the_next_dataproduct(tmp_path):
     assert isinstance(outcomes[1], Pushed)
     assert len(target.created) == 1
     assert state.hdh_id_for(DATAPRODUCT_URN) == outcomes[1].hdh_id
+
+
+def test_an_unreadable_answer_only_fails_its_own_dataset(tmp_path, monkeypatch):
+    """#269 : une page HTML reçue avec un statut 200 n'arrête pas l'envoi du lot."""
+
+    other_urn = "urn:li:dataProduct:autre"
+    ctx = build_context()
+    ctx.graph.copy_data_product(other_urn, title="Autre jeu")
+    answers = iter(
+        [httpx.Response(200, text="<html>Portail</html>"), httpx.Response(200, json={"id": "u2"})]
+    )
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: next(answers))
+    state = PushState.open(tmp_path / "state.json", instance="https://hdh.test")
+
+    outcomes = list(
+        push(
+            ctx,
+            [DATAPRODUCT_URN, other_urn],
+            base_uri=BASE_URI,
+            target=HdhClient(base_url="https://hdh.test", api_key="mdc_x"),
+            state=state,
+        )
+    )
+
+    assert [type(o) for o in outcomes] == [PushFailed, Pushed]
+    assert "peut-être été créé" in outcomes[0].error
+    assert state.hdh_id_for(DATAPRODUCT_URN) is None
+    assert state.hdh_id_for(other_urn) == "u2"

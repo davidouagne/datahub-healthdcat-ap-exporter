@@ -1,8 +1,8 @@
 """emit/hdh_client.py : client HTTP `/ingest/datasets` — statuts de succès,
-mapping d'erreurs (401/403/404/autre) et enveloppe des échecs de transport
-(story 13). `httpx.get/post/put/delete` sont monkeypatchés directement (pas
-de dépendance de test HTTP supplémentaire) — jusqu'ici jamais exercé par la
-suite (issue #79)."""
+mapping d'erreurs (401/403/404/autre), enveloppe des échecs de transport
+(story 13) et réponses illisibles (#269). `httpx.get/post/put/delete` sont
+monkeypatchés directement (pas de dépendance de test HTTP supplémentaire) —
+jusqu'ici jamais exercé par la suite (issue #79)."""
 
 from __future__ import annotations
 
@@ -116,3 +116,59 @@ def test_error_body_without_a_detail_key_falls_back_to_the_whole_body(monkeypatc
     with pytest.raises(HdhClientError) as exc_info:
         CLIENT.create_dataset("ttl")
     assert exc_info.value.detail == str({"error": "oops"})
+
+
+# --- Réponse de succès illisible (#269) ----------------------------------------
+
+UNREADABLE = [
+    pytest.param(b"<html>Portail</html>", id="page HTML"),
+    pytest.param(b"", id="corps vide"),
+    pytest.param(b'{"id": "\xff"}', id="pas de l'UTF-8"),
+    pytest.param(b'["u1"]', id="pas un objet"),
+]
+WITHOUT_ID = [
+    pytest.param(b'{"status": "ok"}', id="id absent"),
+    pytest.param(b'{"id": null}', id="id nul"),
+    pytest.param(b'{"id": " "}', id="id vide"),
+    pytest.param(b'{"id": ["u1"]}', id="id qui n'est pas un texte"),
+]
+
+
+def _answer(monkeypatch, body: bytes) -> None:
+    for verb in ("get", "post", "put"):
+        monkeypatch.setattr(httpx, verb, lambda url, **kw: httpx.Response(200, content=body))
+
+
+@pytest.mark.parametrize("body", [*UNREADABLE, *WITHOUT_ID])
+def test_unreadable_creation_warns_that_the_dataset_may_exist(monkeypatch, body):
+    _answer(monkeypatch, body)
+
+    with pytest.raises(HdhClientError, match="peut-être été créé") as exc_info:
+        CLIENT.create_dataset("ttl")
+    assert exc_info.value.status_code == 200
+
+
+@pytest.mark.parametrize("body", [*UNREADABLE, *WITHOUT_ID])
+def test_unreadable_update_is_an_error_without_the_creation_warning(monkeypatch, body):
+    _answer(monkeypatch, body)
+
+    with pytest.raises(HdhClientError, match="réponse illisible") as exc_info:
+        CLIENT.update_dataset("orig-1", "ttl")
+    assert "créé" not in exc_info.value.detail
+
+
+@pytest.mark.parametrize("body", UNREADABLE)
+def test_unreadable_whoami_is_an_error(monkeypatch, body):
+    _answer(monkeypatch, body)
+
+    with pytest.raises(HdhClientError, match="réponse illisible"):
+        CLIENT.whoami()
+
+
+def test_unreadable_answer_is_quoted_but_shortened(monkeypatch):
+    _answer(monkeypatch, b"<html>Portail" + b"x" * 5000)
+
+    with pytest.raises(HdhClientError) as exc_info:
+        CLIENT.update_dataset("orig-1", "ttl")
+    assert "<html>Portail" in exc_info.value.detail
+    assert len(exc_info.value.detail) < 400

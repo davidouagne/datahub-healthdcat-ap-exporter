@@ -8,11 +8,12 @@ jusqu'ici jamais exercés par la suite (issue #79)."""
 
 from __future__ import annotations
 
+import httpx
 from rdflib import RDF, Graph
 from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
-from dh_healthdcat.emit.hdh_client import HdhClient, HdhClientError
+from dh_healthdcat.emit.hdh_client import HdhAuthError, HdhClient, HdhClientError
 from dh_healthdcat.emit.state import PushState
 from dh_healthdcat.mapping.namespaces import DCAT, DCT
 from dh_healthdcat.reader.graph import ReadContext
@@ -465,7 +466,7 @@ def test_push_hdh_invalid_api_key_exits_1_before_any_selection(tmp_path, monkeyp
     config = _write_config(tmp_path)
 
     def _unauthorized(self):
-        raise HdhClientError(401, "clé invalide")
+        raise HdhAuthError(401, "clé invalide")
 
     monkeypatch.setattr(HdhClient, "whoami", _unauthorized)
 
@@ -503,3 +504,27 @@ def test_main_runs_the_typer_app(monkeypatch):
     with pytest.raises(SystemExit) as exc_info:
         cli_module.main()
     assert exc_info.value.code == 0
+
+
+def test_push_hdh_unreadable_whoami_does_not_blame_the_key(tmp_path, monkeypatch):
+    """#269 : une page HTML à la place du JSON, par exemple servie par un proxy."""
+
+    config = _write_config(tmp_path)
+    monkeypatch.setattr(
+        httpx, "get", lambda url, **kw: httpx.Response(200, text="<html>Portail</html>")
+    )
+    options = {
+        "--base-uri": BASE_URI,
+        "--hdh-url": "https://hdh.test",
+        "--api-key": "mdc_x",
+        "--config": str(config),
+        "--urn": DATAPRODUCT_URN,
+    }
+
+    result = runner.invoke(cli_module.app, ["push-hdh", *(x for kv in options.items() for x in kv)])
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)  # pas de trace Python
+    assert "Vérification de la clé API impossible" in result.output
+    assert "réponse illisible" in result.output
+    assert "Clé API invalide" not in result.output
