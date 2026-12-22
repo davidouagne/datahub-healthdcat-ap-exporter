@@ -13,5 +13,5 @@ nourrit le changelog. Le titre de PR n'entre pas dans l'historique.
 - [ ] Historique de branche propre, sans commit de merge (rebase interactif avant ouverture, mise à jour par rebase) — tous les commits atterrissent tels quels sur `main`.
 - [ ] `uv run pytest` passe.
 - [ ] Si une correspondance de champ DataHub → HealthDCAT-AP a changé : `docs/mapping.md` est à jour.
-- [ ] Si un vocabulaire contrôlé (`mapping/vocab/*.yml`) a changé : la valeur exacte attendue par les shapes SHACL du HDH a été vérifiée.
+- [ ] Si un vocabulaire contrôlé (`mapping/vocab/*.yml`) a changé : la valeur exacte a été vérifiée dans la documentation officielle et avec le validateur officiel (`scripts/validate-official.sh`).
 - [ ] Si la plage `acryl-datahub` est élargie : contrôle Docker passé sur X.Y (`scripts/verify-datahub-version.sh X.Y.Z`, voir `CONTRIBUTING.md`). Ne s'applique pas aux montées de patch.
