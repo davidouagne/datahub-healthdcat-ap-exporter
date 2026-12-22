@@ -15,11 +15,8 @@ from tests.fixtures.full_dataset import ACCESS_RIGHTS, export, export_path, full
 NOT_EXPORTED = {
     "HealthDataset.issues",
     "Distribution.data_products",
-    "publisher.country",
-    "creator.country",
     "creator.publisher_type",
     "creator.publisher_note",
-    "hdab.country",
     "hdab.publisher_type",
     "hdab.publisher_note",
 }
