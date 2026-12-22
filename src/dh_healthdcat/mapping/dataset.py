@@ -1,8 +1,8 @@
 """HealthDataset (modèle pivot) → dcat:Dataset (graphe rdflib complet).
 
-Orchestre agent.py et distribution.py. Les propriétés obligatoires sont celles du
-HDH, plus strictes que la Release 8 (docs/mapping.md). Chaque propriété
-obligatoire absente est journalisée dans `dataset.issues` plutôt que de faire
+Orchestre agent.py et distribution.py. Les propriétés exigées sont celles de la
+Release 8, selon le profil du jeu (requirements.py, docs/mapping.md). Chaque propriété
+exigée absente est journalisée dans `dataset.issues` plutôt que de faire
 échouer la traduction immédiatement — c'est `validate/shacl.py` qui décide,
 en aval, si le graphe est exportable (G4/P0-6 : on veut la liste complète des
 problèmes en un seul passage, pas un échec au premier champ manquant).
@@ -31,20 +31,24 @@ from dh_healthdcat.mapping.namespaces import (
     bind_prefixes,
 )
 from dh_healthdcat.mapping.nodes import node_uri
-from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue
+from dh_healthdcat.mapping.requirements import report_missing, report_omitted
+from dh_healthdcat.mapping.vocabularies import ACCESS_RIGHTS
+from dh_healthdcat.model import HealthDataset
 
 
 def _missing(dataset: HealthDataset, rdf_property: str, datahub_field: str) -> None:
-    dataset.issues.append(
-        ValidationIssue(
-            severity=Severity.ERROR,
-            dataset_name=dataset.title or dataset.source_urn,
-            dataset_urn=dataset.source_urn,
-            rdf_property=rdf_property,
-            datahub_field=datahub_field,
-            message="manquant",
-        )
+    report_missing(
+        dataset.issues,
+        dataset.title or dataset.source_urn,
+        dataset.source_urn,
+        rdf_property,
+        datahub_field,
+        non_public=_is_non_public(dataset),
     )
+
+
+def _is_non_public(dataset: HealthDataset) -> bool:
+    return dataset.access_rights == ACCESS_RIGHTS.resolve("NON_PUBLIC")
 
 
 def dataset_to_graph(dataset: HealthDataset, graph: Graph | None = None) -> Graph:
@@ -53,7 +57,7 @@ def dataset_to_graph(dataset: HealthDataset, graph: Graph | None = None) -> Grap
     (le CLI export-file s'arrête avant écriture, cf. P0-5/P0-6).
 
     Le corps est découpé en `_add_*` par bloc de propriétés : chacun ajoute ses
-    triples et journalise ses champs obligatoires absents via `_missing`."""
+    triples et journalise ses champs absents, exigés ou recommandés, via `_missing`."""
 
     graph = graph if graph is not None else Graph()
     bind_prefixes(graph)
@@ -166,12 +170,16 @@ def _add_agents(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
 
     if dataset.contact_point:
         agent_mapping.add_contact_point(
-            graph, uri, dataset.contact_point, dataset.source_urn, dataset.title, dataset.issues
+            graph,
+            uri,
+            dataset.contact_point,
+            dataset.source_urn,
+            dataset.title,
+            dataset.issues,
+            required=_is_non_public(dataset),
         )
     else:
-        _missing(
-            dataset, "dcat:contactPoint", f"{sp.qualified('contactPointName')}/.contactPointEmail"
-        )
+        _missing(dataset, "dcat:contactPoint", agent_mapping.CONTACT_POINT_FIELDS)
 
 
 def _add_provenance_and_purpose(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
@@ -195,7 +203,7 @@ def _add_provenance_and_purpose(graph: Graph, uri: URIRef, dataset: HealthDatase
 
 
 def _add_health_coverage(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
-    """healthdcatap:healthCategory / healthTheme, dct:spatial (>=1 chacun)."""
+    """healthdcatap:healthCategory / healthTheme, dct:spatial."""
 
     for category in dataset.health_category:
         graph.add((uri, HEALTHDCATAP.healthCategory, URIRef(category)))
@@ -209,8 +217,6 @@ def _add_health_coverage(graph: Graph, uri: URIRef, dataset: HealthDataset) -> N
 
     for spatial in dataset.spatial:
         cite(graph, uri, DCT.spatial, spatial)
-    if not dataset.spatial:
-        _missing(dataset, "dct:spatial", sp.qualified("spatialCoverage"))
 
 
 def _add_optional_metadata(graph: Graph, uri: URIRef, dataset: HealthDataset) -> None:
@@ -311,6 +317,15 @@ def _add_distributions(graph: Graph, uri: URIRef, dataset: HealthDataset) -> Non
         )
 
     for sample in dataset.samples:
+        if not sample.access_url:
+            report_omitted(
+                dataset.issues,
+                dataset.title,
+                sample.source_urn,
+                "adms:sample",
+                f"{sp.qualified('accessUrl')} (Dataset {sample.title})",
+            )
+    for sample in dataset.exported_samples:
         _, table_node = distribution_mapping.add_distribution(
             graph, uri, sample, dataset.title, dataset.issues
         )

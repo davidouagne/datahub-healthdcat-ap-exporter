@@ -4,7 +4,7 @@ Ces dataclasses ne connaissent ni DataHub ni RDF : elles portent uniquement les
 valeurs déjà résolues (URIs de vocabulaire contrôlé incluses). C'est ce qui les
 rend testables sans instance DataHub et sans réseau (voir tests/fixtures/).
 
-Toute valeur `Optional` correspond à un champ HealthDCAT-AP non obligatoire ou
+Toute valeur `Optional` correspond à un champ HealthDCAT-AP non exigé ou
 non renseigné dans DataHub — c'est au mapping de décider si son absence est
 tolérable (docs/mapping.md) et de le
 signaler via `ValidationIssue`.
@@ -76,9 +76,8 @@ class Table:
 class Distribution:
     """dcat:Distribution ou adms:sample selon `is_sample`.
 
-    L'exporteur exige, pour une distribution (pas un sample) :
-    dcat:byteSize (=1, nonNegativeInteger), dct:format (=1), dct:rights (=1).
-    dcatap:applicableLegislation (≥1) vaut pour les deux.
+    La Release 8 exige dcat:accessURL et dcatap:applicableLegislation des deux. Sans
+    dcat:accessURL, une distribution est une erreur ; un échantillon est omis.
     """
 
     node_id: str  # UUID stable pour <distribution:{id}> / <sample:{id}>
@@ -103,8 +102,8 @@ class Distribution:
 
 
 class Severity(StrEnum):
-    ERROR = "error"  # propriété obligatoire manquante (SHACL sh:Violation)
-    WARNING = "warning"  # coercition de type, vocabulaire inconnu, valeur douteuse
+    ERROR = "error"  # champ exigé par la Release 8 absent (SHACL sh:Violation)
+    WARNING = "warning"  # champ recommandé absent, élément omis, valeur douteuse
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,7 +135,7 @@ class HealthDataset:
     """dcat:Dataset — la racine du graphe HealthDCAT-AP pour un DataProduct.
 
     `issues` accumule les `ValidationIssue` détectées pendant la lecture/traduction
-    (champs obligatoires absents, coercitions douteuses). Le pivot reste
+    (champs exigés ou recommandés absents, éléments omis, coercitions douteuses). Le pivot reste
     intentionnellement permissif : c'est `validate/shacl.py` qui décide si le
     graphe final est exportable, `issues` ne fait qu'accélérer le diagnostic.
     """
@@ -212,9 +211,15 @@ class HealthDataset:
         return any(i.severity is Severity.ERROR for i in self.issues)
 
     @property
+    def exported_samples(self) -> tuple[Distribution, ...]:
+        """Échantillons émis : sans `dcat:accessURL`, un échantillon est incomplet, donc omis."""
+
+        return tuple(sample for sample in self.samples if sample.access_url)
+
+    @property
     def has_structured_data(self) -> bool:
         """healthdcatap:hasStructuredData — `true` ssi au moins un asset
-        (distribution ou échantillon) porte un schéma, c.-à-d. une `Table`
+        émis (distribution ou échantillon) porte un schéma, c.-à-d. une `Table`
         dérivée de `schemaMetadata` par le reader."""
 
-        return any(d.table is not None for d in (*self.distributions, *self.samples))
+        return any(d.table is not None for d in (*self.distributions, *self.exported_samples))

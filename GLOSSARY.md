@@ -84,6 +84,15 @@ de la Commission européenne), vocabulaires et structure, jusqu'à la sortie de 
 et commentaires antérieurs).
 _Avoid_: profil officiel, spec EC, version HealthDCAT-AP (ambigu avec celle du Catalogue)
 
+**Champ exigé**:
+Une propriété dont la Release 8 relève l'absence comme une violation, parfois pour un seul
+profil (`NON_PUBLIC`). Son absence exclut le jeu de l'export.
+_Avoid_: champ obligatoire (ambigu avec les exigences du HDH), champ requis
+
+**Champ recommandé**:
+Une propriété dont la Release 8 signale l'absence par un avertissement. N'exclut jamais un jeu.
+_Avoid_: champ facultatif (comprend aussi les champs que la Release 8 ne recommande pas)
+
 **Écart résiduel**:
 Une violation relevée par le validateur officiel et pas encore corrigée, consignée avec son
 ticket. L'objectif est de n'en avoir aucune (ADR-0007).

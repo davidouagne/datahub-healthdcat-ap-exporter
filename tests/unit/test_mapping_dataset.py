@@ -1,5 +1,5 @@
 """Le mapping pivot -> RDF produit un graphe conforme SHACL quand tous les
-champs obligatoires sont renseignés, et signale précisément ce qui manque
+champs exigés sont renseignés, et signale précisément ce qui manque
 sinon. Aucune dépendance réseau ni DataHub : le modèle pivot est construit
 à la main (voir model.py)."""
 
@@ -205,13 +205,13 @@ def test_missing_required_fields_are_reported_with_datahub_field_name():
     assert dataset.has_errors
     assert not result.conforms
 
-    by_property = {i.rdf_property: i for i in dataset.issues if i.severity is Severity.ERROR}
-    assert "healthdcatap:healthTheme" in by_property
-    assert by_property["healthdcatap:healthTheme"].datahub_field == "healthdcatap.healthTheme"
-    assert "dcat:distribution" in by_property
-    assert "adms:sample" in by_property
-    assert "dct:publisher" in by_property
-    assert "healthdcatap:hdab" in by_property
+    by_property = {i.rdf_property: i for i in dataset.issues}
+    category = by_property["healthdcatap:healthCategory"]
+    assert category.datahub_field == "healthdcatap.healthCategory"
+    errors = {p for p, i in by_property.items() if i.severity is Severity.ERROR}
+    assert {"healthdcatap:healthCategory", "dcat:distribution", "healthdcatap:hdab"} <= errors
+    recommended = {p for p, i in by_property.items() if i.severity is Severity.WARNING}
+    assert {"healthdcatap:healthTheme", "adms:sample", "dct:publisher"} <= recommended
     assert "healthdcatap.publisherName" in by_property["dct:publisher"].datahub_field
     assert "healthdcatap.hdabEmail" in by_property["healthdcatap:hdab"].datahub_field
 
@@ -348,31 +348,16 @@ def test_issued_is_emitted_as_xsd_date_not_datetime():
     assert list(graph.objects(None, DCT.issued)) == [Literal(date(2019, 1, 1), datatype=XSD.date)]
 
 
-def test_distribution_requires_stricter_fields_than_sample():
-    """byteSize/format/rights ne sont exigés que d'une dcat:distribution, pas d'un
-    adms:sample."""
+def test_format_is_recommended_for_a_distribution_only():
+    """dcat:byteSize et dct:rights ne sont ni exigés ni recommandés (#247)."""
 
     dataset = _fully_conformant_dataset()
-    # Retire les champs stricts de la distribution mais garde le sample minimal.
-    stripped = dataset.distributions[0]
-    dataset.distributions = (
-        Distribution(
-            node_id=stripped.node_id,
-            title=stripped.title,
-            is_sample=False,
-            access_url=stripped.access_url,
-            source_urn=stripped.source_urn,
-        ),
-    )
+    (distribution,) = dataset.distributions
+    dataset.distributions = (replace(distribution, byte_size=None, format_uri=None, rights=None),)
 
     dataset_to_graph(dataset)  # enrichit dataset.issues en place
 
-    by_property = {i.rdf_property for i in dataset.issues if i.severity is Severity.ERROR}
-    assert "dcat:byteSize" in by_property
-    assert "dct:format" in by_property
-    assert "dct:rights" in by_property
-    # Le sample, lui, ne doit déclencher aucune de ces erreurs.
-    sample_issues = [i for i in dataset.issues if i.dataset_urn == dataset.samples[0].source_urn]
-    assert not any(
-        i.rdf_property in ("dcat:byteSize", "dct:format", "dct:rights") for i in sample_issues
-    )
+    (issue,) = dataset.issues  # l'échantillon n'a pas non plus ces champs
+    assert issue.severity is Severity.WARNING
+    assert issue.rdf_property == "dct:format"
+    assert issue.dataset_urn == distribution.source_urn

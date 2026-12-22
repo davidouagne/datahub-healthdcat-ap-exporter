@@ -4,8 +4,8 @@ Contraintes :
 
 - Release 8, dcat:distribution et adms:sample : dcat:accessURL ≥1,
   dcatap:applicableLegislation ≥1 IRI.
-- HDH, en plus, pour une dcat:distribution seulement :
-  dcat:byteSize =1 xsd:nonNegativeInteger, dct:format =1, dct:rights =1.
+- Elle recommande dct:format, signalé pour une dcat:distribution seulement.
+- dcat:byteSize (xsd:nonNegativeInteger), dct:format et dct:rights : ≤1.
 - `:CSVWTable_Shape` : dct:title ≥1, csvw:column ≥1.
 - `:CSVWColumnShape` (Release 8, #222) : csvw:name =1, csvw:title ≥1,
   dct:description ≥1, csvw:datatype =1.
@@ -20,26 +20,8 @@ from dh_healthdcat import sp
 from dh_healthdcat.mapping.cited import cite
 from dh_healthdcat.mapping.namespaces import ADMS, CSVW, DCAT, DCATAP, DCT
 from dh_healthdcat.mapping.nodes import node_uri
+from dh_healthdcat.mapping.requirements import report_missing
 from dh_healthdcat.model import Distribution, Severity, Table, ValidationIssue
-
-
-def _missing(
-    issues: list[ValidationIssue],
-    dataset_name: str,
-    dataset_urn: str,
-    rdf_property: str,
-    datahub_field: str,
-) -> None:
-    issues.append(
-        ValidationIssue(
-            severity=Severity.ERROR,
-            dataset_name=dataset_name,
-            dataset_urn=dataset_urn,
-            rdf_property=rdf_property,
-            datahub_field=datahub_field,
-            message="manquant",
-        )
-    )
 
 
 def add_distribution(
@@ -68,7 +50,7 @@ def add_distribution(
     _add_distribution_properties(graph, node, distribution, dataset_name, issues)
 
     if not distribution.is_sample:
-        _check_health_distribution_required(distribution, dataset_name, issues)
+        _report_missing_fields(distribution, dataset_name, issues)
 
     table_node = None
     if distribution.table is not None:
@@ -95,7 +77,7 @@ def _add_distribution_properties(
     if distribution.access_url:
         graph.add((node, DCAT.accessURL, URIRef(distribution.access_url)))
     else:
-        _missing(
+        report_missing(
             issues,
             dataset_name,
             dataset_urn_or_source(distribution),
@@ -141,46 +123,30 @@ def _add_distribution_rights(graph: Graph, node: URIRef, rights: str) -> None:
     graph.add((rights_node, RDFS.label, Literal(rights, lang="fr")))
 
 
-def _check_health_distribution_required(
+def _report_missing_fields(
     distribution: Distribution, dataset_name: str, issues: list[ValidationIssue]
 ) -> None:
-    """applicableLegislation / byteSize / format / rights d'une `dcat:distribution`.
+    """applicableLegislation (exigé) et format (recommandé) d'une `dcat:distribution`.
 
     La Release 8 exige applicableLegislation d'un `adms:sample` aussi. Comme elle est
     héritée du DataProduct, l'erreur de celui-ci suffit."""
 
     urn = dataset_urn_or_source(distribution)
     if not distribution.applicable_legislation:
-        _missing(
+        report_missing(
             issues,
             dataset_name,
             urn,
             "dcatap:applicableLegislation",
             f"hérité du DataProduct — vérifier {sp.qualified('applicableLegislation')}",
         )
-    if distribution.byte_size is None:
-        _missing(
-            issues,
-            dataset_name,
-            urn,
-            "dcat:byteSize",
-            f"profil DataHub absent pour {distribution.title} (datasetProfile.sizeInBytes)",
-        )
     if not distribution.format_uri:
-        _missing(
+        report_missing(
             issues,
             dataset_name,
             urn,
             "dct:format",
             f"{sp.qualified('distributionFormat')} (Dataset {distribution.title})",
-        )
-    if not distribution.rights:
-        _missing(
-            issues,
-            dataset_name,
-            urn,
-            "dct:rights",
-            f"{sp.qualified('license')} (DataProduct, hérité)",
         )
 
 

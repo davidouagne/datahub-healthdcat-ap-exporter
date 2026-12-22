@@ -1,4 +1,4 @@
-"""mapping/agent.py : branches "champ obligatoire absent" (`_missing`) pour
+"""mapping/agent.py : agents incomplets (omis ou en erreur) pour
 publisher/creator/hdab/contactPoint, et les champs optionnels de
 `add_period_of_time` (end_date, note) — jusqu'ici jamais exercés isolément
 par la suite (issue #79). `test_mapping_dataset.py` ne construit que des
@@ -62,20 +62,36 @@ def test_publisher_and_hdab_have_one_contact_point(add_agent, email, homepage):
     assert (node, FOAF.homepage, None) not in graph
 
 
-@pytest.mark.parametrize(("add_agent", "role"), [(add_publisher, "publisher"), (add_hdab, "hdab")])
-def test_publisher_and_hdab_without_any_contact_are_an_error(add_agent, role):
+def test_hdab_without_any_contact_is_an_error():
     issues: list[ValidationIssue] = []
     graph = Graph()
 
     agent = Agent(name="Agent", homepage="", mbox="")
-    node = add_agent(graph, DATASET_URI, agent, DATASET_URN, DATASET_NAME, issues)
+    node = add_hdab(graph, DATASET_URI, agent, DATASET_URN, DATASET_NAME, issues)
 
     (issue,) = issues
     assert issue.severity is Severity.ERROR
     assert issue.rdf_property == "cv:contactPoint"
-    assert f"healthdcatap.{role}Email" in issue.datahub_field
-    assert f"healthdcatap.{role}Homepage" in issue.datahub_field
+    assert "healthdcatap.hdabEmail" in issue.datahub_field
+    assert "healthdcatap.hdabHomepage" in issue.datahub_field
     assert (node, CV.contactPoint, None) not in graph
+
+
+def test_empty_publisher_is_omitted_and_its_warning_names_every_field_to_fill():
+    issues: list[ValidationIssue] = []
+    graph = Graph()
+
+    agent = Agent(name="", homepage="", mbox="")
+    node = add_publisher(graph, DATASET_URI, agent, DATASET_URN, DATASET_NAME, issues)
+
+    assert node is None
+    assert len(graph) == 0
+    (issue,) = issues
+    assert issue.severity is Severity.WARNING
+    assert issue.datahub_field == (
+        "healthdcatap.publisherName et "
+        "healthdcatap.publisherEmail ou healthdcatap.publisherHomepage"
+    )
 
 
 def test_publisher_and_hdab_contacts_are_distinct_nodes():
@@ -132,24 +148,29 @@ def test_add_creator_does_not_require_contact_fields():
     assert issues == []  # homepage/mbox absents mais require_contact=False
 
 
-def test_add_creator_still_reports_a_missing_name():
+def test_creator_without_a_name_is_omitted():
     agent = Agent(name="", homepage="https://x.test", mbox="e@x.test")
-    issues: list[ValidationIssue] = []
-
-    add_creator(Graph(), DATASET_URI, agent, DATASET_URN, DATASET_NAME, issues)
-
-    assert _rdf_properties(issues) == {"foaf:name"}
-
-
-def test_add_contact_point_reports_missing_url():
-    cp = ContactPoint(name="Contact", email="c@x.test", url=None)
     issues: list[ValidationIssue] = []
     graph = Graph()
 
-    node = add_contact_point(graph, DATASET_URI, cp, DATASET_URN, DATASET_NAME, issues)
+    add_creator(graph, DATASET_URI, agent, DATASET_URN, DATASET_NAME, issues)
 
-    assert _rdf_properties(issues) == {"vcard:hasURL"}
-    assert (node, VCARD.hasURL, None) not in graph
+    assert len(graph) == 0
+    assert _rdf_properties(issues) == {"dct:creator"}
+
+
+@pytest.mark.parametrize("required", [True, False])
+def test_contact_point_without_email_nor_url_is_written_only_if_required(required):
+    cp = ContactPoint(name="Contact", email=None, url=None)
+    issues: list[ValidationIssue] = []
+    graph = Graph()
+
+    add_contact_point(graph, DATASET_URI, cp, DATASET_URN, DATASET_NAME, issues, required=required)
+
+    (issue,) = issues
+    assert issue.severity is (Severity.ERROR if required else Severity.WARNING)
+    assert issue.datahub_field == "healthdcatap.contactPointEmail ou healthdcatap.contactPointUrl"
+    assert ((DATASET_URI, DCAT.contactPoint, None) in graph) is required
 
 
 def test_add_contact_point_with_url_reports_nothing():
@@ -157,7 +178,9 @@ def test_add_contact_point_with_url_reports_nothing():
     issues: list[ValidationIssue] = []
     graph = Graph()
 
-    node = add_contact_point(graph, DATASET_URI, cp, DATASET_URN, DATASET_NAME, issues)
+    node = add_contact_point(
+        graph, DATASET_URI, cp, DATASET_URN, DATASET_NAME, issues, required=True
+    )
 
     assert issues == []
     assert (node, VCARD.hasURL, URIRef("https://x.test/contact")) in graph

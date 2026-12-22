@@ -7,7 +7,7 @@ display_name: Venues et sejours des patients
 description: Enregistrements de venues et sejours.
 # Serveur 1.8+ : dct:relation vers le parent (#146, #222).
 parent_data_product: urn:li:dataProduct:dhhc-verify-parcours
-# globalTags → dcat:keyword (obligatoire).
+# globalTags → dcat:keyword (exigé en NON_PUBLIC).
 tags:
   - venues
   - sejours
