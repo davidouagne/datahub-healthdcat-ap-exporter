@@ -229,6 +229,37 @@ autre version démarrerait sur les données de votre instance locale.
    documenter pourquoi.
 5. Cocher la case « contrôle Docker passé sur X.Y » du modèle de PR.
 
+## Contrôler la conformité avec le validateur officiel
+
+Le validateur HealthData@EU de la Commission européenne est le seul arbitre de la
+conformité d'un export à la Release 8
+(`docs/adr/0007-reference-officielle-et-release-cible.md`) :
+
+```bash
+scripts/validate-official.sh              # exports de référence
+scripts/validate-official.sh export.ttl   # un ou plusieurs autres fichiers
+```
+
+Prérequis : Docker, et Git Bash sous Windows. Le premier passage télécharge les
+fichiers officiels (36 Mo) dans `.cache/` et vérifie leurs sommes. Comptez ensuite
+2 à 4 minutes, surtout pour le démarrage du validateur. Le profil (`public`,
+`restricted` ou `non-public`) est choisi d'après `dct:accessRights`.
+
+Les violations connues des exports de référence sont dans
+`tests/integration/conformance/residual-violations.yml`, chacune avec son ticket.
+L'objectif est une liste vide. Lire le résultat :
+
+- **Violation nouvelle** : la corriger. Ne l'ajouter à la liste qu'avec un ticket qui
+  la suit, et l'expliquer dans la PR.
+- **Entrée inutile** : la violation a disparu, en tout ou en partie. Retirer l'entrée,
+  ou réduire son `count`, dans la même PR.
+- **Erreur du contrôle** (code de sortie 2) : l'export n'est pas en cause. Si un
+  fichier officiel a été modifié, relire le changement avant de mettre à jour
+  `tests/integration/conformance/manifest.yml`.
+
+La CI lance ce contrôle sur chaque PR (job `validateur officiel`). Il n'est pas
+obligatoire pour merger, car il dépend du site de la Commission.
+
 ## Avant de proposer une modification
 
 1. `uv run pytest` doit passer.
