@@ -75,10 +75,12 @@ Deux choix antérieurs expliquent ces refus :
 - **État au 2026-12-22.** Sur l'export de référence `datahub-1.10.ttl`, le validateur officiel
   relève 31 violations, contre 0 sur l'exemple de la spec. Il en reste 25 avec les URI de la
   Release 8 : surtout des types RDF non déclarés (#231) et les écarts de structure (#222).
+  *Atteint le même jour avec #222 : 0 violation sur les exports de référence et sur un export
+  complet dans chacun des trois profils.*
 - **Sensitivity shape.** Elle reste dans la validation embarquée et les tests en attendant #230
   et #221, sans valeur de preuve. Quand elle contredit la Release 8, la Release 8 l'emporte :
   elle exige par exemple `healthdcatap:publisherType`, remplacé par `dct:type`. Elle doit donc
-  être retirée ou adaptée avant #222.
+  être retirée ou adaptée avant #222. *Adaptée dans #222 ; #221 la remplacera.*
 - **Listes de codes.** Le 2026-12-22, le serveur des vocabulaires européens renvoyait un RDF
   vide. Les listes se lisent dans les fichiers publiés avec le validateur.
 - La Release 8 est encore un projet de spécification de la Commission européenne. La cible

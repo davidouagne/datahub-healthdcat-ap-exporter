@@ -236,7 +236,7 @@ conformité d'un export à la Release 8
 (`docs/adr/0007-reference-officielle-et-release-cible.md`) :
 
 ```bash
-scripts/validate-official.sh              # exports de référence
+scripts/validate-official.sh              # exports de référence et exports complets
 scripts/validate-official.sh export.ttl   # un ou plusieurs autres fichiers
 ```
 
@@ -244,6 +244,11 @@ Prérequis : Docker, et Git Bash sous Windows. Le premier passage télécharge l
 fichiers officiels (36 Mo) dans `.cache/` et vérifie leurs sommes. Comptez ensuite
 2 à 4 minutes, surtout pour le démarrage du validateur. Le profil (`public`,
 `restricted` ou `non-public`) est choisi d'après `dct:accessRights`.
+
+Les exports complets (`tests/integration/conformance/exports/`) remplissent toutes les
+propriétés du modèle pivot, dans les trois profils. Un champ ajouté au modèle doit l'être
+aussi dans `tests/fixtures/full_dataset.py`. Après un changement voulu du mapping, les
+régénérer avec `uv run python -m tests.fixtures.full_dataset`.
 
 Les violations connues des exports de référence sont dans
 `tests/integration/conformance/residual-violations.yml`, chacune avec son ticket.

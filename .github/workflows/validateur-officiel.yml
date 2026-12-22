@@ -1,6 +1,6 @@
 name: Validateur officiel
 
-# Conformité Release 8 des exports de référence (ADR-0007 § 5, #230).
+# Conformité Release 8 des exports de référence et des exports complets (ADR-0007 § 5, #230).
 # Hors de `CI status`, donc non bloquant : dépend du site de la Commission
 # européenne et de Docker Hub.
 on:
@@ -41,5 +41,5 @@ jobs:
           path: .cache/validateur-officiel
           key: validateur-officiel-${{ hashFiles('tests/integration/conformance/manifest.yml') }}
 
-      - name: Valider les exports de référence
+      - name: Valider les exports
         run: scripts/validate-official.sh

@@ -35,6 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 REFERENCE_DIR = ROOT / "tests" / "integration" / "expected"
 CONFORMANCE_DIR = ROOT / "tests" / "integration" / "conformance"
 MANIFEST = CONFORMANCE_DIR / "manifest.yml"
+COMPLETE_DIR = CONFORMANCE_DIR / "exports"
 RESIDUALS = CONFORMANCE_DIR / "residual-violations.yml"
 
 ACCESS_RIGHT = "http://publications.europa.eu/resource/authority/access-right/"
@@ -230,6 +231,11 @@ def compare(found: Counter[Violation], residuals: Iterable[Residual]) -> list[st
     return problems
 
 
+def default_files() -> list[Path]:
+    """Exports de référence, puis exports complets des trois profils (#222)."""
+    return sorted(REFERENCE_DIR.glob("*.ttl")) + sorted(COMPLETE_DIR.glob("*.ttl"))
+
+
 def check(cache: Path, url: str, files: list[Path]) -> int:
     example = example_path(cache).read_text(encoding="utf-8")
     if refused := violations(request_report(url, example, select_profile(example))):
@@ -245,7 +251,7 @@ def check(cache: Path, url: str, files: list[Path]) -> int:
     )
 
     failed = False
-    for path in files or references:
+    for path in files or default_files():
         turtle = path.read_text(encoding="utf-8")
         try:
             profile = select_profile(turtle)
