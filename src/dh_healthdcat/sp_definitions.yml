@@ -227,7 +227,7 @@
   entity_types: [dataProduct]
 - name: contactPointUrl
   display_name: "Point de contact — URL"
-  description: "dcat:contactPoint (vcard:hasURL). Obligatoire pour la conformité SHACL du point de contact (:Kind_Shape exige vcard:hasURL)."
+  description: "dcat:contactPoint (vcard:hasURL). Obligatoire."
   type: string
   cardinality: SINGLE
   entity_types: [dataProduct]

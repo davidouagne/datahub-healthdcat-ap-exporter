@@ -14,7 +14,7 @@ L'outil s'adresse à tout **adoptant** : un entrepôt ou un producteur de donné
 
 Un **DataProduct** DataHub devient un `dcat:Dataset` HealthDCAT-AP. Ses assets (Datasets DataHub) deviennent des `dcat:distribution` — ou des `adms:sample` s'ils portent le tag `dcat:sample`. Si le DataProduct déclare des output ports, seuls ces ports deviennent des distributions. Le schéma de chaque asset (`schemaMetadata`) devient une `csvw:Table`/`csvw:Column`.
 
-Le mapping complet, avec ses justifications et les corrections apportées en cours d'implémentation (vérifiées contre les shapes SHACL réelles du HDH), est documenté dans [`docs/mapping.md`](docs/mapping.md).
+Le mapping complet, avec ses justifications et les corrections apportées en cours d'implémentation (vérifiées avec les règles SHACL officielles de HealthDCAT-AP), est documenté dans [`docs/mapping.md`](docs/mapping.md).
 
 ```
 DataHub GMS
@@ -133,7 +133,7 @@ dh-healthdcat export-file --tag publiable --tag urgences --tag-mode all --exclud
 
 L'URI de base est obligatoire : `--base-uri`, ou `base_uri` dans le profil du fichier de configuration (voir « Configuration de l'instance »). Les exemples suivants supposent qu'un profil la déclare.
 
-Chaque DataProduct est validé individuellement contre les shapes SHACL du HDH (`shapes/ehds/`) ; un jeu invalide (champ obligatoire manquant ou violation SHACL) est **exclu de l'export, pas l'export entier** — les autres DataProducts sélectionnés sont écrits normalement (`--no-strict` pour l'inclure quand même malgré ses erreurs, utile en exploration ; un jeu impossible à écrire en RDF, par exemple si son identifiant contient une espace, reste exclu). Sans `--no-strict`, le code de sortie est non nul dès qu'au moins un jeu a été exclu, même si le fichier produit contient les autres. Un jeu invalide produit un message explicite :
+Chaque DataProduct est validé individuellement avec les règles SHACL officielles de HealthDCAT-AP Release 8, embarquées dans le paquet (ni réseau, ni Docker). Le profil dépend du droit d'accès : `PUBLIC`, `RESTRICTED` ou `NON_PUBLIC` ; un jeu invalide (champ obligatoire manquant ou violation SHACL) est **exclu de l'export, pas l'export entier** — les autres DataProducts sélectionnés sont écrits normalement (`--no-strict` pour l'inclure quand même malgré ses erreurs, utile en exploration ; un jeu impossible à écrire en RDF, par exemple si son identifiant contient une espace, reste exclu). Sans `--no-strict`, le code de sortie est non nul dès qu'au moins un jeu a été exclu, même si le fichier produit contient les autres. Un jeu invalide produit un message explicite :
 
 ```
 ERREUR: DataProduct "Imagerie médicale" : healthdcatap:healthTheme manquant → renseigner healthdcatap.healthTheme
@@ -155,7 +155,9 @@ dh-healthdcat validate catalogue.ttl
 dh-healthdcat validate export.jsonld --format json-ld
 ```
 
-Indépendant de DataHub — utile pour un fichier édité à la main, produit par un autre outil, ou récupéré du HDH. Code de sortie 0 si conforme, 1 sinon (rapport SHACL affiché).
+Indépendant de DataHub — utile pour un fichier édité à la main, produit par un autre outil, ou récupéré du HDH. Code de sortie 0 si conforme, 1 sinon (violations affichées). Un avertissement n'empêche pas la conformité. Un catalogue de plusieurs jeux est validé jeu par jeu, chacun avec le profil de son `dct:accessRights`.
+
+Ces règles sont celles du validateur officiel de la Commission européenne, qui reste l'arbitre (ADR-0007) ; la CI vérifie que les deux relèvent les mêmes violations. Sources et licences : [`NOTICE.md`](src/dh_healthdcat/validate/release8/NOTICE.md).
 
 ### Poussée vers le catalogue HDH
 
@@ -220,8 +222,7 @@ src/dh_healthdcat/
   reader/                  # DataHub → modèle pivot
   mapping/                 # modèle pivot → triples RDF, vocabulaires contrôlés
   emit/                    # sérialisation fichier, client API HDH, état de poussée durable
-  validate/                # validation SHACL (shapes empaquetées)
-shapes/ehds/               # copie de référence des shapes SHACL du HDH
+  validate/                # validation SHACL, règles officielles de la Release 8 (release8/, généré)
 tests/                     # tests unitaires, fixtures sans dépendance réseau
 docs/mapping.md            # documentation vivante du mapping
 ```

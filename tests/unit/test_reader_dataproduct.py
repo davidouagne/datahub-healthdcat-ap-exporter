@@ -245,8 +245,7 @@ def test_missing_dataset_profile_still_reported_as_byte_size_error():
     assert sample.byte_size is None  # cohérent : pas de profil dans la fixture pour SAMPLE_URN
 
     dataset_to_graph(dataset)
-    # adms:sample n'exige pas dcat:byteSize (:Distribution_Shape de base
-    # uniquement, pas :healthDistribution_Shape) : aucune ERREUR pour autant.
+    # adms:sample n'exige pas dcat:byteSize : aucune ERREUR pour autant.
     sample_errors = [
         i for i in dataset.issues if i.dataset_urn == SAMPLE_URN and i.severity is Severity.ERROR
     ]

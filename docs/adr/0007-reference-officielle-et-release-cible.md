@@ -62,7 +62,9 @@ Deux choix antérieurs expliquent ces refus :
   préproduction : ferait dépendre la conformité d'un code en retard sur la spec.
 - **Valider avec pyshacl et les seules règles officielles** : pyshacl refuse une règle de
   `non-public-shapes.ttl`, et un essai sans les règles de type et de vocabulaire a manqué une
-  partie des violations.
+  partie des violations. *(#221, le même jour : toutes les règles, une seule adaptée, et les
+  codes des vocabulaires servent à la validation embarquée. Elle relève les mêmes violations
+  sur tous les fichiers comparés, mais le validateur officiel reste l'arbitre.)*
 
 ## Conséquences
 
@@ -80,7 +82,12 @@ Deux choix antérieurs expliquent ces refus :
 - **Sensitivity shape.** Elle reste dans la validation embarquée et les tests en attendant #230
   et #221, sans valeur de preuve. Quand elle contredit la Release 8, la Release 8 l'emporte :
   elle exige par exemple `healthdcatap:publisherType`, remplacé par `dct:type`. Elle doit donc
-  être retirée ou adaptée avant #222. *Adaptée dans #222 ; #221 la remplacera.*
+  être retirée ou adaptée avant #222. *Adaptée dans #222, puis
+  retirée dans #221 : la validation embarquée applique les règles officielles
+  (`src/dh_healthdcat/validate/release8/`), et la CI les compare au validateur officiel, y
+  compris sur des exports non conformes.*
+- **Erreurs du mapping.** Les champs dont l'absence exclut un jeu (`HealthDataset.issues`)
+  restent ceux du HDH, plus stricts que la Release 8. Les aligner est une autre décision.
 - **Listes de codes.** Le 2026-12-22, le serveur des vocabulaires européens renvoyait un RDF
   vide. Les listes se lisent dans les fichiers publiés avec le validateur.
 - La Release 8 est encore un projet de spécification de la Commission européenne. La cible

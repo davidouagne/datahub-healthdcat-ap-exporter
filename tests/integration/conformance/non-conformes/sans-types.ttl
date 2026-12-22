@@ -1,0 +1,176 @@
+@prefix adms: <http://www.w3.org/ns/adms#> .
+@prefix csvw: <http://www.w3.org/ns/csvw#> .
+@prefix cv: <http://data.europa.eu/m8g/> .
+@prefix dcat: <http://www.w3.org/ns/dcat#> .
+@prefix dcatap: <http://data.europa.eu/r5r/> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix dpv: <https://w3id.org/dpv#> .
+@prefix dpvpd: <https://w3id.org/dpv/dpv-pd#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix healthdcatap: <http://healthdataportal.eu/ns/health#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix vcard: <http://www.w3.org/2006/vcard/ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<dataset:complet-non_public> a dcat:Dataset ;
+    dcatap:applicableLegislation <https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> ;
+    healthdcatap:hasCodeValues "Code CIP13 : https://smt.esante.gouv.fr/terminologie-cip_ucd" ;
+    healthdcatap:hasCodingSystem <https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/SNOMED-CT> ;
+    healthdcatap:hasStructuredData true ;
+    healthdcatap:hasVariables <tablegroup:3bf8adeb-315f-5781-8d9b-a0420c966412> ;
+    healthdcatap:hdab <hdab:acfd3fee-b7ab-5f9e-acff-9561f79510d2> ;
+    healthdcatap:healthCategory <https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/HRAD> ;
+    healthdcatap:healthTheme <https://hdeu-dcat.data.health.europa.eu/resource/authority/health-theme/HEALTH_SYSTEMS> ;
+    healthdcatap:maxTypicalAge "99"^^xsd:nonNegativeInteger ;
+    healthdcatap:minTypicalAge "18"^^xsd:nonNegativeInteger ;
+    healthdcatap:numberOfRecords "1000"^^xsd:nonNegativeInteger ;
+    healthdcatap:numberOfUniqueIndividuals "100"^^xsd:nonNegativeInteger ;
+    healthdcatap:populationCoverage "Adultes hospitalisés"@fr ;
+    healthdcatap:retentionPeriod <periodOfTime:9da5591b-ba60-5a38-a8b1-dc3c38ec10df> ;
+    dct:accessRights <http://publications.europa.eu/resource/authority/access-right/NON_PUBLIC> ;
+    dct:accrualPeriodicity <http://publications.europa.eu/resource/authority/frequency/DAILY> ;
+    dct:alternative "JC" ;
+    dct:conformsTo <https://hdeu-dcat.data.health.europa.eu/resource/authority/standard/FHIR> ;
+    dct:creator <creator:acfd3fee-b7ab-5f9e-acff-9561f79510d2> ;
+    dct:description "Toutes les propriétés du modèle pivot sont renseignées."@fr ;
+    dct:identifier "https://example.org/dataset/complet-non_public"^^xsd:anyURI ;
+    dct:isReferencedBy <https://doi.org/10.1234/abcd> ;
+    dct:issued "2024-01-15"^^xsd:date ;
+    dct:language <http://publications.europa.eu/resource/authority/language/FRA> ;
+    dct:license <https://example.org/licence> ;
+    dct:modified "2024-06-01T00:00:00+00:00"^^xsd:dateTime ;
+    dct:provenance <provenance:acfd3fee-b7ab-5f9e-acff-9561f79510d2> ;
+    dct:publisher <publisher:acfd3fee-b7ab-5f9e-acff-9561f79510d2> ;
+    dct:relation <https://example.org/dataset/parent> ;
+    dct:spatial <http://publications.europa.eu/resource/authority/country/FRA> ;
+    dct:temporal <periodOfTime:e3a0aca4-1e06-56e0-9140-d810c7fdc3ad> ;
+    dct:title "Jeu complet"@fr ;
+    dct:type <http://publications.europa.eu/resource/authority/dataset-type/PERSONAL_DATA> ;
+    adms:sample <sample:8332279b-3080-54cb-926e-417f085aadf4> ;
+    dcat:contactPoint <contact:acfd3fee-b7ab-5f9e-acff-9561f79510d2> ;
+    dcat:distribution <distribution:889e0aae-49d9-5472-b975-877b08a677f1> ;
+    dcat:keyword "exemple" ;
+    dcat:landingPage <https://example.org/jeu> ;
+    dcat:theme <http://publications.europa.eu/resource/authority/data-theme/HEAL> ;
+    foaf:page <https://example.org/jeu/documentation> ;
+    dpv:hasLegalBasis <https://w3id.org/dpv/legal/eu/gdpr#A9-2-j> ;
+    dpv:hasPersonalData dpvpd:Age ;
+    dpv:hasPurpose <purpose:acfd3fee-b7ab-5f9e-acff-9561f79510d2> .
+
+<column:01b46220-fde0-5300-947c-ae4e659899b1> dct:description "sexe" ;
+    csvw:datatype "string" ;
+    csvw:name "sexe" ;
+    csvw:title "sexe" .
+
+<column:0f912067-04d0-5843-8896-ae1c53f079a6> dct:description "sexe" ;
+    csvw:datatype "string" ;
+    csvw:name "sexe" ;
+    csvw:title "sexe" .
+
+<column:1c5643db-2a86-5443-9b14-52a733cc605e> dct:description "Identifiant"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "id" ;
+    csvw:title "id" .
+
+<column:509a4b34-7425-5386-86b8-47dd74a86887> dct:description "Identifiant"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "id" ;
+    csvw:title "id" .
+
+<column:734ba037-63d7-5bea-b126-044fb8480559> dct:description "Ville de résidence"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "[version=2.0].[type=struct].[type=struct].adresse.[type=string].ville" ;
+    csvw:title "adresse.ville" .
+
+<column:b1aa8fc3-8065-5744-b98c-bf83b7010782> dct:description "Ville de résidence"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "[version=2.0].[type=struct].[type=struct].adresse.[type=string].ville" ;
+    csvw:title "adresse.ville" .
+
+<contact:acfd3fee-b7ab-5f9e-acff-9561f79510d2> vcard:fn "Contact" ;
+    vcard:hasEmail <mailto:aide@example.org> ;
+    vcard:hasURL <https://aide.example.org> .
+
+<contactPoint:9742aceb-b43c-5478-a0a6-b24972875394> cv:contactPage <https://example.org> ;
+    cv:email "contact@example.org" .
+
+<contactPoint:9746478a-ac52-5eb2-9ed5-7114184c7b4d> cv:contactPage <https://hdab.example.org> ;
+    cv:email "hdab@example.org" .
+
+<creator:acfd3fee-b7ab-5f9e-acff-9561f79510d2> foaf:homepage <https://equipe.example.org> ;
+    foaf:mbox <mailto:equipe@example.org> ;
+    foaf:name "Équipe exemple" .
+
+<distribution:889e0aae-49d9-5472-b975-877b08a677f1> a dcat:Distribution ;
+    dcatap:applicableLegislation <https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> ;
+    dct:description "Fichier CSV"@fr ;
+    dct:format <http://publications.europa.eu/resource/authority/file-type/CSV> ;
+    dct:issued "2024-01-01T00:00:00+00:00"^^xsd:dateTime ;
+    dct:modified "2024-06-01T00:00:00+00:00"^^xsd:dateTime ;
+    dct:rights <rights:3ecf0cb9-01c0-5587-b9ee-e36e9c557680> ;
+    dct:title "patients.csv" ;
+    adms:status <http://publications.europa.eu/resource/authority/distribution-status/COMPLETED> ;
+    dcat:accessURL <https://data.example.org/patients> ;
+    dcat:byteSize "123456"^^xsd:nonNegativeInteger ;
+    dcat:downloadURL <https://data.example.org/patients.csv> ;
+    dcat:mediaType <http://www.iana.org/assignments/media-types/text/csv> .
+
+<hdab:acfd3fee-b7ab-5f9e-acff-9561f79510d2> cv:contactPoint <contactPoint:9746478a-ac52-5eb2-9ed5-7114184c7b4d> ;
+    foaf:name "Organisme exemple" .
+
+<http://publications.europa.eu/resource/authority/dataset-type/PERSONAL_DATA> skos:prefLabel "Données personnelles"@fr .
+
+<periodOfTime:9da5591b-ba60-5a38-a8b1-dc3c38ec10df> rdfs:comment "Dix ans"@fr ;
+    dcat:endDate "2034-01-01"^^xsd:date ;
+    dcat:startDate "2024-01-01"^^xsd:date .
+
+<periodOfTime:e3a0aca4-1e06-56e0-9140-d810c7fdc3ad> rdfs:comment "Période de collecte"@fr ;
+    dcat:endDate "2023-12-31"^^xsd:date ;
+    dcat:startDate "2015-01-01"^^xsd:date .
+
+<provenance:acfd3fee-b7ab-5f9e-acff-9561f79510d2> rdfs:label "Dossier patient informatisé"@fr .
+
+<publisher:acfd3fee-b7ab-5f9e-acff-9561f79510d2> cv:contactPoint <contactPoint:9742aceb-b43c-5478-a0a6-b24972875394> ;
+    dct:description "Entrepôt de données de santé"@fr ;
+    dct:type <https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/healthcare-providers> ;
+    foaf:name "Établissement exemple" .
+
+<purpose:acfd3fee-b7ab-5f9e-acff-9561f79510d2> dct:description "Recherche"@fr .
+
+<rights:3ecf0cb9-01c0-5587-b9ee-e36e9c557680> rdfs:label "https://example.org/licence"@fr .
+
+<rights:812486a9-ea42-5d0e-87cb-4fc90898c304> rdfs:label "https://example.org/licence"@fr .
+
+<sample:8332279b-3080-54cb-926e-417f085aadf4> a dcat:Distribution ;
+    dcatap:applicableLegislation <https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> ;
+    dct:description "Fichier CSV"@fr ;
+    dct:format <http://publications.europa.eu/resource/authority/file-type/CSV> ;
+    dct:issued "2024-01-01T00:00:00+00:00"^^xsd:dateTime ;
+    dct:modified "2024-06-01T00:00:00+00:00"^^xsd:dateTime ;
+    dct:rights <rights:812486a9-ea42-5d0e-87cb-4fc90898c304> ;
+    dct:title "patients_echantillon.csv" ;
+    adms:status <http://publications.europa.eu/resource/authority/distribution-status/COMPLETED> ;
+    dcat:accessURL <https://data.example.org/patients_echantillon> ;
+    dcat:byteSize "123456"^^xsd:nonNegativeInteger ;
+    dcat:downloadURL <https://data.example.org/patients_echantillon.csv> ;
+    dcat:mediaType <http://www.iana.org/assignments/media-types/text/csv> .
+
+<table:3ecf0cb9-01c0-5587-b9ee-e36e9c557680> dct:title "patients" ;
+    csvw:column <column:01b46220-fde0-5300-947c-ae4e659899b1>,
+        <column:1c5643db-2a86-5443-9b14-52a733cc605e>,
+        <column:734ba037-63d7-5bea-b126-044fb8480559> ;
+    csvw:primaryKey "id" ;
+    csvw:url <https://data.example.org/patients> .
+
+<table:812486a9-ea42-5d0e-87cb-4fc90898c304> dct:title "patients_echantillon" ;
+    csvw:column <column:0f912067-04d0-5843-8896-ae1c53f079a6>,
+        <column:509a4b34-7425-5386-86b8-47dd74a86887>,
+        <column:b1aa8fc3-8065-5744-b98c-bf83b7010782> ;
+    csvw:primaryKey "id" ;
+    csvw:url <https://data.example.org/patients_echantillon> .
+
+<tablegroup:3bf8adeb-315f-5781-8d9b-a0420c966412> dct:title "Jeu complet"@fr ;
+    csvw:table <table:3ecf0cb9-01c0-5587-b9ee-e36e9c557680>,
+        <table:812486a9-ea42-5d0e-87cb-4fc90898c304> .
+

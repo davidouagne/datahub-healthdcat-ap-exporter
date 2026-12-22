@@ -8,7 +8,8 @@ Règles de la Release 8 (`shapes/*-shapes.ttl`, publiées avec le validateur off
   cv:email (littéral) ou une cv:contactPage (IRI).
 - dct:publisher : + dct:type (vocabulaire européen) et dct:description ≤1, facultatifs.
 - `:Kind_Shape` (tout vcard:Kind, dcat:contactPoint) : vcard:hasURL et vcard:hasEmail
-  en IRI (forme `<mailto:...>`, pas un littéral). La sensitivity shape exige les deux.
+  en IRI (forme `<mailto:...>`, pas un littéral). La Release 8 exige l'un des deux ;
+  l'exporteur exige encore les deux, comme le HDH.
 - dct:PeriodOfTime : dcat:startDate / dcat:endDate ≤1, typés date/dateTime.
 
 `dct:creator` n'a pas de contrainte au-delà du nom : son site et son email, s'ils
@@ -170,7 +171,7 @@ def add_contact_point(
     dataset_name: str,
     issues: list[ValidationIssue],
 ) -> URIRef:
-    """dcat:contactPoint → vcard:Kind (:Kind_Shape : hasURL et hasEmail obligatoires, en IRI)."""
+    """dcat:contactPoint → vcard:Kind (hasURL et hasEmail, en IRI, exigés ici)."""
 
     node = node_uri("contact", dataset_urn)
     graph.add((dataset_uri, DCAT.contactPoint, node))

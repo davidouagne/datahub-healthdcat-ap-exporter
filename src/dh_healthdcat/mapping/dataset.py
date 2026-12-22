@@ -1,19 +1,14 @@
 """HealthDataset (modèle pivot) → dcat:Dataset (graphe rdflib complet).
 
-Orchestre agent.py et distribution.py selon `:Dataset_Shape`
-(shapes/ehds/hdap-validator-sensitivity-shape.ttl). Chaque propriété
+Orchestre agent.py et distribution.py. Les propriétés obligatoires sont celles du
+HDH, plus strictes que la Release 8 (docs/mapping.md). Chaque propriété
 obligatoire absente est journalisée dans `dataset.issues` plutôt que de faire
 échouer la traduction immédiatement — c'est `validate/shacl.py` qui décide,
 en aval, si le graphe est exportable (G4/P0-6 : on veut la liste complète des
 problèmes en un seul passage, pas un échec au premier champ manquant).
 
-Écart documenté par rapport au fichier de shapes tel que lu : celui-ci utilise
-`dqv:hasLegalBasis` (probablement une coquille — `dqv` est le préfixe Data
-Quality Vocabulary, sans rapport avec une base légale). Le sérialiseur du HDH
-lui-même (`app/form/serializers/dataset.py::to_turtle`) et l'exemple de
-référence ckanext-dcat émettent `dpv:hasLegalBasis`, cohérent avec le Data
-Privacy Vocabulary. On suit ces deux sources concordantes plutôt que la
-coquille supposée du fichier de shapes.
+La base légale est émise en `dpv:hasLegalBasis`, comme le demandent les règles de la
+Release 8.
 """
 
 from __future__ import annotations

@@ -5,11 +5,14 @@
 
 `fetch` télécharge les fichiers officiels du manifeste et vérifie leurs sommes.
 `check` valide l'exemple officiel, puis les fichiers donnés (par défaut, les
-exports de référence), et compare les violations aux écarts résiduels.
+exports de référence, les exports complets et les exports non conformes). Il
+compare les violations aux écarts résiduels, et à celles que relève la validation
+embarquée (#221).
 Appelé par scripts/validate-official.sh, qui démarre le validateur.
 
-Sortie : 0 conforme aux écarts connus, 1 écart nouveau ou entrée inutile,
-2 défaut du contrôle lui-même (fichier officiel modifié, exemple refusé…).
+Sortie : 0 conforme aux écarts connus, 1 écart nouveau, entrée inutile ou
+validation embarquée en désaccord, 2 défaut du contrôle lui-même (fichier
+officiel modifié, exemple refusé…).
 """
 
 from __future__ import annotations
@@ -31,19 +34,17 @@ from rdflib import Graph
 from rdflib.namespace import DCTERMS, SH
 from rdflib.term import BNode, Node
 
+from dh_healthdcat.validate.official import profile_for
+from dh_healthdcat.validate.shacl import validate_graph
+
 ROOT = Path(__file__).resolve().parent.parent
 REFERENCE_DIR = ROOT / "tests" / "integration" / "expected"
 CONFORMANCE_DIR = ROOT / "tests" / "integration" / "conformance"
 MANIFEST = CONFORMANCE_DIR / "manifest.yml"
 COMPLETE_DIR = CONFORMANCE_DIR / "exports"
+NON_CONFORMING_DIR = CONFORMANCE_DIR / "non-conformes"
 RESIDUALS = CONFORMANCE_DIR / "residual-violations.yml"
 
-ACCESS_RIGHT = "http://publications.europa.eu/resource/authority/access-right/"
-PROFILES = {
-    ACCESS_RIGHT + "PUBLIC": "public",
-    ACCESS_RIGHT + "RESTRICTED": "restricted",
-    ACCESS_RIGHT + "NON_PUBLIC": "non-public",
-}
 UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
@@ -126,16 +127,8 @@ def fetch(cache: Path) -> None:
 
 def select_profile(turtle: str) -> str:
     """Profil du validateur d'après `dct:accessRights`."""
-    rights = {
-        str(o)
-        for o in Graph().parse(data=turtle, format="turtle").objects(None, DCTERMS.accessRights)
-    }
-    if len(rights) != 1:
-        raise ValueError(f"une seule valeur de dct:accessRights attendue, trouvé {sorted(rights)}")
-    right = rights.pop()
-    if right not in PROFILES:
-        raise ValueError(f"dct:accessRights sans profil : {right}")
-    return PROFILES[right]
+    graph = Graph().parse(data=turtle, format="turtle")
+    return profile_for(set(graph.objects(None, DCTERMS.accessRights)))
 
 
 def request_report(url: str, turtle: str, profile: str) -> Graph:
@@ -231,9 +224,25 @@ def compare(found: Counter[Violation], residuals: Iterable[Residual]) -> list[st
     return problems
 
 
+def compare_embedded(turtle: str, official: Counter[Violation]) -> list[str]:
+    """Désaccords entre la validation embarquée et le validateur officiel (#221)."""
+    result = validate_graph(Graph().parse(data=turtle, format="turtle"))
+    embedded = violations(result.report)
+    problems = []
+    for only, found in (
+        ("manquée par la validation embarquée", official - embedded),
+        ("relevée par la validation embarquée seule", embedded - official),
+    ):
+        for violation, count in sorted(found.items()):
+            label = " | ".join(part or "-" for part in violation)
+            problems.append(f"violation {only} ({count}) : {label}")
+    return problems
+
+
 def default_files() -> list[Path]:
-    """Exports de référence, puis exports complets des trois profils (#222)."""
-    return sorted(REFERENCE_DIR.glob("*.ttl")) + sorted(COMPLETE_DIR.glob("*.ttl"))
+    """Exports de référence, complets (#222), puis non conformes (#221)."""
+    folders = (REFERENCE_DIR, COMPLETE_DIR, NON_CONFORMING_DIR)
+    return [path for folder in folders for path in sorted(folder.glob("*.ttl"))]
 
 
 def check(cache: Path, url: str, files: list[Path]) -> int:
@@ -244,13 +253,16 @@ def check(cache: Path, url: str, files: list[Path]) -> int:
             "le contrôle est en cause, pas les exports"
         )
     print("Exemple officiel : 0 violation.")
+    failed = False
+    for problem in compare_embedded(example, Counter()):
+        print(f"  - {problem}")
+        failed = True
 
     references = sorted(REFERENCE_DIR.glob("*.ttl"))
     residuals = load_residuals(
         RESIDUALS.read_text(encoding="utf-8"), (path.name for path in references)
     )
 
-    failed = False
     for path in files or default_files():
         turtle = path.read_text(encoding="utf-8")
         try:
@@ -265,10 +277,14 @@ def check(cache: Path, url: str, files: list[Path]) -> int:
         # Les écarts résiduels ne valent que pour les exports de référence.
         is_reference = path.resolve().parent == REFERENCE_DIR
         known = [r for r in residuals if is_reference and path.name in r.exports]
-        problems = compare(found, known)
+        if path.resolve().parent == NON_CONFORMING_DIR:
+            problems = [] if found else ["aucune violation : ce fichier ne prouve plus rien"]
+        else:
+            problems = compare(found, known)
+        problems += compare_embedded(turtle, found)
         print(
             f"{path.name} ({profile}) : {found.total()} violation(s), "
-            f"{warnings} avertissement(s), {len(problems)} différence(s) avec la liste."
+            f"{warnings} avertissement(s), {len(problems)} différence(s)."
         )
         for problem in problems:
             print(f"  - {problem}")

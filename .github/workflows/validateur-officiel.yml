@@ -1,6 +1,7 @@
 name: Validateur officiel
 
-# Conformité Release 8 des exports de référence et des exports complets (ADR-0007 § 5, #230).
+# Conformité Release 8 des exports de référence et des exports complets (ADR-0007 § 5, #230),
+# et accord de la validation embarquée avec le validateur officiel (#221).
 # Hors de `CI status`, donc non bloquant : dépend du site de la Commission
 # européenne et de Docker Hub.
 on:
@@ -43,3 +44,7 @@ jobs:
 
       - name: Valider les exports
         run: scripts/validate-official.sh
+
+      # Après la validation, qui a téléchargé et vérifié les fichiers officiels.
+      - name: Vérifier que les règles embarquées sont à jour
+        run: uv run python scripts/build_embedded_rules.py .cache/validateur-officiel --check

@@ -1,6 +1,8 @@
 # Fichiers officiels HealthDCAT-AP Release 8 utilisés par scripts/validate-official.sh.
 #
-# Téléchargés, jamais copiés dans le dépôt : licence non vérifiée (#230).
+# Téléchargés à la demande (36 Mo). Les règles et les codes utiles à la validation
+# embarquée en sont extraits par scripts/build_embedded_rules.py (#221) : après un
+# changement de ce fichier, les régénérer.
 # Chaque somme est un SHA-256. La Release 8 peut être modifiée en place : si une
 # somme ne correspond plus, relire le changement avant de mettre ce fichier à jour.
 

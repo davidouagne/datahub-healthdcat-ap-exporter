@@ -45,8 +45,8 @@ reader/  →  mapping/  →  validate/  →  emit/
 - **`mapping/`** — convertit le modèle pivot en triples RDF HealthDCAT-AP
   (namespaces, vocabulaires contrôlés dans `mapping/vocab/*.yml`, `agent.py`,
   `dataset.py`, `distribution.py`).
-- **`validate/`** — valide le graphe RDF produit contre les shapes SHACL
-  réelles du HDH (`shapes/ehds/`).
+- **`validate/`** — valide le graphe RDF produit avec les règles officielles de
+  la Release 8 (`validate/release8/`, généré par `scripts/build_embedded_rules.py`).
 - **`emit/`** — sérialise le graphe vers un fichier (Turtle, JSON-LD,
   N-Triples), pousse vers `/ingest/datasets` du HDH (`hdh_client.py`), et
   porte l'état de poussée durable (`state.py::PushState`), cloisonné par
@@ -200,8 +200,8 @@ autre version démarrerait sur les données de votre instance locale.
    Il démarre le serveur, charge les définitions des SP
    (`dh-healthdcat properties`) et le seed de `tests/integration/seed/`, attend
    que les définitions et les aspects de `metadata.json` soient lisibles
-   (écritures et index asynchrones), exporte le DataProduct, le valide contre la
-   sensitivity shape et le compare par isomorphisme RDF à
+   (écritures et index asynchrones), exporte le DataProduct, le valide avec les
+   règles embarquées de la Release 8 et le compare par isomorphisme RDF à
    `tests/integration/expected/datahub-<mineure>.ttl`.
    Comptez une dizaine de minutes. `--keep` laisse le serveur tourner pour
    l'inspecter.
@@ -236,7 +236,7 @@ conformité d'un export à la Release 8
 (`docs/adr/0007-reference-officielle-et-release-cible.md`) :
 
 ```bash
-scripts/validate-official.sh              # exports de référence et exports complets
+scripts/validate-official.sh              # exports de référence, complets et non conformes
 scripts/validate-official.sh export.ttl   # un ou plusieurs autres fichiers
 ```
 
@@ -250,12 +250,26 @@ propriétés du modèle pivot, dans les trois profils. Un champ ajouté au modè
 aussi dans `tests/fixtures/full_dataset.py`. Après un changement voulu du mapping, les
 régénérer avec `uv run python -m tests.fixtures.full_dataset`.
 
+Le même contrôle compare la **validation embarquée** (`validate/`, règles officielles
+exécutées avec pyshacl) au validateur officiel : elle doit relever les mêmes violations. Les
+exports non conformes (`tests/integration/conformance/non-conformes/`) servent à cela ; les
+régénérer avec `uv run python -m tests.fixtures.non_conforming`.
+
+Les règles et les codes embarqués (`src/dh_healthdcat/validate/release8/`) sont extraits des
+fichiers officiels. Ne pas les modifier à la main ; après un changement du manifeste :
+
+```bash
+uv run python scripts/build_embedded_rules.py .cache/validateur-officiel
+```
+
 Les violations connues des exports de référence sont dans
 `tests/integration/conformance/residual-violations.yml`, chacune avec son ticket.
 L'objectif est une liste vide. Lire le résultat :
 
 - **Violation nouvelle** : la corriger. Ne l'ajouter à la liste qu'avec un ticket qui
   la suit, et l'expliquer dans la PR.
+- **Violation manquée, ou relevée par la validation embarquée seule** : les deux
+  validations divergent. Corriger `validate/shacl.py` ou le script qui génère les règles.
 - **Entrée inutile** : la violation a disparu, en tout ou en partie. Retirer l'entrée,
   ou réduire son `count`, dans la même PR.
 - **Erreur du contrôle** (code de sortie 2) : l'export n'est pas en cause. Si un

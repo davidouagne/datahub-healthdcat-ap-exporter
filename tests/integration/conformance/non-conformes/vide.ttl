@@ -1,0 +1,157 @@
+@prefix csvw: <http://www.w3.org/ns/csvw#> .
+@prefix cv: <http://data.europa.eu/m8g/> .
+@prefix dcat: <http://www.w3.org/ns/dcat#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix dpv: <https://w3id.org/dpv#> .
+@prefix dpvpd: <https://w3id.org/dpv/dpv-pd#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix ont: <http://data.europa.eu/eli/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix vcard: <http://www.w3.org/2006/vcard/ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<contact:49067421-3e6c-52ff-a3aa-a5a9319c15de> a vcard:Kind ;
+    vcard:fn "Contact" ;
+    vcard:hasEmail <mailto:aide@example.org> ;
+    vcard:hasURL <https://aide.example.org> .
+
+<creator:49067421-3e6c-52ff-a3aa-a5a9319c15de> a foaf:Agent ;
+    foaf:homepage <https://equipe.example.org> ;
+    foaf:mbox <mailto:equipe@example.org> ;
+    foaf:name "Équipe exemple" .
+
+<dataset:complet-public> a dcat:Dataset,
+        dcat:Resource ;
+    dct:accessRights <http://publications.europa.eu/resource/authority/access-right/PUBLIC> .
+
+<distribution:69d5c957-cb9b-5fc3-b824-ffbdc5168046> a dcat:Distribution .
+
+<hdab:49067421-3e6c-52ff-a3aa-a5a9319c15de> a foaf:Agent ;
+    cv:contactPoint <contactPoint:9b7947d3-534c-5002-8edd-7e5903c1a34e> ;
+    foaf:name "Organisme exemple" .
+
+<http://publications.europa.eu/resource/authority/country/FRA> a dct:Location .
+
+<http://publications.europa.eu/resource/authority/dataset-type/PERSONAL_DATA> a skos:Concept ;
+    skos:prefLabel "Données personnelles"@fr .
+
+<http://publications.europa.eu/resource/authority/file-type/CSV> a dct:MediaTypeOrExtent .
+
+<http://publications.europa.eu/resource/authority/frequency/DAILY> a dct:Frequency .
+
+<http://publications.europa.eu/resource/authority/language/FRA> a dct:LinguisticSystem .
+
+<http://www.iana.org/assignments/media-types/text/csv> a dct:MediaType .
+
+<https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> a ont:LegalResource .
+
+<https://example.org/jeu> a foaf:Document .
+
+<https://example.org/jeu/documentation> a foaf:Document .
+
+<https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/SNOMED-CT> a dct:Standard .
+
+<https://hdeu-dcat.data.health.europa.eu/resource/authority/standard/FHIR> a dct:Standard .
+
+dpvpd:Age a dpv:PersonalData .
+
+<https://w3id.org/dpv/legal/eu/gdpr#A9-2-j> a dpv:LegalBasis .
+
+<periodOfTime:8fd2514a-58db-54d8-9d5f-695017f4d7a4> a dct:PeriodOfTime ;
+    rdfs:comment "Dix ans"@fr ;
+    dcat:endDate "2034-01-01"^^xsd:date ;
+    dcat:startDate "2024-01-01"^^xsd:date .
+
+<periodOfTime:beed83c2-bee3-533c-a4e4-cd6e560bed09> a dct:PeriodOfTime ;
+    rdfs:comment "Période de collecte"@fr ;
+    dcat:endDate "2023-12-31"^^xsd:date ;
+    dcat:startDate "2015-01-01"^^xsd:date .
+
+<provenance:49067421-3e6c-52ff-a3aa-a5a9319c15de> a dct:ProvenanceStatement ;
+    rdfs:label "Dossier patient informatisé"@fr .
+
+<publisher:49067421-3e6c-52ff-a3aa-a5a9319c15de> a foaf:Agent ;
+    cv:contactPoint <contactPoint:ec85a42a-3d61-592b-89a3-9e00ee9e08ef> ;
+    dct:description "Entrepôt de données de santé"@fr ;
+    dct:type <https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/healthcare-providers> ;
+    foaf:name "Établissement exemple" .
+
+<purpose:49067421-3e6c-52ff-a3aa-a5a9319c15de> a dpv:Purpose ;
+    dct:description "Recherche"@fr .
+
+<rights:70726f0a-06ab-51c1-96ed-e983bd6e1527> a dct:RightsStatement ;
+    rdfs:label "https://example.org/licence"@fr .
+
+<rights:cf168190-1397-584e-9f1c-43cb2a950b48> a dct:RightsStatement ;
+    rdfs:label "https://example.org/licence"@fr .
+
+<sample:0cbfc0bf-3054-516b-bcb2-112f070d55b4> a dcat:Distribution .
+
+<tablegroup:a3e2ad98-598b-5c7a-ade4-05a5c88be203> a csvw:TableGroup ;
+    dct:title "Jeu complet"@fr ;
+    csvw:table <table:70726f0a-06ab-51c1-96ed-e983bd6e1527>,
+        <table:cf168190-1397-584e-9f1c-43cb2a950b48> .
+
+<column:00fc10c6-952b-5691-a28f-1ed9cde8c2d9> a csvw:Column ;
+    dct:description "Ville de résidence"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "[version=2.0].[type=struct].[type=struct].adresse.[type=string].ville" ;
+    csvw:title "adresse.ville" .
+
+<column:01e4e2be-8b64-5dc3-894f-7e501a5af551> a csvw:Column ;
+    dct:description "Ville de résidence"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "[version=2.0].[type=struct].[type=struct].adresse.[type=string].ville" ;
+    csvw:title "adresse.ville" .
+
+<column:43ccdb8f-92f0-52d9-97c6-d91bd8a2247f> a csvw:Column ;
+    dct:description "sexe" ;
+    csvw:datatype "string" ;
+    csvw:name "sexe" ;
+    csvw:title "sexe" .
+
+<column:68c5dda2-ff51-5d44-b868-e10b6c09fd45> a csvw:Column ;
+    dct:description "Identifiant"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "id" ;
+    csvw:title "id" .
+
+<column:b50f210c-5176-5f3f-8df3-a3f967f7e75c> a csvw:Column ;
+    dct:description "Identifiant"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "id" ;
+    csvw:title "id" .
+
+<column:ef4bbd8a-f17f-5091-8429-8e0916685423> a csvw:Column ;
+    dct:description "sexe" ;
+    csvw:datatype "string" ;
+    csvw:name "sexe" ;
+    csvw:title "sexe" .
+
+<contactPoint:9b7947d3-534c-5002-8edd-7e5903c1a34e> a cv:ContactPoint ;
+    cv:contactPage <https://hdab.example.org> ;
+    cv:email "hdab@example.org" .
+
+<contactPoint:ec85a42a-3d61-592b-89a3-9e00ee9e08ef> a cv:ContactPoint ;
+    cv:contactPage <https://example.org> ;
+    cv:email "contact@example.org" .
+
+<http://publications.europa.eu/resource/authority/access-right/PUBLIC> a dct:RightsStatement .
+
+<table:70726f0a-06ab-51c1-96ed-e983bd6e1527> a csvw:Table ;
+    dct:title "patients" ;
+    csvw:column <column:01e4e2be-8b64-5dc3-894f-7e501a5af551>,
+        <column:43ccdb8f-92f0-52d9-97c6-d91bd8a2247f>,
+        <column:68c5dda2-ff51-5d44-b868-e10b6c09fd45> ;
+    csvw:primaryKey "id" ;
+    csvw:url <https://data.example.org/patients> .
+
+<table:cf168190-1397-584e-9f1c-43cb2a950b48> a csvw:Table ;
+    dct:title "patients_echantillon" ;
+    csvw:column <column:00fc10c6-952b-5691-a28f-1ed9cde8c2d9>,
+        <column:b50f210c-5176-5f3f-8df3-a3f967f7e75c>,
+        <column:ef4bbd8a-f17f-5091-8429-8e0916685423> ;
+    csvw:primaryKey "id" ;
+    csvw:url <https://data.example.org/patients_echantillon> .
+

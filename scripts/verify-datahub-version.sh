@@ -12,7 +12,7 @@
 # (`dh-healthdcat properties`) et le seed de tests/integration/seed/ avec les
 # seules commandes natives d'acryl-datahub, attend que les définitions et les
 # aspects de metadata.json soient lisibles (scripts/wait_for_seed.py),
-# exporte le DataProduct, valide le Turtle contre la sensitivity shape, puis
+# exporte le DataProduct, le valide (règles embarquées Release 8), puis
 # le compare par isomorphisme RDF à tests/integration/expected/.
 #
 # Jamais lancé en CI (ADR-0004 §3). Prérequis : Docker, ports 8080/9002/3306/
@@ -97,7 +97,7 @@ uv run --project "$root" python "$root/scripts/wait_for_seed.py" \
 step "Export"
 dhhc export-file --urn "$dataproduct_urn" --output "$work/export.ttl" --base-uri https://example.org
 
-step "Validation SHACL (sensitivity shape)"
+step "Validation embarquée (Release 8)"
 dhhc validate "$work/export.ttl"
 
 if [ "$update_reference" = true ]; then
