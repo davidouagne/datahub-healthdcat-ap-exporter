@@ -213,6 +213,5 @@ FileType:
         "XZ" : "http://publications.europa.eu/resource/authority/file-type/XZ",
         "YAML" : "http://publications.europa.eu/resource/authority/file-type/YAML",
         "Z" : "http://publications.europa.eu/resource/authority/file-type/Z",
-        "ZIP" : "http://publications.europa.eu/resource/authority/file-type/ZIP",
-        "Other" : "http://publications.europa.eu/resource/authority/file-type/OTHER"
+        "ZIP" : "http://publications.europa.eu/resource/authority/file-type/ZIP"
     }

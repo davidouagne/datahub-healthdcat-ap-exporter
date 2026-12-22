@@ -153,7 +153,7 @@ incomplets).
 |---|---|---|---|
 | `dcat:accessURL` | M | sinon omis | `healthdcatap.accessUrl` (`entityTypes:[dataset]`), repli `datasetProperties.externalUrl` |
 | `dcat:byteSize` (`xsd:nonNegativeInteger`) | | | `datasetProfile.sizeInBytes` (aspect **timeseries**, lu via `ReadContext.get_dataset_profile` → `graph.get_latest_timeseries_value`) |
-| `dct:format` | R | | `healthdcatap.distributionFormat`, sinon déduit de l'extension du **nom technique** du dataset (jamais du displayName, qui ne la porte pas) |
+| `dct:format` | R | | `healthdcatap.distributionFormat`, sinon déduit de l'extension du **nom technique** du dataset (jamais du displayName, qui ne la porte pas) : `.json`, `.ndjson` (→ `JSON`), `.csv`, `.parquet`, `.xml`. Autre nom, comme celui d'une table → rien n'est émis (#251) |
 | `dct:rights` (nœud `dct:RightsStatement`, pas un littéral direct — exigé `sh:BlankNodeOrIRI`) | | | texte de `healthdcatap.license` du DataProduct, URI ou texte libre |
 | `dcatap:applicableLegislation` | M | M | hérité du DataProduct |
 | `dct:title` / `dct:description` | | | `datasetProperties.name`/`.description`, fusion `editableDatasetProperties` |

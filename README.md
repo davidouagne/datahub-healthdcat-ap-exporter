@@ -116,7 +116,7 @@ datahub properties upsert -f structured-properties.yml
 
 Toutes les SP sont préfixées `healthdcatap.` (ADR-0005). L'ancien préfixe `fr.aphp.healthdcat.` n'est plus lu : sur une instance qui ne définit que celui-ci, `export-file` et `push-hdh` s'arrêtent au lancement avec une erreur unique qui renvoie au guide de migration de la 0.3.0 ([`docs/migration-0.3.0.md`](docs/migration-0.3.0.md)).
 
-**Montée de version.** Quand une version retire une valeur autorisée, DataHub refuse `upsert` et s'arrête à cette propriété : les suivantes ne sont pas mises à jour. C'est le cas de la 0.6.0, qui retire `Death` et `Other` de `healthdcatap.personalData`. Suivre alors le guide [`docs/migration-0.6.0.md`](docs/migration-0.6.0.md), qui couvre aussi les autres changements de cette version.
+**Montée de version.** Quand une version retire une valeur autorisée, DataHub refuse `upsert` et s'arrête à cette propriété : les suivantes ne sont pas mises à jour. C'est le cas de la 0.6.0, qui retire `Death` et `Other` de `healthdcatap.personalData`, et `Other` de `healthdcatap.distributionFormat`. Suivre alors le guide [`docs/migration-0.6.0.md`](docs/migration-0.6.0.md), qui couvre aussi les autres changements de cette version.
 
 Les valeurs autorisées sont celles des vocabulaires que l'exporteur sait résoudre. `dh-healthdcat` n'écrit jamais dans DataHub : c'est vous qui appliquez le fichier, et vous pouvez restreindre ces valeurs dans votre propre registre.
 

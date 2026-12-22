@@ -8,20 +8,19 @@ qui exporte déjà avec la 0.5.0.
 
 | Changement | Ce qu'il faut faire |
 |---|---|
-| `Death` et `Other` ne sont plus des valeurs de `healthdcatap.personalData` ; DataHub refuse alors le fichier de définitions | Remplacer ces valeurs (§ 1), puis appliquer les définitions en **deux** `upsert` (§ 2) |
+| `Death` et `Other` ne sont plus des valeurs de `healthdcatap.personalData`, ni `Other` de `healthdcatap.distributionFormat` ; DataHub refuse alors le fichier de définitions | Remplacer ces valeurs (§ 1), puis appliquer les définitions en **deux** `upsert` (§ 2) |
 | Cinq libellés de `personalData` avaient un autre sens que la valeur exportée | Relire les valeurs choisies d'après eux (§ 3) |
 | `healthdcatap.trustedDataHolder` n'est plus lue ni définie | La supprimer si vous le souhaitez (§ 4) |
 | Les adresses web et emails invalides sont ignorés | Les corriger : certains excluent le jeu (§ 5) |
-| Un asset sans format reconnu exclut le jeu | Renseigner `healthdcatap.distributionFormat` (§ 5) |
 | Seuls les champs exigés par la Release 8 excluent un jeu | Vérifier la sélection : `push-hdh` peut envoyer des jeux exclus jusqu'ici (§ 5) |
 | Des URI et des propriétés émises changent | Rien, sauf si un consommateur s'appuie sur les anciennes (§ 6) ; certaines valeurs ne sont plus exportées (§ 5) |
 | `dh-healthdcat validate` applique les règles officielles | Refaire les exports de la 0.5.0 avant de les valider (§ 7) |
 
 Les identifiants des jeux (`dct:identifier`) ne changent pas.
 
-L'ordre compte : corriger les valeurs **avant** d'appliquer les définitions. Une fois `Death` et
-`Other` retirées, DataHub refuse toute saisie de `personalData` qui les contient encore, même
-sur un DataProduct qui les portait déjà. Ne monter de version en production qu'après le § 5.
+L'ordre compte : corriger les valeurs **avant** d'appliquer les définitions. Une fois ces
+valeurs retirées, DataHub refuse toute saisie qui les contient encore, même là où elles étaient
+déjà présentes. Ne monter de version en production qu'après le § 5.
 
 ## 1. Repérer et corriger les valeurs
 
@@ -30,29 +29,35 @@ DataProducts. `dh-healthdcat` n'écrit jamais dans DataHub.
 
 ```bash
 dh-healthdcat export-file --base-uri https://example.org --output essai.ttl 2> essai.log
-grep personalData essai.log
+grep 'absente du vocabulaire' essai.log
 ```
 
-Chaque valeur retirée donne un avertissement qui nomme le DataProduct :
+Chaque valeur retirée donne un avertissement qui nomme le DataProduct et la propriété :
 
 ```
 avertissement: DataProduct "Venues" : (vocabulaire) valeur "Death" absente du vocabulaire PersonalData. […]
 ```
 
-Remplacer ou retirer `Death` et `Other` dans DataHub, ou dans la source que vous ingérez. Le
-DPV n'a pas de terme équivalent. Relancer l'export jusqu'à ne plus voir ces avertissements.
+Corriger dans DataHub, ou dans la source que vous ingérez :
+
+- **`personalData`** : remplacer ou retirer `Death` et `Other`. Le DPV n'a pas de terme équivalent.
+- **`distributionFormat`** : remplacer `Other` par le format réel, ou retirer la valeur. La liste européenne
+  n'a pas de code « autre ».
+
+Relancer l'export jusqu'à ne plus voir ces avertissements pour ces deux propriétés. Il ne lit que les assets
+qu'il exporte : pour les autres, filtrer dans DataHub sur `distributionFormat` = `Other`.
 
 Garder `essai.log` : il sert aussi au § 5.
 
 ## 2. Appliquer les définitions, en deux `upsert`
 
-La 0.6.0 retire `Death` et `Other` de la liste des valeurs possibles de `healthdcatap.personalData`. Or
-DataHub refuse qu'on enlève une valeur d'une liste existante (« Cannot restrict values that were
-previously allowed »). La commande `datahub properties upsert`, qui charge les définitions une par une,
-échoue donc sur cette propriété, et celles qui suivent dans le fichier ne sont pas mises à jour.
+La 0.6.0 retire `Death` et `Other` de la liste des valeurs possibles de `healthdcatap.personalData`, et
+`Other` de celle de `healthdcatap.distributionFormat`. Or DataHub refuse qu'on enlève une valeur d'une
+liste existante (« Cannot restrict values that were previously allowed »). La commande `datahub properties upsert`, qui charge les définitions une par une,
+échoue donc sur la première de ces propriétés, et celles qui suivent dans le fichier ne sont pas mises à jour.
 
 DataHub accepte le retrait si la définition porte un numéro de `version`, mais la recherche ne trouve
-alors plus les valeurs de cette propriété. Il faut donc charger le fichier deux fois : avec ce numéro
+alors plus les valeurs de la propriété. Il faut donc charger le fichier deux fois : avec ce numéro
 pour retirer les valeurs, puis sans lui pour rétablir la recherche.
 
 1. **Générer les définitions**, avec la 0.6.0 :
@@ -64,17 +69,17 @@ pour retirer les valeurs, puis sans lui pour rétablir la recherche.
    Ce fichier autorise toutes les valeurs que l'exporteur sait résoudre. Si vous en avez restreint certaines
    dans votre registre, reprendre vos restrictions avant de continuer.
 
-2. **Premier `upsert`**, avec une `version` sur `personalData` seulement :
+2. **Premier `upsert`**, avec une `version` sur ces deux propriétés seulement :
 
    ```bash
-   sed '/^- id: healthdcatap\.personalData/a\  version: "20261222000000"' \
+   sed -E '/^- id: healthdcatap\.(personalData|distributionFormat)/a\  version: "20261222000000"' \
      structured-properties.yml > premier-upsert.yml
    datahub properties upsert -f premier-upsert.yml
    ```
 
    Sans GNU `sed` (sous macOS par exemple), copier le fichier et ajouter la ligne `version` à la main sous
-   `- id: healthdcatap.personalData`, avec deux espaces devant. La valeur doit avoir 14 chiffres. Si
-   votre définition porte déjà une `version`, en mettre une supérieure.
+   `- id: healthdcatap.personalData` et sous `- id: healthdcatap.distributionFormat`, avec deux espaces devant.
+   La valeur doit avoir 14 chiffres. Si votre définition porte déjà une `version`, en mettre une supérieure.
 
 3. **Second `upsert`, aussitôt après**, avec le fichier d'origine, sans `version` :
 
@@ -84,8 +89,8 @@ pour retirer les valeurs, puis sans lui pour rétablir la recherche.
 
 **Ne pas s'arrêter au premier.** DataHub range les valeurs d'une propriété versionnée dans un autre
 champ de recherche : les valeurs déjà saisies restent lisibles, mais la recherche et les filtres
-sur `personalData` ne les trouvent plus. Le second `upsert` les rétablit, sans nouvelle saisie, et le
-retrait de `Death` et `Other` est conservé.
+sur ces deux propriétés ne les trouvent plus. Le second `upsert` les rétablit, sans nouvelle saisie, et le
+retrait est conservé.
 
 Procédure suivie le 2026-12-22 sur des serveurs DataHub 1.7.0.1 et 1.10.0, avec le client `acryl-datahub`
 1.9.0.6. Les versions 1.8 et 1.9 du serveur n'ont pas été essayées.
@@ -135,15 +140,14 @@ Une adresse web ou un email invalide est désormais ignoré avec un avertissemen
   exclu.
 - **Identifiant du DataProduct** : utilisable dans une adresse, donc sans espace. Sinon, le jeu est
   exclu, même avec `--no-strict`.
-- **`distributionFormat`** d'un asset : renseigner le format quand le nom technique de l'asset ne finit pas par
-  `.json`, `.ndjson`, `.csv`, `.parquet` ou `.xml`, par exemple pour une table de base de données. À défaut,
-  l'exporteur émet `Other`, absent du vocabulaire européen, et le jeu est exclu. Ne pas choisir `Other`.
 
 D'autres valeurs ignorées n'excluent pas le jeu, mais manquent à l'export :
 
 - **`spatialCoverage`** : code pays ou URI absolue. `FR-75` n'est plus émis.
 - **`license`** : un texte qui n'est pas une adresse n'est plus émis en `dct:license`. Il reste dans le
   `dct:rights` des distributions.
+- **`distributionFormat`** : sans format saisi ni extension connue dans le nom technique de l'asset, par exemple
+  pour une table de base de données, `dct:format` n'est plus émis. La 0.5.0 émettait `Other`.
 - **`downloadUrl`** et **`isReferencedBy`** : une adresse invalide n'est plus émise.
 - **`referenceSpecification`** : une valeur absente du vocabulaire européen, code comme `OSIRIS` ou URI, n'est plus
   exportée. Le repli `<URI de base>/conformsTo/<code>` disparaît.
@@ -153,8 +157,8 @@ D'autres valeurs ignorées n'excluent pas le jeu, mais manquent à l'export :
 La 0.5.0 excluait un jeu pour des champs que seul le HDH exigeait. Ce n'est plus le cas :
 
 - **En `PUBLIC` et `RESTRICTED`** : mots-clés, `datasetType`, point de contact, `provenance`,
-  publisher, `purpose`, `healthTheme`, `spatialCoverage`, échantillon, et taille et droits d'une
-  distribution.
+  publisher, `purpose`, `healthTheme`, `spatialCoverage`, échantillon, et taille, format et droits
+  d'une distribution.
 - **En `NON_PUBLIC`** : les mêmes, sauf les mots-clés, `datasetType`, le point de contact et
   `provenance`, toujours exigés.
 
