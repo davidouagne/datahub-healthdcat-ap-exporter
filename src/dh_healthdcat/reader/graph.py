@@ -30,6 +30,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
+from dh_healthdcat.reader import urns
+
 TagMode = Literal["any", "all"]
 
 
@@ -205,16 +207,6 @@ def parent_data_product(properties: Any) -> str | None:
     return getattr(properties, "parentDataProduct", None)
 
 
-def entity_type_of(urn: str) -> str:
-    """`urn:li:<type>:…` → `<type>`."""
-
-    prefix, sep, rest = urn.partition("urn:li:")
-    entity_type, colon, _ = rest.partition(":")
-    if prefix or not sep or not entity_type or not colon:
-        raise ValueError(f"URN DataHub invalide : {urn!r}")
-    return entity_type
-
-
 _PROFILE_CACHE_MISS = object()
 
 
@@ -232,7 +224,7 @@ class ReadContext:
 
         cached = self._entity_cache.get(urn)
         if cached is None:
-            entity_type = entity_type_of(urn)
+            entity_type = urns.entity_type_of(urn)
             aspects = ASPECTS_READ.get(entity_type)
             if aspects is None:
                 raise ValueError(

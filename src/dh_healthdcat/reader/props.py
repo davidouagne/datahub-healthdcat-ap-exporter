@@ -20,10 +20,9 @@ from typing import TypedDict, TypeVar
 from dh_healthdcat import sp, sp_definitions
 from dh_healthdcat.mapping.vocabularies import Vocabulary, load, resolve_or_warn
 from dh_healthdcat.model import IssueReport
+from dh_healthdcat.reader import urns
 from dh_healthdcat.reader.addresses import absolute_iri_or_warn, email_or_warn
-from dh_healthdcat.reader.graph import SemitypedEntity, entity_type_of
-
-STRUCTURED_PROPERTY_PREFIX = "urn:li:structuredProperty:"
+from dh_healthdcat.reader.graph import SemitypedEntity
 
 _T = TypeVar("_T")
 _TEXT = ("string", "rich_text")
@@ -46,7 +45,7 @@ class SpReader:
     def __init__(self, entity: SemitypedEntity, report: IssueReport) -> None:
         self.report = report
         self._entity = entity
-        self._entity_type = entity_type_of(report.dataset_urn)
+        self._entity_type = urns.entity_type_of(report.dataset_urn)
         self._texts: dict[str, tuple[str, ...]] = {}
 
     # --- Texte saisi, y compris pour une SP à vocabulaire ----------------------
@@ -143,7 +142,7 @@ class SpReader:
         aspect = self._entity.get("structuredProperties")
         if aspect is None:
             return []
-        urn = STRUCTURED_PROPERTY_PREFIX + sp.qualified(name)
+        urn = urns.structured_property_urn(sp.qualified(name))
         return [v for a in aspect.properties if a.propertyUrn == urn for v in a.values]
 
     def _entered_texts(self, name: str) -> tuple[str, ...]:

@@ -24,7 +24,7 @@ import yaml
 from datahub.ingestion.graph.client import DataHubGraph, get_default_graph
 from datahub.metadata.schema_classes import ASPECT_NAME_MAP
 
-from dh_healthdcat.reader.props import STRUCTURED_PROPERTY_PREFIX
+from dh_healthdcat.reader.urns import structured_property_urn
 
 TIMEOUT_S = 120
 INTERVAL_S = 1
@@ -52,7 +52,7 @@ def main(argv: list[str]) -> int:
         return 2
     properties_path, metadata_path = (Path(a) for a in argv)
     definitions = {
-        f"{STRUCTURED_PROPERTY_PREFIX}{p.get('id') or p['qualified_name']}"
+        structured_property_urn(p.get("id") or p["qualified_name"])
         for p in yaml.safe_load(properties_path.read_text(encoding="utf-8"))
     }
     aspects = [
