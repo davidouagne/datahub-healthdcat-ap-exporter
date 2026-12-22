@@ -120,3 +120,90 @@ def test_dataset_type_labels_are_the_official_ones():
     assert labels["APROF"] == "Profil d’application"  # noqa: RUF001
     assert labels["ATTO_LEX"] == "Tableau ATTO – domaine EUR-Lex"  # noqa: RUF001
     assert labels["HVD"] == "Ensemble de données de forte valeur"
+
+
+# Termes du DPV PD 2.3 (https://w3id.org/dpv/pd), lus le 2026-12-22. `Death` et `Other`,
+# présents dans la source HDH, n'y existent pas.
+DPV_PERSONAL_DATA_TERMS = [
+    "AccountIdentifier",
+    "Age",
+    "Authenticating",
+    "AuthenticationHistory",
+    "BankAccount",
+    "Behavioural",
+    "BirthDate",
+    "BirthPlace",
+    "BloodType",
+    "Citizenship",
+    "Country",
+    "CriminalConviction",
+    "DNACode",
+    "Demographic",
+    "DigitalFingerprint",
+    "Disability",
+    "Domicile",
+    "Education",
+    "EmailAddress",
+    "EmailContent",
+    "Emotion",
+    "EmploymentHistory",
+    "Ethnicity",
+    "Family",
+    "FamilyStructure",
+    "GPSCoordinate",
+    "Gender",
+    "Genetic",
+    "Geographic",
+    "Health",
+    "HealthHistory",
+    "HealthRecord",
+    "Height",
+    "IPAddress",
+    "Identifier",
+    "Identifying",
+    "IncomeBracket",
+    "Job",
+    "KnowledgeBelief",
+    "MaritalStatus",
+    "MedicalHealth",
+    "Name",
+    "Nationality",
+    "OfficialID",
+    "Opinion",
+    "PINCode",
+    "Passport",
+    "Password",
+    "PerformanceAtWork",
+    "PersonalDocuments",
+    "PhilosophicalBelief",
+    "PhysicalAddress",
+    "PhysicalCharacteristic",
+    "PhysicalTrait",
+    "Picture",
+    "Piercing",
+    "PoliticalOpinion",
+    "Prescription",
+    "PrivacyPreference",
+    "Religion",
+    "ReligiousBelief",
+    "Salary",
+    "SecretText",
+    "Sexual",
+    "SkinTone",
+    "Tattoo",
+    "TelephoneNumber",
+    "TradeUnionMembership",
+    "Username",
+    "VehicalLicenseNumber",
+    "Weight",
+]
+
+
+def test_personal_data_resolves_to_existing_dpv_terms_under_the_release_8_prefix():
+    # La Release 8 impose `dpv-pd#`, pas `pd#` (#227). `Behavioral` reste le code
+    # DataHub ; le DPV écrit `Behavioural`.
+    datahub_code_by_dpv_term = {"Behavioural": "Behavioral"}
+    assert {code: v.PERSONAL_DATA.resolve(code) for code in v.PERSONAL_DATA.codes} == {
+        datahub_code_by_dpv_term.get(term, term): f"https://w3id.org/dpv/dpv-pd#{term}"
+        for term in DPV_PERSONAL_DATA_TERMS
+    }

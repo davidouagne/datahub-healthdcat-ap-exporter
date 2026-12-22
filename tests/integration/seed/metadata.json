@@ -331,6 +331,17 @@
             ]
           },
           {
+            "propertyUrn": "urn:li:structuredProperty:healthdcatap.personalData",
+            "values": [
+              {
+                "string": "Identifying"
+              },
+              {
+                "string": "Behavioral"
+              }
+            ]
+          },
+          {
             "propertyUrn": "urn:li:structuredProperty:healthdcatap.provenance",
             "values": [
               {

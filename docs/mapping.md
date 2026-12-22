@@ -73,7 +73,7 @@ vérifié par le SHACL de base · `⚙️` = dérivé/calculé, pas une saisie.
 | `healthdcatap:hasCodingSystem` | | `coding` → `CodingSystem` (vocabulaire d'auteur), URI du vocabulaire européen ; `CCAM` et `NABM` → `PROC-CODES-NAT`, émis une seule fois ; `CIP13` et `UCD` → rien | dataproduct.py |
 | `healthdcatap:hasCodeValues` (texte) | | `coding`, terminologies nationales (`CCAM`, `NABM`, `CIP13`, `UCD`) : nom et URI de l'ANS, avec un WARNING (ADR-0007 § 4) | dataproduct.py |
 | `dpv:hasLegalBasis` | | `legalBasis` → `LegalBasis` (vocabulaire d'auteur) | |
-| `dpv:hasPersonalData` | | `healthdcatap.personalData` → `PersonalData` | |
+| `dpv:hasPersonalData` | | `healthdcatap.personalData` → `PersonalData` | Termes du DPV PD v2.3 (vérifiés le 2026-12-22), sous le préfixe `dpv-pd#` imposé par la Release 8 (#227) |
 | `healthdcatap:hasStructuredData` (`xsd:boolean`, R7 1..1) | | dérivé : `true` ssi ≥1 asset porte un `schemaMetadata` (→ `csvw:Table`) | `model.py::HealthDataset.has_structured_data` ; toujours émis, `false` compris ; validateur HDH indifférent |
 | `healthdcatap:hasVariables` → `csvw:TableGroup` (R7, `minCount 1` si `hasStructuredData`) | | ⚙️ regroupe par `csvw:table` toutes les `csvw:Table` du dataset (distributions + samples) | `dataset.py` ; émis ssi ≥1 `csvw:Table` ; nœud `<tablegroup:{uuid}>` ; validateur HDH indifférent (pas de `:CSVWTableGroup_Shape`) |
 | `dcat:landingPage` | | `dataProductProperties.externalUrl` ; valeur qui n'est pas une IRI absolue → WARNING, ignorée | dataproduct.py |
@@ -178,4 +178,3 @@ détail exact.
 | `dqv:hasQualityAnnotation` | Entités `ASSERTION` (quality-layer) non lues | P2 |
 | `healthdcatap.publishingFrequency` allowedValue `IRREGULAR` | Le vocabulaire HDH `Frequency` attend `IRREG` — écart détecté par `resolve_or_warn` (dégradé en avertissement, pas d'échec) | à corriger dans `assets.yml` |
 | `healthdcatap.retentionPeriod` (ancienne, texte ISO 8601) | Dépréciée au profit de `retentionPeriodStart`/`retentionPeriodEnd`, toujours déclarée dans `assets.yml` mais plus exportée | à retirer une fois la curation terminée |
-| `PersonalData.yml` : mélange `dpv-pd#`/`pd#` + entrée `Death` sans terme DPV correspondant | Écarts confirmés présents à l'identique dans la source HDH (fichier vendu) le 2026-09-18, à corriger ici depuis l'ADR-0007 — détail dans `docs/research/hdh-healthdcat-ap-gaps.md` | #227 |

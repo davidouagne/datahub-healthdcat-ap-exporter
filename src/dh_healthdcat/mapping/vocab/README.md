@@ -16,11 +16,11 @@ Fichiers vendus : `AccessRights`, `ApplicableRegulations`, `Booleans`,
 `PersonalData`, `PublicationsEuropAuthorityCountry`,
 `PublicationsEuropAuthorityLanguage`, `PublisherType`.
 
-⚠️ Écarts connus entre ces fichiers vendus et la spec HealthDCAT-AP/DPV
-officielle (namespace `PersonalData.yml`, terme `Death` sans équivalent DPV,
-hôte `HealthCategories`/`HealthTheme`, corrigé ici) : consolidés dans
+⚠️ Les écarts connus entre ces fichiers vendus et la documentation officielle
+(`PersonalData`, `HealthCategories`, `HealthTheme`, `DatasetType`) et leurs corrections
+sont consignés dans
 [`docs/research/hdh-healthdcat-ap-gaps.md`](../../../../docs/research/hdh-healthdcat-ap-gaps.md),
-avec la politique appliquée et les corrections faites ou prévues.
+avec la politique appliquée.
 
 Quatre fichiers sont d'auteur (pas vendus du HDH, qui ne publie pas de
 dictionnaire équivalent) :

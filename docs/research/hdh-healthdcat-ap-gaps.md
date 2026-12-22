@@ -16,8 +16,9 @@ resynchronisation. Le détail reste dans les tickets liés.
 
 | Fichier | Entrée | Écart | Vérifié contre | Statut |
 |---|---|---|---|---|
-| `PersonalData.yml` | `vocabulary_list` (73 entrées) | 71 entrées utilisent `https://w3id.org/dpv/dpv-pd#…` (alias historique, toujours redirigé par w3id.org), 2 (`Identifying`, `Death`) utilisent `https://w3id.org/dpv/pd#…` (namespace canonique actuel). Deux IRI distinctes pour le même vocabulaire, sans casser la résolution (les deux redirigent vers le même document). | DPV v2.3 (module `pd`, https://w3id.org/dpv/pd) — 2026-09-18 | À corriger ici : #227 (non corrigé à l'époque, voir #85) |
-| `PersonalData.yml` | `Death` (`https://w3id.org/dpv/pd#Death`) | Ne correspond à aucun terme documenté dans DPV (ni le module `pd`, ni le cœur DPV) — l'IRI ne désigne aucun concept réel. | DPV v2.3 (core + module `pd`) — 2026-09-18 | À traiter ici : #227 (non corrigé à l'époque, voir #86) |
+| `PersonalData.yml` | `Identifying` | Seule entrée, avec `Death`, sous `https://w3id.org/dpv/pd#…`, le namespace actuel du DPV. La Release 8 impose `https://w3id.org/dpv/dpv-pd#…`, que les 71 autres entrées utilisent déjà. | HealthDCAT-AP Release 8, `controlled-vocabularies/mdr-vocabularies.shape.ttl` (`:PersonalDataRestriction`) publié avec le validateur officiel — 2026-12-22 | Corrigé ici (#227) |
+| `PersonalData.yml` | `Behavioral` | Le DPV écrit `Behavioural`. | DPV PD v2.3, https://w3id.org/dpv/pd — 2026-12-22 | URI corrigée ici ; le code DataHub reste `Behavioral` (#227) |
+| `PersonalData.yml` | `Death`, `Other` | Ne correspondent à aucun terme du DPV : l'URI ne désigne aucun concept. Le validateur officiel ne le détecte pas, car il ne contrôle que le préfixe. | DPV PD v2.3 — 2026-12-22 (`Death` déjà constaté le 2026-09-18, #86) | Retirés ici (#227) |
 | `HealthCategories.yml` / `HealthTheme.yml` | Namespace des URIs | Les sources HDH portaient un hôte de développement en dur (`13.81.34.152:1101`), au lieu du vocabulaire européen, qui n'était pas publié à l'époque. Les 17 catégories et les 20 thèmes ont les mêmes codes que les listes officielles : seule l'adresse change. | HealthDCAT-AP Release 8, `catalogue/healthcategories.rdf` et `catalogue/health-theme.rdf` publiés avec le validateur officiel — 2026-12-22 | Corrigé ici : `https://hdeu-dcat.data.health.europa.eu/resource/authority/{healthcategories,health-theme}/…` (#219), après un premier repointage vers `http://healthdataportal.eu/…` (#6) |
 | `DatasetType.yml` | Libellés `fr` et `en` | Plusieurs libellés du HDH diffèrent des libellés officiels, parfois avec un autre sens : `APROF` (« Données professionnelles » au lieu de « Profil d’application »), `ATTO_LEX`, `ATTO_PUB`. L'exporteur les émet en `skos:prefLabel` depuis #231. `PERSONAL_DATA` et `Other` sont absents de la liste officielle consultée (version 20240925-0) : leurs libellés sont gardés. | Table « Dataset type » de l'Office des publications, `catalogue/dataset-types.rdf` publié avec le validateur officiel — 2026-12-22 | Corrigé ici (#231) |
 | `hdap-validator-sensitivity-shape.ttl` | `healthdcatap:hasCodeValues` | La shape du HDH exige un nœud avec `dct:identifier` et `skos:inScheme`. La Release 8 exige un littéral : un export conforme serait exclu par notre validation embarquée. | HealthDCAT-AP Release 8, `shapes/{public,restricted,non-public}-shapes.ttl` publiés avec le validateur officiel — 2026-12-22 | Adapté ici, dans les deux copies de la shape (#220) |
@@ -63,6 +64,8 @@ Vérifié sur le clone `healthdatahub/catalogue-de-metadonnees` au commit `fc514
 - 2026-12-22 (#194) : sort des `dcat:DataService` à l'ingestion HDH.
 - 2026-12-22 (#218, ADR-0007) : la documentation officielle devient la référence ; la
   correction locale d'un fichier vendu est désormais permise.
+- 2026-12-22 (#227) : les 73 URI de `PersonalData.yml` comparées une à une au DPV PD v2.3 (pas les libellés).
+  L'audit de #85 donnait `pd#` comme cible ; la Release 8 impose `dpv-pd#`.
 
 ## Ajouter un écart
 
