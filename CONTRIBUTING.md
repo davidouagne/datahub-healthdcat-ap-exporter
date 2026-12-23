@@ -150,6 +150,56 @@ projet, et éventuellement face au moteur Docker de WSL, celui d'un quickstart
 que vous y auriez lancé. Pour vérifier lequel vous appelez :
 `Get-Command bash -All` dans PowerShell.
 
+## Lancer un catalogue HDH local
+
+Pour essayer `push-hdh` sans toucher à une instance partagée. Il faut un clone de
+l'[API du catalogue](https://gitlab.com/healthdatahub/boas/hdh/catalogue-de-metadonnees/api),
+avec son environnement Python installé dans `.venv`. Les étapes 1 à 3 se font dans ce
+clone.
+
+1. **Libérer le port 8080.** Le catalogue y publie Keycloak, comme DataHub son GMS. Dans
+   `docker-compose.dev.yml`, publier Keycloak sur 8081 (`8081:8080`), et adapter ses adresses
+   dans `.env.dev`.
+
+2. **Démarrer Fuseki, Keycloak et le validateur SHACL** :
+
+   ```bash
+   docker compose -f docker-compose.dev.yml up -d
+   ```
+
+   Fuseki et Keycloak n'ont pas de volume : `docker compose down`, ou les cibles
+   `docker-compose-down` et `docker-compose-reload` du makefile, effacent les jeux et les
+   comptes. Si le clone a été déplacé, Keycloak et le validateur ne redémarrent plus ; les
+   recréer sans toucher à Fuseki :
+
+   ```bash
+   docker compose -f docker-compose.dev.yml up -d --no-deps --force-recreate keycloak shacl-validator
+   ```
+
+3. **Lancer l'API**, qui n'est pas un conteneur (sous Windows ; ailleurs, `.venv/bin/python`) :
+
+   ```powershell
+   .venv\Scripts\python.exe -m uvicorn app.main:app --port 8000 --env-file .env.dev
+   ```
+
+   Les noms `keycloak`, `fuseki` et `shacl-validator` doivent désigner `127.0.0.1` dans le fichier
+   `hosts`. Relancer l'API après avoir recréé Keycloak.
+
+4. **Obtenir une clé API** : dans Keycloak (`http://localhost:8081`, comptes dans le README du
+   catalogue), donner le rôle `data-provider` au compte utilisé, puis appeler
+   `POST /api-keys/generate` avec son jeton. La clé n'est affichée qu'une fois. La mettre dans
+   `HDH_API_KEY`.
+
+5. **Pousser** depuis ce dépôt, avec un fichier d'état à part, d'abord à blanc :
+
+   ```bash
+   uv run dh-healthdcat push-hdh --dry-run --hdh-url http://localhost:8000 \
+     --base-uri https://example.org --state-file etat-essai.json --urn urn:li:dataProduct:<id>
+   ```
+
+   Même à blanc, la commande vérifie la clé : l'API doit tourner. Les jeux poussés arrivent non
+   publiés.
+
 ## Élargir la plage des versions DataHub
 
 La plage des *Versions DataHub supportées* fait foi dans `pyproject.toml`
