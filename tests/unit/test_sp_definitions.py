@@ -46,7 +46,7 @@ class TestUpsertFormat:
                 assert "allowed_values" not in entry, definition.name
                 continue
             vocabulary = vocabularies.load(definition.vocabulary)
-            if vocabulary.accepted_uris:
+            if not vocabulary.restricts_values_to_codes:
                 assert "allowed_values" not in entry, definition.name
                 continue
             assert [v["value"] for v in entry["allowed_values"]] == vocabulary.codes
@@ -58,6 +58,16 @@ class TestUpsertFormat:
 
         assert definition.vocabulary == "ReferenceSpecification"
         assert "allowed_values" not in sp_definitions.to_upsert(definition)
+
+    def test_applicable_legislation_is_not_restricted_and_lists_its_codes(self, tmp_path):
+        """#293 : DataHub ne peut plus proposer les codes, la description les cite."""
+
+        entries = yaml.safe_load(sp_definitions.write(tmp_path).read_text("utf-8"))
+        [entry] = [e for e in entries if e["id"] == "healthdcatap.applicableLegislation"]
+
+        assert "allowed_values" not in entry
+        for expected in (*vocabularies.load("ApplicableRegulations").codes, "URI absolue"):
+            assert expected in entry["description"]
 
 
 def test_cli_writes_into_a_directory(tmp_path):

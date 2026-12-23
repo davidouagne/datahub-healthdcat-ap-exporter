@@ -18,10 +18,13 @@ Fichiers vendus : `AccessRights`, `ApplicableRegulations`, `DatasetType`,
 
 ⚠️ Les écarts connus entre ces fichiers vendus et la documentation officielle
 (`PersonalData`, `HealthCategories`, `HealthTheme`, `DatasetType`, `PublisherType`,
-`FileType`) et
+`FileType`, `ApplicableRegulations`) et
 leurs corrections sont consignés dans
 [`docs/research/hdh-healthdcat-ap-gaps.md`](../../../../docs/research/hdh-healthdcat-ap-gaps.md),
 avec la politique appliquée.
+
+`ApplicableRegulations` porte `accepts_any_uri` : en plus de ses codes, toute URI absolue est émise
+telle quelle, et DataHub ne limite pas la saisie (#293).
 
 Quatre fichiers sont d'auteur (pas vendus du HDH, qui ne publie pas de
 dictionnaire équivalent) :

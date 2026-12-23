@@ -1,10 +1,24 @@
+# Vocabulaire du HDH, complété le 2026-12-23 (#293, ADR-0007 § 2) : il ne connaît que le
+# règlement 2023/138. La Release 8 cite le règlement EHDS (2025/327) pour
+# `dcatap:applicableLegislation`, et son exemple officiel celui sur la gouvernance des
+# données (2022/868). Elle demande une URI, sans liste fermée.
 ApplicableRegulations:
   col: A
   vocabulary_list:
     COMMISSION IMPLEMENTING REGULATION (EU) 2023/138: https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj
+    REGULATION (EU) 2025/327: http://data.europa.eu/eli/reg/2025/327/oj
+    REGULATION (EU) 2022/868: http://data.europa.eu/eli/reg/2022/868/oj
+  # Une autre URI absolue est émise telle quelle.
+  accepts_any_uri: true
   en:
     COMMISSION IMPLEMENTING REGULATION (EU) 2023/138: Commission Implementing Regulation
       (EU) 2023/138
+    REGULATION (EU) 2025/327: Regulation (EU) 2025/327 on the European Health Data Space
+    REGULATION (EU) 2022/868: Regulation (EU) 2022/868 on European data governance (Data
+      Governance Act)
   fr:
     COMMISSION IMPLEMENTING REGULATION (EU) 2023/138: Règlement d'exécution (UE) 2023/138
       de la Commission
+    REGULATION (EU) 2025/327: Règlement (UE) 2025/327 relatif à l'espace européen des données
+      de santé (EHDS)
+    REGULATION (EU) 2022/868: Règlement (UE) 2022/868 sur la gouvernance européenne des données

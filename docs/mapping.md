@@ -54,7 +54,7 @@ recommande d'autres champs, dont l'absence n'est pas encore signalée (#224).
 | `dcat:theme` | M | constante `.../data-theme/HEAL` (voir note) | |
 | `dct:type` | NP | `healthdcatap.datasetType` → `DatasetType` | |
 | `dct:accessRights` | M, =1 | `healthdcatap.accessRights` → `AccessRights` | |
-| `dcatap:applicableLegislation` | M | `healthdcatap.applicableLegislation` → `ApplicableRegulations` | |
+| `dcatap:applicableLegislation` | M | `healthdcatap.applicableLegislation` → `ApplicableRegulations`, ou URI absolue émise telle quelle ; autre valeur → WARNING, ignorée (#293) | |
 | `dct:publisher` | R | `healthdcatap.publisher{Name,Homepage,Email,Type,Note}` : `foaf:name`, `cv:contactPoint` (voir note), `dct:type` → `PublisherType` et `dct:description`, facultatifs | agents.py |
 | `dct:creator` | | `healthdcatap.creator{Name,Homepage,Email}` | agents.py |
 | `dcat:contactPoint` | NP, R | `healthdcatap.contactPoint{Name,Email,Url}` : un email ou une URL suffit | agents.py |
@@ -198,6 +198,11 @@ d'auteur :
 - **`DistributionStatus.yml`** — `COMPLETED` / `WITHDRAWN` → NAL EU Publications
   Office `.../distribution-status/*`. Câblé dans `reader/dataset.py` (`adms:status`) ;
   une dépréciation DataHub écrase en `WITHDRAWN`.
+
+Parmi les fichiers vendus, `ApplicableRegulations.yml` est complété ici : 2023/138 (données de forte
+valeur), 2025/327 (EHDS) et 2022/868 (gouvernance des données). Il laisse aussi passer toute URI
+absolue, car la Release 8 n'impose pas de liste (#293) : DataHub ne limite donc pas la saisie à ces
+codes. Un même texte saisi sous deux URI différentes est émis deux fois.
 
 Toute résolution échoue explicitement (`UnknownVocabularyValueError`) plutôt
 que de retomber sur un `skos:prefLabel "NA"@en` silencieux comme le fait le

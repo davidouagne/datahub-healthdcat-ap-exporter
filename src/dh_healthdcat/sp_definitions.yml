@@ -2,7 +2,7 @@
 # (ADR-0005 §3). Noms locaux, sans préfixe : `dh-healthdcat properties`
 # ajoute celui de `sp.py` et génère les valeurs autorisées à partir du
 # vocabulaire nommé (`mapping/vocab/<vocabulary>.yml`), sauf s'il admet aussi
-# des URI (`accepted_uris`). Le reader traduit les codes avec ce même vocabulaire.
+# des URI (`accepted_uris`, `accepts_any_uri`). Le reader traduit les codes avec ce même vocabulaire.
 # `rdf_property` est la propriété qui porte directement la valeur, citée dans les
 # avertissements ; elle n'est pas écrite dans le fichier destiné à DataHub.
 # Reprises du registre AP-HP (datahub-data-gov-registry, 2026-09-21).
@@ -132,7 +132,7 @@
 - name: applicableLegislation
   rdf_property: dcatap:applicableLegislation
   display_name: "Législation applicable"
-  description: "dcatap:applicableLegislation"
+  description: "dcatap:applicableLegislation — texte de loi qui impose de créer ou de gérer le jeu de données. Codes connus : REGULATION (EU) 2025/327 (espace européen des données de santé, EHDS), REGULATION (EU) 2022/868 (gouvernance des données), COMMISSION IMPLEMENTING REGULATION (EU) 2023/138 (données de forte valeur) ; l'URI absolue d'un autre texte est aussi acceptée. Toute autre valeur n'est pas exportée."
   type: string
   cardinality: MULTIPLE
   entity_types: [dataProduct]
