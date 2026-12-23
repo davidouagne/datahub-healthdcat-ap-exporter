@@ -118,7 +118,9 @@ Toutes les SP sont préfixées `healthdcatap.` (ADR-0005). L'ancien préfixe `fr
 
 **Montée de version.** Quand une version retire une valeur autorisée, DataHub refuse `upsert` et s'arrête à cette propriété : les suivantes ne sont pas mises à jour. C'est le cas de la 0.6.0, qui retire `Death` et `Other` de `healthdcatap.personalData`, et `Other` de `healthdcatap.distributionFormat`. Suivre alors le guide [`docs/migration-0.6.0.md`](docs/migration-0.6.0.md), qui couvre aussi les autres changements de cette version.
 
-Les valeurs autorisées sont celles des vocabulaires que l'exporteur sait résoudre. `dh-healthdcat` n'écrit jamais dans DataHub : c'est vous qui appliquez le fichier, et vous pouvez restreindre ces valeurs dans votre propre registre.
+`healthdcatap.applicableLegislation` est un autre cas : toute sa liste de valeurs autorisées disparaît, pour accepter aussi l'URI d'un texte de loi. DataHub accepte ce retrait complet. Appliquer les nouvelles définitions suffit, et les valeurs saisies restent valables et trouvées par la recherche (essayé le 2026-12-23 sur un serveur 1.10.0, pas sur les versions antérieures). DataHub refuse ensuite d'y remettre une liste. Si vous chargez vos définitions autrement, omettre le champ des valeurs autorisées : DataHub refuse une liste vide.
+
+Les valeurs autorisées sont celles des vocabulaires que l'exporteur sait résoudre. `healthdcatap.referenceSpecification` et `healthdcatap.applicableLegislation` admettent aussi des URI : leur saisie est libre, et leur description cite les codes connus. `dh-healthdcat` n'écrit jamais dans DataHub : c'est vous qui appliquez le fichier, et vous pouvez restreindre ces valeurs dans votre propre registre, sauf pour une propriété déjà chargée sans liste.
 
 Ne pas confondre avec la configuration du **Catalogue de métadonnées de la PDS** (`--hdh-url`/`--api-key` de `push-hdh`, voir plus bas) : DataHub est la source lue, le Catalogue de métadonnées est la destination poussée.
 

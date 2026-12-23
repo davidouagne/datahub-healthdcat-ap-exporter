@@ -26,6 +26,7 @@ from dh_healthdcat.reader.values import (
     absolute_iri_or_warn,
     count_or_warn,
     email_or_warn,
+    is_absolute_iri,
     text_or_none,
 )
 
@@ -71,9 +72,11 @@ class SpReader:
         return self.resolve(name, self.text(name))
 
     def uris(self, name: str) -> tuple[str, ...]:
+        """URI des codes saisis, sans doublon."""
+
         self._vocabulary(name)  # erreur de contrat même sans aucune valeur
         resolved = (self.resolve(name, code) for code in self.texts(name))
-        return tuple(uri for uri in resolved if uri is not None)
+        return tuple(dict.fromkeys(uri for uri in resolved if uri is not None))
 
     # --- Valeurs libres contrôlées ---------------------------------------------
 
@@ -96,9 +99,16 @@ class SpReader:
     # --- Pour les SP qui ont leur propre règle : valeur choisie par l'appelant ---
 
     def resolve(self, name: str, code: str | None) -> str | None:
-        """URI de `code` dans le vocabulaire de la SP, sinon None et un avertissement."""
+        """URI de `code` dans le vocabulaire de la SP, ou `code` lui-même si c'est une URI
+        que ce vocabulaire laisse libre ; sinon None et un avertissement."""
 
-        return resolve_or_warn(self._vocabulary(name), code, self.report, **self._cited(name))
+        vocabulary = self._vocabulary(name)
+        if vocabulary.accepts_any_uri and code is not None:
+            # Saisie libre dans DataHub : les espaces autour ne comptent pas.
+            code = code.strip()
+            if is_absolute_iri(code):
+                return code
+        return resolve_or_warn(vocabulary, code, self.report, **self._cited(name))
 
     def check_iri(
         self, name: str, value: str | None, expected: str = "IRI absolue attendue"

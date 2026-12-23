@@ -64,7 +64,7 @@ def to_upsert(definition: Definition) -> dict[str, Any]:
     }
     vocabulary = vocabularies.load(definition.vocabulary) if definition.vocabulary else None
     # Un vocabulaire qui admet aussi des URI ne peut pas limiter la saisie à ses codes.
-    if vocabulary is not None and not vocabulary.accepted_uris:
+    if vocabulary is not None and vocabulary.restricts_values_to_codes:
         entry["allowed_values"] = [
             {"value": code, "description": vocabulary.labels_fr[code]}
             if code in vocabulary.labels_fr

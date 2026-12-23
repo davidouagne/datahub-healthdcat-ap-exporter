@@ -27,6 +27,7 @@ resynchronisation. Le détail reste dans les tickets liés.
 | `hdap-validator-sensitivity-shape.ttl` | Publisher et HDAB | La shape du HDH exige `foaf:homepage` et `foaf:mbox`, plus `publisherType`, `publisherNote` et `trustedDataHolder` pour le publisher. La Release 8 exige un `cv:contactPoint` ; le type et la note deviennent `dct:type` et `dct:description`, facultatifs, et `trustedDataHolder` est retiré. | HealthDCAT-AP Release 8, `shapes/{public,restricted,non-public}-shapes.ttl` publiés avec le validateur officiel — 2026-12-22 | Adapté dans #222, puis shape retirée (#221) |
 | `hdap-validator-sensitivity-shape.ttl` | Colonnes de `csvw:Table` | La shape du HDH exige `csvw:titles`, le terme du W3C. La Release 8 exige `csvw:title`. | HealthDCAT-AP Release 8, `shapes/{public,restricted,non-public}-shapes.ttl` publiés avec le validateur officiel — 2026-12-22 | Adapté dans #222, puis shape retirée (#221) |
 | `PublisherType.yml` | URI et liste des codes | Le HDH a 11 codes sous `http://healthdataportal.eu/…`. Le vocabulaire européen en a 36, avec d'autres identifiants. | HealthDCAT-AP Release 8, `catalogue/publisher-type.rdf` publié avec le validateur officiel — 2026-12-22 | Corrigé ici (#222) : codes du HDH gardés avec une URI européenne, codes manquants ajoutés. `International Health Organization` n'a pas d'équivalent exact : `public-health-org` est le plus proche |
+| `ApplicableRegulations.yml` | Liste des textes | Le HDH ne connaît que le règlement 2023/138 (données de forte valeur). La Release 8 cite le règlement EHDS (2025/327), son exemple officiel celui sur la gouvernance des données (2022/868), et elle demande une URI, sans liste fermée. | HealthDCAT-AP Release 8, « applicable legislation » et `examples/example-healthdcat-dataset.ttl` ; export avec les trois règlements et une loi française accepté par le validateur officiel dans les trois profils — 2026-12-23 | Complété ici (#293) : les deux règlements, et toute URI absolue |
 
 `HealthHistory` (retiré par erreur du côté du registre `datahub-data-gov-registry`,
 MR `!9`, alors que c'est un terme DPV-PD valide et actif) n'est **pas** un
@@ -108,6 +109,7 @@ Vérifié sur le clone `healthdatahub/catalogue-de-metadonnees` au commit `fc514
 - 2026-12-22 (#221) : la sensitivity shape du HDH est retirée du dépôt ; la validation embarquée
   applique les règles officielles de la Release 8.
 - 2026-12-22 (#251) : les 214 URI de `FileType.yml` comparées à la liste européenne ; seule `Other` en est absente.
+- 2026-12-23 (#293) : `ApplicableRegulations.yml` complété, et ouvert à toute URI absolue.
 - 2026-12-23 : pertes et modifications constatées par un push réel sur un Catalogue HDH local.
 
 ## Ajouter un écart

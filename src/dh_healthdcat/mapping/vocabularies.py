@@ -30,7 +30,7 @@ class UnknownVocabularyValueError(ValueError):
     _SAMPLE_SIZE = 10
 
     def __init__(
-        self, vocabulary: str, code: str, valid_codes: list[str], *, accepts_uris: bool = False
+        self, vocabulary: str, code: str, valid_codes: list[str], *, uri_hint: str = ""
     ) -> None:
         self.vocabulary = vocabulary
         self.code = code
@@ -38,7 +38,7 @@ class UnknownVocabularyValueError(ValueError):
         sample = ", ".join(sorted(valid_codes)[: self._SAMPLE_SIZE])
         overflow = len(valid_codes) - self._SAMPLE_SIZE
         more = f" (+{overflow} autres)" if overflow > 0 else ""
-        uris = ", ou une URI du vocabulaire officiel" if accepts_uris else ""
+        uris = f", ou une {uri_hint}" if uri_hint else ""
         super().__init__(
             f'valeur "{code}" absente du vocabulaire {vocabulary}. '
             f"Valeurs attendues : {sample}{more}{uris}."
@@ -54,6 +54,15 @@ class Vocabulary:
     code_values: dict[str, str] = field(default_factory=dict)
     # URI officielles admises telles quelles, à la place d'un code (ReferenceSpecification).
     accepted_uris: frozenset[str] = frozenset()
+    # Toute URI absolue est admise à la place d'un code (ApplicableRegulations). `resolve`
+    # n'en connaît que les codes : c'est `SpReader` qui contrôle les URI saisies.
+    accepts_any_uri: bool = False
+
+    @property
+    def restricts_values_to_codes(self) -> bool:
+        """Faux si une URI peut être saisie à la place d'un code."""
+
+        return not (self.accepted_uris or self.accepts_any_uri)
 
     @property
     def codes(self) -> list[str]:
@@ -67,8 +76,11 @@ class Vocabulary:
         try:
             return self.code_to_uri[code]
         except KeyError:
+            uri_hint = "URI du vocabulaire officiel" if self.accepted_uris else ""
+            if self.accepts_any_uri:
+                uri_hint = "URI absolue"
             raise UnknownVocabularyValueError(
-                self.name, code, self.codes, accepts_uris=bool(self.accepted_uris)
+                self.name, code, self.codes, uri_hint=uri_hint
             ) from None
 
     def label(self, code: str, default: str | None = None) -> str:
@@ -98,6 +110,7 @@ def _load(name: str) -> Vocabulary:
         labels_fr=dict(body.get("fr", {})),
         code_values=dict(body.get("code_values", {})),
         accepted_uris=frozenset(body.get("accepted_uris", ())),
+        accepts_any_uri=body.get("accepts_any_uri", False),
     )
 
 
