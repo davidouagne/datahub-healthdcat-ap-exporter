@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.8.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* le `dct:identifier` d'un DataProduct dont l'id contient « : » change : `urn:li:dataProduct:cardio:venues` donne `{base_uri}/dataset/cardio:venues` au lieu de `{base_uri}/dataset/venues`. Avec `--split-per-dataset`, son fichier s'appelle `cardio%3Avenues.ttl`. Un id qui contient une espace avant son dernier « : » est désormais refusé, comme tout id inutilisable dans une IRI.
+
+### Features
+
+* citer le règlement EHDS et tout autre texte de loi ([257ea37](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/257ea376a28f0f785d9ab546854f5b08fbe5acef)), refs [#293](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/293)
+
+
+### Bug Fixes
+
+* continuer l'envoi après une erreur du HDH mal formée ([e3f3482](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/e3f34829c7bad2853522eabf3daec9c1ad8c71c6)), refs [#269](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/269)
+* continuer l'envoi après une réponse illisible du HDH ([ed4e4d3](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/ed4e4d3b74d3417243969dd8cae9072183ad87e4)), refs [#269](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/269)
+* garder en entier l'id d'un DataProduct ([6f3d348](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/6f3d3481aa4d1b71a84b1a67991602e647ea1d92)), refs [#268](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/268)
+* ignorer les valeurs vides, négatives ou hors limites ([a8fea4b](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/a8fea4bf969abbba131f5ec434e4a28b52fe45a3)), refs [#279](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/279)
+* ne plus citer un jeu exclu comme partageant un asset ([8739a44](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/8739a445d96f4d5a55fee533883cf85c69ff50dc)), refs [#286](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/286)
+* ne plus écraser un fichier au même nom, à la casse près ([5551e4e](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/5551e4ee600c6626c2b7ec16ceb49434f37c26c5)), refs [#271](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/271)
+* ne plus exporter le tag dcat:sample comme mot-clé ([227d816](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/227d81664fffca5bc09be6f3377ee7f3d7378204)), refs [#268](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/268)
+* ne plus perdre l'id du HDH si l'état ne s'écrit pas ([75d0160](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/75d0160defcff82986839f1e6421198540048b89)), refs [#280](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/280)
+* prévenir du doublon après une création à l'issue inconnue ([ad474aa](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/ad474aa7d0e6921d94b03c7c4d944921e185995d)), refs [#274](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/274)
+* refuser un format inconnu et signaler un fichier non écrit ([994ff20](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/994ff201d97c67924578b713ceb4950cf22829c6)), refs [#271](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/271)
+* refuser un littéral mal typé avant l'envoi au HDH ([6430f9c](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/6430f9c1a39170a10cfba0b49db5312183568b89)), refs [#281](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/281)
+* refuser une URI de base invalide au démarrage ([d5b5f95](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/d5b5f95dc6df58ec3550e5db6375d9c04eb8001f)), refs [#279](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/279)
+* reprendre le titre d'un asset modifié dans DataHub ([93c990f](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/93c990f713f76f04cb12c0474941d40b4669e099)), refs [#285](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/285)
+
+
+### Documentation
+
+* corriger l'exemple d'export en un fichier par jeu ([63a7d80](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/63a7d80f7d07570f3dbd4c4bf40aec2a60ea1b05))
+* expliquer comment lancer un catalogue HDH local ([4c8095a](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/4c8095a1b622434a72b0e4f78053e583727fdb37))
+* recenser les pertes constatées lors d'un push au HDH ([71a8163](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/71a8163d78666c35b76728b33cbb7c2d779e30f1))
+
 ## [0.7.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.6.0...v0.7.0) (2026-12-22)
 
 
