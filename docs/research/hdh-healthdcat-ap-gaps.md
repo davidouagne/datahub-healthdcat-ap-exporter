@@ -51,8 +51,34 @@ européenne #132) : la spec fait foi, pas ce que le Catalogue conserve.
 | `dct:isPartOf`, `dct:hasPart`, `dcat:inSeries` | Perdues : non lues | idem | non émises (ADR-0006) |
 | `dcat:qualifiedRelation` | Conservée, mais la cible `dct:relation` est réémise comme `dcat:DataService` (`dct:title` et `dcat:endpointURL` = l'IRI cible) ; un rôle hors vocabulaire `RoleQualifiedRelation` (relations IANA) est libellé « NA » | `app/form/serializers/dataset.py` (`to_turtle`) | non émise depuis #222 (ADR-0006) |
 | `cv:contactPoint` du publisher et du HDAB, `dct:type` et `dct:description` du publisher | Perdus : le parseur lit encore `foaf:homepage`, `foaf:mbox`, `healthdcatap:publisherType`, `healthdcatap:publisherNote` et `healthdcatap:trustedDataHolder` | `app/form/services/rdf_graph_parser.py` (`_parse_dataset_from_graph`) | #222 |
+| `healthdcatap:hasVariables` (`csvw:TableGroup`) et ses tables | Perdues : non lues. Le parseur cherche les tables d'un échantillon par la propriété `csvw:Table`, et le titre des colonnes en `csvw:titles` | `app/form/services/rdf_graph_parser.py` (`_parse_tables_from_graph`) | #222 |
+| `healthdcatap:hasStructuredData` | Perdue : non lue | `app/form/services/rdf_graph_parser.py` | dérivée |
+| `dpv:hasPersonalData` | Perdue : le parseur lit `dpvpd:personalData` | `app/form/services/rdf_graph_parser.py` (`_parse_dataset_from_graph`) | `healthdcatap.personalData` |
+| `dpv:hasLegalBasis` (URI du DPV) | Perdue : le parseur attend un nœud avec `dct:source` ou `dct:description` | idem | `healthdcatap.legalBasis` |
+| `dct:conformsTo` | Perdue : lue, mais le modèle n'a pas de champ | idem | #228 |
+| `dct:license` du jeu, des distributions et des échantillons | Perdue : non lue | `app/form/services/rdf_graph_parser.py` | #261 |
+| `dct:rights` (nœud `dct:RightsStatement`) | Perdue : le modèle attend une URL HTTP, pas un nœud local | `app/form/serializers/distribution.py` | licence |
+| `dcat:downloadURL` d'une distribution | Perdue : lue seulement pour un échantillon | `app/form/services/rdf_graph_parser.py` (`_parse_distributions_from_graph`) | `healthdcatap.downloadUrl` |
 | `dcat:accessService` d'une distribution | Conservée en partie : seuls `dct:title`, `dcat:endpointURL`, une `dcatap:applicableLegislation` et `dct:publisher` sont gardés. S'il y en a plusieurs, un seul est lu, sans ordre garanti. Sans `dct:title`, il disparaît à la réécriture | `app/form/services/rdf_graph_parser.py` (`_parse_distributions_from_graph`), `app/form/serializers/distribution.py` | non émise (#194) |
 | `dcat:DataService` autonome (avec `dcat:servesDataset`) | Perdu : le parseur ne suit que le dataset, ses distributions et ses échantillons | `app/form/services/rdf_graph_parser.py` | non émis (#194) |
+
+D'autres valeurs sont gardées, mais modifiées :
+
+| Propriété émise | Valeur relue |
+|---|---|
+| `dct:identifier` | Remplacé par `<URL du site du Catalogue>/datasets/<id HDH>` : l'URI de base de l'adoptant disparaît (`app/form/services/form_services.py`) |
+| `healthdcatap:healthCategory`, `healthdcatap:healthTheme`, `dcat:theme`, `dct:type` | URI gardée, mais `skos:prefLabel "NA"@en` ajouté, car elle est absente des vocabulaires du HDH ou n'y est pas retrouvée |
+| `dct:title` des distributions et échantillons, `dcat:keyword`, `dct:alternative` | `@en` ajouté : une valeur sans langue est lue comme de l'anglais (`get_multilingual_values`) |
+| `dct:issued` | `xsd:date` réécrit en `xsd:dateTime` |
+
+L'API répond 200 dans tous ces cas : `push-hdh` annonce un succès et ne peut pas signaler ces pertes.
+
+**Push réel du 2026-12-23** : deux jeux `NON_PUBLIC` synthétiques, conformes à la Release 8, créés puis
+mis à jour sur un Catalogue local, même commit, et relus par `GET /turtle/{id}`. Les pertes du publisher
+et du HDAB, celles des lignes `hasVariables` à `dcat:downloadURL`, et la seconde
+table y ont été constatées. La mise à jour garde les identifiants et le contenu, sans doublon. Les
+autres lignes viennent de la seule lecture du code. La préproduction de la PDS, qui valide en Release 8,
+peut se comporter autrement.
 
 Vérifié sur le clone `healthdatahub/catalogue-de-metadonnees` au commit `fc5149f`
 (2026-06-19), le 2026-10-29. Les deux lignes #194 ont été vérifiées sur le même commit les
@@ -82,6 +108,7 @@ Vérifié sur le clone `healthdatahub/catalogue-de-metadonnees` au commit `fc514
 - 2026-12-22 (#221) : la sensitivity shape du HDH est retirée du dépôt ; la validation embarquée
   applique les règles officielles de la Release 8.
 - 2026-12-22 (#251) : les 214 URI de `FileType.yml` comparées à la liste européenne ; seule `Other` en est absente.
+- 2026-12-23 : pertes et modifications constatées par un push réel sur un Catalogue HDH local.
 
 ## Ajouter un écart
 
