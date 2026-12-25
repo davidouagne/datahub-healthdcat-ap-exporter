@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.8.0...v0.8.1) (2026-12-25)
+
+
+### Documentation
+
+* décrire les contrats d'entrée et de sortie fermés ([8c345b4](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/8c345b4e347bf9ea0770e4e8fcdb099c0c75ec9f))
+
 ## [0.8.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 
