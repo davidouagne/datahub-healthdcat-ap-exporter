@@ -163,10 +163,9 @@ Mode **manifeste** (`release-please-config.json` +
     écarté : il imposerait le dernier client DataHub, qui doit suivre la version
     du serveur de l'utilisateur.
   - Dependabot garde le préfixe `deps` pour la prod (§4), type désormais masqué.
-    Limite connue : s'il modifie les `dependencies`, son commit est à réécrire en
-    `fix` ou `feat` avant le merge, mais une montée patch est auto-mergée sans
-    attendre. Seul `rdflib`, épinglé par `==`, est concerné aujourd'hui. Le
-    changement sort alors avec la release suivante, sans entrée au changelog.
+    S'il modifie les `dependencies`, sa PR n'est pas auto-mergée, même pour un
+    patch (§4), et son commit est à réécrire en `fix` ou `feat` avant le merge.
+    Seul `rdflib`, épinglé par `==`, est concerné par un patch aujourd'hui.
   - Release exceptionnelle, sans type visible : pied de commit `Release-As:`
     (`CONTRIBUTING.md`, « Ce qui déclenche une release »). Préféré à la clé
     `release-as` de la configuration, à retirer ensuite à la main.
@@ -232,7 +231,13 @@ Auto-merge via `.github/workflows/dependabot-auto-merge.yml`
 partout + `semver-minor` pour les dev-deps et, *(révisé le 2026-10-13, #110)*,
 pour les transitives (`dependency-type: indirect`). *(Révisé le 2026-12-27, #313)* :
 chaque dépendance d'une PR groupée est jugée, et une seule non éligible bloque
-la PR. *(Révisé le 2026-10-05, voir
+la PR. *(Ajouté le 2026-12-27, [#321](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/321))* :
+une PR qui modifie `[project].dependencies` attend une revue, quelle que soit la
+montée, car elle change le paquet (§2). Le workflow compare la liste entre le
+point de départ de la branche et la PR, lue par l'API sans extraire le code ; si
+la lecture échoue, la PR n'est pas auto-mergée. Quand une PR n'est pas ou plus
+éligible, un auto-merge activé par un passage précédent est désactivé, car
+Dependabot peut mettre à jour une PR ouverte. *(Révisé le 2026-10-05, voir
 Conséquences)* : `gh pr merge` s'authentifie avec le secret **Dependabot**
 `AUTO_MERGE_TOKEN` (PAT fine-grained) plutôt qu'avec `GITHUB_TOKEN`, et le
 déclencheur est borné à `pull_request: branches: [main]`.

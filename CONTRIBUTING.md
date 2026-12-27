@@ -122,9 +122,9 @@ change ce qu'installe un utilisateur, donc le paquet. C'est un commit `feat`
 (par exemple une nouvelle version de DataHub supportée) ou `fix` (par exemple un
 plancher corrigé), jamais `deps` ni `build`. Un changement de `uv.lock` seul ou
 du groupe `dev` n'est ni l'un ni l'autre : il ne change pas ce qu'installe un
-utilisateur. Si une PR Dependabot modifie les `dependencies`, réécrire son commit
-en `feat` ou `fix` avant de la merger. Les montées patch sont auto-mergées et
-peuvent y échapper (limite connue, ADR-0003 §2).
+utilisateur. Une PR Dependabot qui modifie les `dependencies` n'est pas
+auto-mergée, même pour un patch : réécrire son commit en `feat` ou `fix` avant de
+la merger.
 
 **Release exceptionnelle** : pour publier alors qu'aucun commit ne le déclenche,
 ou pour imposer un numéro de version, ajouter un pied `Release-As:` à un commit

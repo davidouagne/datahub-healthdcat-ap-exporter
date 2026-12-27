@@ -94,7 +94,8 @@ baseline throughout — see [Scope & baseline](#scope--baseline).
   minor bumps to production dependencies always get manual review. This is a
   per-repo choice (see [Scope & baseline](#scope--baseline)):
   `datahub-healthdcat-ap-exporter` also auto-merges minor bumps to transitive
-  dependencies, and judges each dependency of a grouped PR (ADR-0003 §4).
+  dependencies, and judges each dependency of a grouped PR; a PR that changes `[project].dependencies` is
+  never auto-merged, even for a patch (ADR-0003 §4).
   Pitfall: for an `indirect` security update, `dependabot/fetch-metadata`
   returns an empty `update-type` (the commit metadata lacks the previous
   version), so a policy keyed on it silently skips even patches; derive the

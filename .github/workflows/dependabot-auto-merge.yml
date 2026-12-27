@@ -6,6 +6,10 @@ name: Dependabot auto-merge
 # alors une revue humaine, comme toutes les majors. `gh pr merge --auto` attend
 # que les checks requis soient verts et ne contourne aucune règle de branche.
 #
+# Une PR qui modifie `[project].dependencies` attend aussi une revue, même pour
+# un patch : elle change le paquet, donc son commit `deps` est à réécrire en
+# `fix` ou `feat` pour déclencher une release (ADR-0003 §2, #321).
+#
 # Type de montée : sur une security update `indirect`, le message de commit
 # ne porte pas la version précédente et fetch-metadata rend un `updateType`
 # vide (#113). S'il n'y a qu'une dépendance, on le déduit du titre « from X to
@@ -83,11 +87,52 @@ jobs:
             if .type == "" then "type de montée inconnu" else .type end))"' <<< "$judged"
           # Liste vide : rien n'a été jugé, donc pas d'auto-merge.
           eligible=$(jq 'length > 0 and all(.ok)' <<< "$judged")
-          echo "Auto-merge : $eligible"
+          echo "Montées éligibles : $eligible"
           echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
 
+      # Fichiers lus par l'API : le code de la PR n'est ni extrait ni exécuté.
+      # Une erreur (API, TOML illisible) arrête le job avant l'auto-merge.
+      - name: Comparer les dependencies du paquet
+        id: dependencies
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Point de départ de la branche : `main` a pu avancer depuis.
+          merge_base=$(gh api "repos/$REPO/compare/$BASE_SHA...$HEAD_SHA" --jq .merge_base_commit.sha)
+          raw="Accept: application/vnd.github.raw+json"
+          gh api -H "$raw" "repos/$REPO/contents/pyproject.toml?ref=$merge_base" > "$RUNNER_TEMP/base.toml"
+          gh api -H "$raw" "repos/$REPO/contents/pyproject.toml?ref=$HEAD_SHA" > "$RUNNER_TEMP/head.toml"
+
+          diff=$(python3 - "$RUNNER_TEMP/base.toml" "$RUNNER_TEMP/head.toml" <<'PY'
+          import sys
+          import tomllib
+
+          def dependencies(path):
+              with open(path, "rb") as file:
+                  return set(tomllib.load(file)["project"]["dependencies"])
+
+          base, head = map(dependencies, sys.argv[1:])
+          for line in sorted(base - head):
+              print("-", repr(line))
+          for line in sorted(head - base):
+              print("+", repr(line))
+          PY
+          )
+
+          if [ -z "$diff" ]; then
+            echo "Les dependencies du paquet ne changent pas."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$diff"
+            echo "::warning::Pas d'auto-merge : cette PR modifie les dependencies du paquet. Réécrire son commit en fix ou feat avant de la merger (CONTRIBUTING.md, « Ce qui déclenche une release »)."
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Activer l'auto-merge
-        if: steps.rule.outputs.eligible == 'true'
+        if: steps.rule.outputs.eligible == 'true' && steps.dependencies.outputs.changed == 'false'
         env:
           AUTO_MERGE_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
           GITHUB_TOKEN_FALLBACK: ${{ secrets.GITHUB_TOKEN }}
@@ -100,3 +145,24 @@ jobs:
             export GH_TOKEN="$GITHUB_TOKEN_FALLBACK"
           fi
           gh pr merge --auto --rebase "$PR_URL"
+
+      # Un passage précédent a pu activer l'auto-merge avant que Dependabot ne
+      # mette la PR à jour : ne pas l'activer ne suffit pas, il faut le retirer.
+      # S'exécute aussi quand une étape ci-dessus a échoué.
+      - name: Désactiver l'auto-merge
+        if: >-
+          !cancelled() &&
+          !(steps.rule.outputs.eligible == 'true' && steps.dependencies.outputs.changed == 'false')
+        env:
+          GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN || secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          CHANGED: ${{ steps.dependencies.outputs.changed }}
+        run: |
+          if [ -z "$CHANGED" ]; then
+            echo "::warning::Pas d'auto-merge : un contrôle a échoué. Vérifier si la PR modifie les dependencies du paquet ; si oui, réécrire son commit en fix ou feat avant de la merger."
+          fi
+          enabled=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')
+          if [ "$enabled" = "true" ]; then
+            gh pr merge --disable-auto "$PR_URL"
+            echo "Auto-merge activé par un passage précédent : désactivé."
+          fi
