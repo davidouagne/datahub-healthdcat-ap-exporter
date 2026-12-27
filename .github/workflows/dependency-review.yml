@@ -1,9 +1,9 @@
 name: Dependency review
 
-# Extrait de ci.yml (ADR-0003 / #20) dans son propre workflow, comme le
-# dépôt jumeau datahub-yaml-source : le nom du job (`dependency-review`)
-# est inchangé, c'est lui que le ruleset `main` référence comme
-# contexte requis, indépendamment du fichier qui le porte.
+# Séparé de ci.yml, qui tourne aussi sur push : ce contrôle compare la base
+# et la tête d'une PR, il n'a donc de sens que sur une PR.
+# Ne pas renommer le job `dependency-review` : c'est ce nom que le ruleset
+# `main` référence comme contexte requis.
 #
 # Barrière PR : `actions/dependency-review-action` diffe le graphe de
 # dépendances entre la base et la tête de la PR, et fait échouer le check
