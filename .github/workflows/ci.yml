@@ -18,6 +18,7 @@ jobs:
   lint:
     name: lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -38,13 +39,10 @@ jobs:
       - name: ruff format --check
         run: uv run ruff format --check .
 
-      - name: pip-audit (advisory)
-        continue-on-error: true
-        run: uv run pip-audit
-
   typecheck:
     name: typecheck
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -65,6 +63,7 @@ jobs:
   test:
     name: test (${{ matrix.resolution }}, ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write # upload Codecov OIDC, sans token (#18)
@@ -117,6 +116,7 @@ jobs:
   build:
     name: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -160,6 +160,7 @@ jobs:
   ci-status:
     name: CI status
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs: [lint, typecheck, test, build]
     if: always()
     steps:

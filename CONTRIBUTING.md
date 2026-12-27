@@ -78,8 +78,9 @@ Ce dépôt suit le format [Conventional Commits](https://www.conventionalcommits
 Signed-off-by: Prénom Nom <email>
 ```
 
-Types autorisés : `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `build`, `deps`. Sujet à
-l'impératif, ≤ 72 caractères, sans point final. Scopes libres.
+Types autorisés : `build`, `chore`, `ci`, `deps`, `docs`, `feat`, `fix`, `perf`, `refactor`,
+`revert`, `style`, `test`. Sujet à l'impératif, sans point final. L'en-tête
+entier (type, scope et sujet) tient en 100 caractères. Scopes libres.
 
 ### Signoff DCO
 
@@ -112,8 +113,8 @@ Une release ne sort que si le paquet publié change pour ses utilisateurs
 
 | Commit | Release | Changelog |
 |---|---|---|
-| `feat`, `fix` | oui | oui |
-| `docs`, `deps`, `build`, `chore`, `refactor`, `test` | non | non |
+| `feat`, `fix`, `perf`, `revert` | oui | oui |
+| `docs`, `deps`, `build`, `ci`, `chore`, `refactor`, `style`, `test` | non | non |
 | tout type avec `!` ou un pied `BREAKING CHANGE:` | oui | oui |
 
 **Dépendances** : changer une contrainte dans les `dependencies` de `pyproject.toml`

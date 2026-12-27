@@ -20,10 +20,14 @@ Jobs parallèles, `permissions: {}` au niveau workflow, élévation minimale par
 
 | Job | Contenu |
 |---|---|
-| `lint` | `ruff check` + `ruff format --check` ; puis `pip-audit` advisory (`continue-on-error`) |
+| `lint` | `ruff check` + `ruff format --check` *(`pip-audit` advisory retiré le 2026-12-27, #312)* |
 | `typecheck` | `mypy` strict sur `src/dh_healthdcat` (`tests/` allégé) |
 | `test` | matrice résolution × Python : `highest` (lock, maintenu au plus haut par Dependabot) sur 3.11, 3.12 et 3.13, `lowest` (`--resolution lowest-direct`, planchers déclarés) sur 3.11 seulement *(3.10 retiré le 2026-10-26, fin de vie ; axe résolution ajouté le 2026-10-29, ADR-0004 ; 3.13 ajouté le 2026-12-21, #211)* ; `pytest` + `pytest-cov` → `coverage.xml` (upload Codecov depuis `highest`/3.13) |
 | `build` | `uv build` + fumée du wheel non-éditable (job existant, conservé) |
+
+Chaque job de chaque workflow porte un `timeout-minutes` *(2026-12-27, #312)* :
+5 minutes pour les contrôles courts, 10 à 15 pour les autres, contre 6 heures par
+défaut. Les jobs réussis observés durent moins de 3 minutes.
 
 Axe de résolution (#127, ADR-0004 §3) : `lowest` vérifie que les planchers
 déclarés dans `pyproject.toml` fonctionnent réellement (il a révélé
@@ -51,9 +55,13 @@ production, donc en revue humaine (ADR-0004 §2).
 `.github/workflows/dependency-review.yml` — voir §1bis — alignement sur
 `datahub-yaml-source` ([#83](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/83)).
 
-Config `ruff` : `select = [E, F, W, I, UP, B, SIM, C4, RUF, PL]`, `line-length = 100`,
+Config `ruff` : `select = [E, F, W, I, UP, B, SIM, C4, RUF, PL, ANN]`, `line-length = 100`,
 `target-version = "py311"`, `per-file-ignores` (`tests/**` → `PLR2004`,
-`**/__init__.py` → `F401`). Remplace flake8 + isort + black.
+`**/__init__.py` → `F401`). Remplace flake8 + isort + black. `ANN` *(ajouté le
+2026-12-27, #312)* ne vaut que pour `src` (`!src/**` → `ANN`). `mypy --strict`
+exigeait déjà les annotations ; `ANN` refuse en plus `Any` en paramètre ou en
+retour. Le reader emploie donc les types d'`acryl-datahub`, nommés dans
+`reader/graph.py` et importés sous `TYPE_CHECKING` : rien de plus n'est chargé à l'exécution.
 
 Config `mypy` : `strict = true`, `python_version = "3.11"`, périmètre
 `src/dh_healthdcat` ; override `tests/**` (`disallow_untyped_defs = false`) ;
@@ -82,8 +90,10 @@ inchangé. L'upload Codecov (`fail_ci_if_error: false`, `if: always()`) tente
 toujours d'envoyer le rapport, y compris quand `pytest` a déjà fait échouer
 le job sur la barrière de couverture.
 
-**Audit** : `pip-audit` advisory à chaque PR + workflow dédié
-`.github/workflows/audit.yml` (cron hebdomadaire lundi 06:00 UTC). Le job
+**Audit** : workflow dédié `.github/workflows/audit.yml` *(l'étape advisory de
+`ci.yml` est retirée le 2026-12-27, #312 : `continue-on-error` la laissait
+toujours verte, et `dependency-review` bloque déjà une PR qui introduit une
+vulnérabilité haute)* (cron hebdomadaire lundi 06:00 UTC). Le job
 `audit` reste **vert** tant que `pip-audit` s'exécute correctement ; une
 vulnérabilité connue est un constat, pas un échec de CI, et ouvre une issue
 `dependencies` dédoublonnée par titre (job `open-issue` conditionné au nombre
@@ -132,8 +142,7 @@ Mode **manifeste** (`release-please-config.json` +
 - Sections de changelog : clé `changelog-sections`, qui remplace en entier le
   défaut de la stratégie `python`. Visibles : `feat`, `fix`, `perf`, `revert`.
   Masqués : `docs`, `deps`, `build`, `ci`, `chore`, `refactor`, `style`, `test`.
-  `perf`, `revert`, `ci` et `style` sont listés pour que la clé soit complète :
-  `commitlint` les refuse (ADR-0002 §2).
+  Ce sont exactement les types qu'accepte `commitlint` (ADR-0002 §2).
 - *Révisé le 2026-12-27* ([#311](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/311)) :
   une release ne sort que si le paquet publié change pour ses utilisateurs.
   release-please propose une release dès qu'un commit a une section visible, et
@@ -181,8 +190,11 @@ Quatre jobs enchaînés, `build` → `publish` → `smoke` gardés par
   ce filet, une version tagguée mais non publiée n'a aucun chemin de reprise
   (`release_created` n'est vrai qu'au run qui crée la release).
 - `build` (`contents: write`) : checkout du tag (`ref: tag_name`,
-  `persist-credentials: false`), `uv build --no-sources`, `uvx twine check`,
-  `gh release upload` des artefacts sur la Release créée par release-please,
+  `persist-credentials: false`), `uv build --no-sources`, contrôle que les
+  artefacts correspondent au tag, `uvx twine check --strict`,
+  `gh release upload --clobber` des artefacts sur la Release créée par
+  release-please (un rattrapage remplace les fichiers déjà attachés ;
+  *révisé le 2026-12-27, [#312](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/312)*),
   `upload-artifact`.
 - `publish` (`id-token: write` seul, `environment: pypi`) : deux steps —
   `download-artifact` puis `pypa/gh-action-pypi-publish` via **Trusted
@@ -206,7 +218,8 @@ lundi, `open-pull-requests-limit: 5`.
 Groupes : `dev-dependencies` (tout le dev en une PR), `prod-minor-patch`,
 `actions` ; les majors de prod restent en PR individuelles à revue humaine.
 `commit-message.prefix: "build"` *(révisé le 2026-10-26 : `deps` pour la prod
-`uv` ; type masqué depuis le 2026-12-27, voir §2)*, `cooldown.default-days: 3`,
+`uv` ; type masqué depuis le 2026-12-27, voir §2 ; `ci`, sans scope, pour
+`github-actions` depuis le 2026-12-27, #312)*, `cooldown.default-days: 3`,
 `labels: [dependencies]`, `assignees: [davidouagne]`.
 
 Auto-merge via `.github/workflows/dependabot-auto-merge.yml`
@@ -362,6 +375,11 @@ effort neuf) : OpenSSF Scorecard, épinglage SHA généralisé, provenance SLSA
   workflow déduit alors le type de montée du titre « from X to Y » (deux
   premiers composants de version) ; un titre non reconnu reste en revue
   humaine, et un major déduit aussi.
+- **Révisé par l'alignement de `docs/rulesets/main.json`** (2026-12-27,
+  [#312](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/312)) :
+  le fichier reprend le ruleset actif, dont
+  `require_extra_approval_for_unattributed_changes: true` et
+  `required_reviewers: []`, qui y manquaient. Le ruleset lui-même ne change pas.
 - Fichiers à créer : `.github/workflows/{ci.yml (modifié), commit-policy.yml,
   audit.yml, release.yml, dependabot-auto-merge.yml}`, `.github/dependabot.yml`,
   `release-please-config.json`, `.release-please-manifest.json`, `SECURITY.md`,

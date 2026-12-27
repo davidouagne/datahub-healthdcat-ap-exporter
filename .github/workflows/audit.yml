@@ -1,6 +1,6 @@
 name: Audit dependencies
 
-# Veille de fond, complémentaire de la barrière PR (`ci.yml`) : rejoue
+# Veille de fond, complémentaire de la barrière PR (`dependency-review.yml`) : joue
 # `pip-audit` chaque semaine contre le lockfile verrouillé. ADR-0003 / #18.
 #
 # Design : le job `audit` reste VERT tant que `pip-audit` s'exécute
@@ -22,6 +22,7 @@ jobs:
   audit:
     name: pip-audit
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -81,6 +82,7 @@ jobs:
     needs: audit
     if: needs.audit.outputs.vulns != '' && needs.audit.outputs.vulns != '0'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       issues: write
     steps:
