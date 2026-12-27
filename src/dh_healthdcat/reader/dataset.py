@@ -7,13 +7,12 @@ le tag `dcat:sample` (globalTags) — voir `docs/mapping.md`,
 
 from __future__ import annotations
 
-from typing import Any
-
 from dh_healthdcat.mapping import vocabularies as v
 from dh_healthdcat.model import Column, Distribution, IssueReport, Table
 from dh_healthdcat.reader import urns
 from dh_healthdcat.reader.graph import (
     ReadContext,
+    SchemaField,
     SemitypedEntity,
     data_products_of,
     readable_field_path,
@@ -64,7 +63,7 @@ def _edited_descriptions(entity: SemitypedEntity) -> dict[str, str | None]:
     return descriptions
 
 
-def _map_column(field: Any, edited: dict[str, str | None]) -> Column:
+def _map_column(field: SchemaField, edited: dict[str, str | None]) -> Column:
     return Column(
         name=field.fieldPath,
         title=readable_field_path(field.fieldPath),
