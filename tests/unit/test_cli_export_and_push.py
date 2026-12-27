@@ -105,6 +105,60 @@ def test_ids_that_differ_before_a_colon_get_their_own_file(tmp_path, monkeypatch
     assert _title_by_identifier(graphs[0]) | _title_by_identifier(graphs[1]) == BOTH_DATASETS
 
 
+UPPER_URN = "urn:li:dataProduct:Venues"
+LOWER_URN = "urn:li:dataProduct:venues"
+
+
+def _search_finds_homonyms(monkeypatch, found: tuple[str, str]) -> None:
+    """La recherche DataHub rend ces deux homonymes à la casse près, dans cet ordre."""
+
+    ctx = build_context()
+    ctx.graph.copy_data_product(UPPER_URN, title="Majuscule")
+    ctx.graph.copy_data_product(LOWER_URN, title="Minuscule")
+    ctx.graph.search_results = list(found)
+    monkeypatch.setattr(cli_module, "from_env", lambda: ctx)
+
+
+SEARCH_ORDERS = pytest.mark.parametrize(
+    "found", [(UPPER_URN, LOWER_URN), (LOWER_URN, UPPER_URN)], ids=["trie", "inverse"]
+)
+
+
+@SEARCH_ORDERS
+def test_same_dataset_keeps_the_file_whatever_the_search_order(tmp_path, monkeypatch, found):
+    _search_finds_homonyms(monkeypatch, found)
+    args = ["export-file", "--base-uri", BASE_URI, "--output", str(tmp_path)]
+
+    result = runner.invoke(cli_module.app, [*args, "--split-per-dataset"])
+
+    assert result.exit_code == 1  # le second homonyme est refusé
+    (file,) = tmp_path.glob("*.ttl")
+    assert file.name == "Venues.ttl"
+    assert list(_title_by_identifier(Graph().parse(file, format="turtle")).values()) == [
+        "Majuscule"
+    ]
+
+
+@SEARCH_ORDERS
+def test_push_hdh_sends_in_the_same_order_whatever_the_search_order(tmp_path, monkeypatch, found):
+    _search_finds_homonyms(monkeypatch, found)
+    sent: list[str] = []
+
+    def create_dataset(self, turtle):
+        sent.extend(_title_by_identifier(Graph().parse(data=turtle, format="turtle")).values())
+        return f"hdh-{len(sent)}"
+
+    monkeypatch.setattr(HdhClient, "whoami", lambda self: {"role": "data-provider"})
+    monkeypatch.setattr(HdhClient, "create_dataset", create_dataset)
+    args = ["push-hdh", "--base-uri", BASE_URI, "--hdh-url", "https://hdh.test"]
+    args += ["--api-key", "mdc_x", "--config", str(_write_config(tmp_path))]
+
+    result = runner.invoke(cli_module.app, [*args, "--state-file", str(tmp_path / "state.json")])
+
+    assert result.exit_code == 0, result.output
+    assert sent == ["Majuscule", "Minuscule"]
+
+
 def test_export_file_default_selection_mixes_outcomes_and_exits_1(tmp_path, monkeypatch):
     """Sans --urn : les trois DataProducts de build_context() (valide,
     illisible, non conforme) — cf. IGNORÉ/exclu/"Écrit" dans le même run."""

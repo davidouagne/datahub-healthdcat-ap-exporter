@@ -286,9 +286,12 @@ class ReadContext:
 
     def find_data_product_urns(self, query: DataProductQuery) -> list[str]:
         """URN des DataProducts satisfaisant `query`, en une seule requête de
-        recherche évaluée côté serveur (pas d'énumération + test un par un)."""
+        recherche évaluée côté serveur (pas d'énumération + test un par un).
 
-        return list(
+        Triés : l'ordre de la recherche peut varier d'un appel à l'autre, et
+        l'ordre d'envoi comme le fichier refusé entre homonymes en dépendent."""
+
+        return sorted(
             self.graph.get_urns_by_filter(
                 entity_types=["dataProduct"], extra_or_filters=to_datahub_filter(query)
             )

@@ -11,8 +11,8 @@ réimplémenter la recherche DataHub dans la fixture). On teste donc :
    forme brute du filtre DataHub (OU/ET/exclusion/domaine+tag) est testée à la
    frontière, dans tests/unit/test_reader_graph.py ;
 2. `select_data_product_urns` uniquement sur ce qu'on peut observer sans
-   réimplémenter la recherche : le nombre d'appels réseau (absence de N+1) et
-   la précédence de `--urn`."""
+   réimplémenter la recherche : le nombre d'appels réseau (absence de N+1),
+   l'ordre des URN et la précédence de `--urn`."""
 
 from __future__ import annotations
 
@@ -86,9 +86,27 @@ class TestSelectDataProductUrns:
         ctx = build_context()
         result = select_data_product_urns(ctx, urns=[], domains=[], tags=[])
 
-        assert result == ALL_DATAPRODUCT_URNS
+        assert result == sorted(ALL_DATAPRODUCT_URNS)
         assert ctx.graph.get_entity_semityped_calls == []
         assert ctx.graph.last_extra_or_filters is None
+
+    @pytest.mark.parametrize("found", [["c", "a", "b"], ["b", "c", "a"]])
+    def test_found_urns_are_sorted_whatever_the_search_order(self, found):
+        """L'ordre de la recherche DataHub peut varier d'un appel à l'autre."""
+
+        ctx = build_context()
+        ctx.graph.search_results = [f"urn:li:dataProduct:{name}" for name in found]
+
+        assert select_data_product_urns(ctx, urns=[], domains=[], tags=[]) == [
+            "urn:li:dataProduct:a",
+            "urn:li:dataProduct:b",
+            "urn:li:dataProduct:c",
+        ]
+
+    def test_explicit_urns_keep_the_given_order(self):
+        given = ["urn:li:dataProduct:c", "urn:li:dataProduct:a", "urn:li:dataProduct:b"]
+
+        assert select_data_product_urns(build_context(), urns=given, domains=[], tags=[]) == given
 
     def test_explicit_urn_takes_precedence_no_network_call(self):
         ctx = build_context()

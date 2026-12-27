@@ -152,7 +152,8 @@ Un champ seulement recommandé par la Release 8 donne un avertissement, sans exc
 - Plusieurs `--tag` sont combinés en OU par défaut (`--tag-mode any`) ; `--tag-mode all` exige la présence de tous les tags donnés.
 - `--exclude-tag` (répétable) retire tout DataProduct portant l'un des tags exclus, quels que soient les autres critères.
 - `--domain` et `--tag`/`--exclude-tag` entre eux sont combinés en ET.
-- `--urn` est **prioritaire** : s'il est fourni, les DataProducts nommés sont traités tels quels et `--domain`/`--tag`/`--exclude-tag` sont ignorés (un avertissement est émis s'ils sont fournis en même temps).
+- Les DataProducts trouvés sont traités dans l'ordre de leur URN, quel que soit l'ordre rendu par DataHub.
+- `--urn` est **prioritaire** : s'il est fourni, les DataProducts nommés sont traités tels quels, dans l'ordre donné, et `--domain`/`--tag`/`--exclude-tag` sont ignorés (un avertissement est émis s'ils sont fournis en même temps).
 
 ### Valider un fichier RDF isolé
 
