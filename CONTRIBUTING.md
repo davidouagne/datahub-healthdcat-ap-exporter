@@ -105,6 +105,40 @@ Vérifié en CI (`.github/workflows/commit-policy.yml`) : `commitlint` sur
 chaque commit, `dco` pour le signoff. Le titre de PR n'est pas vérifié : il
 n'entre pas dans l'historique.
 
+### Ce qui déclenche une release
+
+Une release ne sort que si le paquet publié change pour ses utilisateurs
+(`docs/adr/0003-chaine-ci-cd.md` §2). Le type du commit en décide :
+
+| Commit | Release | Changelog |
+|---|---|---|
+| `feat`, `fix` | oui | oui |
+| `docs`, `deps`, `build`, `chore`, `refactor`, `test` | non | non |
+| tout type avec `!` ou un pied `BREAKING CHANGE:` | oui | oui |
+
+**Dépendances** : changer une contrainte dans les `dependencies` de `pyproject.toml`
+change ce qu'installe un utilisateur, donc le paquet. C'est un commit `feat`
+(par exemple une nouvelle version de DataHub supportée) ou `fix` (par exemple un
+plancher corrigé), jamais `deps` ni `build`. Un changement de `uv.lock` seul ou
+du groupe `dev` n'est ni l'un ni l'autre : il ne change pas ce qu'installe un
+utilisateur. Si une PR Dependabot modifie les `dependencies`, réécrire son commit
+en `feat` ou `fix` avant de la merger. Les montées patch sont auto-mergées et
+peuvent y échapper (limite connue, ADR-0003 §2).
+
+**Release exceptionnelle** : pour publier alors qu'aucun commit ne le déclenche,
+ou pour imposer un numéro de version, ajouter un pied `Release-As:` à un commit
+de la PR, quel que soit son type :
+
+```
+docs: corriger la page du projet sur PyPI
+
+Release-As: 0.8.1
+Signed-off-by: Prénom Nom <email>
+```
+
+Une fois la PR mergée, release-please propose cette version exacte. Le commit
+qui porte le pied figure au changelog.
+
 ## Lancer un serveur DataHub local
 
 Pour inspecter une version du serveur à la main, sans seed ni export :
@@ -240,7 +274,8 @@ autre version démarrerait sur les données de votre instance locale.
    plafond de la contrainte à la mineure suivante (`acryl-datahub>=1.7,<1.9`
    pour accueillir la 1.8), puis `uv lock`. Le plafond doit rester la dernière
    mineure vérifiée. Si le client de cette mineure n'est pas encore publié, le
-   client du lock ne change pas.
+   client du lock ne change pas. Le commit est un `feat` (voir « Ce qui
+   déclenche une release »).
 2. Lancer le contrôle contre la nouvelle version du serveur :
 
    ```bash

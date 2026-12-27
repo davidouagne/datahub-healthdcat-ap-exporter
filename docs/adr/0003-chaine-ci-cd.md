@@ -128,25 +128,36 @@ Mode **manifeste** (`release-please-config.json` +
 - `bootstrap-sha` figé au HEAD d'adoption → aucun changelog rétroactif.
 - Pré-1.0 : `bump-minor-pre-major: true` (un breaking bumpe le minor, pas
   `1.0.0`), `bump-patch-for-minor-pre-major: false`. Passage à `1.0.0` =
-  `release-as: "1.0.0"` manuel.
-- Sections de changelog : **défaut de la stratégie `python`** accepté tel quel
-  (`feat` / `fix` / `perf` / `deps` / `revert` / `docs` visibles ; `test` /
-  `chore` / `build` / `ci` masqués → le bruit Dependabot et les `test:` restent
-  hors changelog). Pas de clé `changelog-sections`.
-- *Révisé le 2026-10-26* : les montées de dépendances de prod déclenchent une
-  release patch. Le 2026-10-26, quatre PR Dependabot (dont `acryl-datahub`
-  1.7.0.14 → 1.7.0.16) ont été fusionnées sans proposition de release : toutes
-  en `build(deps)`, type masqué donc non releasable. Dependabot préfixe
-  désormais les dépendances `uv` de prod en `deps` (visible, bump patch,
-  section « Dependencies ») et garde `build` pour le dev et les GitHub
-  Actions ; plus de `include: scope`, le type suffisant à distinguer. `deps`
-  rejoint le `type-enum` (ADR-0002). Limite assumée : `pyproject.toml` ne
-  porte que des planchers et `uv.lock` n'est pas dans le wheel, donc une
-  telle release ne change pas ce qu'installe un utilisateur ; elle date et
-  documente la version de DataHub contre laquelle la CI a validé l'exporter.
-  Relever le plancher à chaque bump (`versioning-strategy: increase`) est
-  écarté : il imposerait le dernier client DataHub, qui doit suivre la
-  version du serveur de l'utilisateur.
+  pied de commit `Release-As: 1.0.0`.
+- Sections de changelog : clé `changelog-sections`, qui remplace en entier le
+  défaut de la stratégie `python`. Visibles : `feat`, `fix`, `perf`, `revert`.
+  Masqués : `docs`, `deps`, `build`, `ci`, `chore`, `refactor`, `style`, `test`.
+  `perf`, `revert`, `ci` et `style` sont listés pour que la clé soit complète :
+  `commitlint` les refuse (ADR-0002 §2).
+- *Révisé le 2026-12-27* ([#311](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/311)) :
+  une release ne sort que si le paquet publié change pour ses utilisateurs.
+  release-please propose une release dès qu'un commit a une section visible, et
+  le défaut `python` montre `docs` et `deps` : 12 des 23 releases publiées
+  jusqu'à la 0.8.0 ne contenaient que de la documentation ou des dépendances.
+  Remplace la révision du 2026-10-26, qui faisait de `deps` un type déclenchant
+  une release patch pour dater la version de DataHub testée. Cette version se
+  lit dans `uv.lock`, qui ne change pas ce qu'installe un utilisateur.
+  - Un breaking change (`!` ou pied `BREAKING CHANGE:`) déclenche toujours une
+    release et figure au changelog, même avec un type masqué.
+  - Changer une contrainte des `dependencies` de `pyproject.toml` change le
+    paquet : c'est un commit `feat` ou `fix`. Le groupe `dev` et `uv.lock` seul
+    ne le changent pas.
+  - Relever le plancher à chaque montée (`versioning-strategy: increase`) reste
+    écarté : il imposerait le dernier client DataHub, qui doit suivre la version
+    du serveur de l'utilisateur.
+  - Dependabot garde le préfixe `deps` pour la prod (§4), type désormais masqué.
+    Limite connue : s'il modifie les `dependencies`, son commit est à réécrire en
+    `fix` ou `feat` avant le merge, mais une montée patch est auto-mergée sans
+    attendre. Seul `rdflib`, épinglé par `==`, est concerné aujourd'hui. Le
+    changement sort alors avec la release suivante, sans entrée au changelog.
+  - Release exceptionnelle, sans type visible : pied de commit `Release-As:`
+    (`CONTRIBUTING.md`, « Ce qui déclenche une release »). Préféré à la clé
+    `release-as` de la configuration, à retirer ensuite à la main.
 - `include-component-in-tag: false` → tags `vX.Y.Z`.
 - Option `signoff` activée (ADR-0002 §4).
 
@@ -195,7 +206,7 @@ lundi, `open-pull-requests-limit: 5`.
 Groupes : `dev-dependencies` (tout le dev en une PR), `prod-minor-patch`,
 `actions` ; les majors de prod restent en PR individuelles à revue humaine.
 `commit-message.prefix: "build"` *(révisé le 2026-10-26 : `deps` pour la prod
-`uv`, voir §2)*, `cooldown.default-days: 3`,
+`uv` ; type masqué depuis le 2026-12-27, voir §2)*, `cooldown.default-days: 3`,
 `labels: [dependencies]`, `assignees: [davidouagne]`.
 
 Auto-merge via `.github/workflows/dependabot-auto-merge.yml`

@@ -8,9 +8,10 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 3
-    # `deps` (prod, transitives comprises) est un type releasable pour
-    # release-please : bump patch + section « Dependencies ». Le dev reste en
-    # `build`, masqué. Pas de scope : le type distingue déjà prod et dev.
+    # `deps` pour la prod (transitives comprises), `build` pour le dev : deux
+    # types masqués, qui ne déclenchent pas de release (ADR-0003 §2). Si une PR
+    # modifie les `dependencies` de `pyproject.toml`, réécrire son commit en
+    # `feat` ou `fix`. Pas de scope : le type distingue déjà prod et dev.
     commit-message:
       prefix: "deps"
       prefix-development: "build"
