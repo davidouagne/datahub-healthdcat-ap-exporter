@@ -50,6 +50,9 @@ qui sort est voulu ».
    inversées, ou plusieurs valeurs pour une SP `SINGLE`, sont tous ignorés. Sur un champ exigé, la
    valeur ignorée laisse le champ absent, donc le jeu est exclu.
 
+   La **même valeur répétée** dans une SP `SINGLE` est gardée, mais tracée par un WARNING (décision
+   du 2026-12-27) : aucune saisie en trop ne passe en silence.
+
 3. **Un refus bloque tout le DataProduct, jamais les autres** (décision du 2026-12-24). Que l'écart
    porte sur le DataProduct ou sur un de ses assets, le jeu est exclu. Les autres jeux continuent,
    et le code de sortie vaut 1. Les avertissements actuels (valeur ignorée, échantillon sans

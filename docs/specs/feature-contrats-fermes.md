@@ -66,6 +66,10 @@ le champ absent : aucune autre source ne la remplace.
 ou une date, après conversion. Une valeur valide accompagnée d'une valeur invalide reste une
 ambiguïté : garder la valide serait choisir à la place du steward.
 
+**Valeur répétée** (décision du 2026-12-27) : une SP `SINGLE` qui a plusieurs fois la même valeur la
+garde, avec un WARNING qui cite les saisies. Le doute ne porte pas sur la valeur, mais la saisie
+est à corriger.
+
 Dans tous les cas, les autres DataProducts continuent, sauf D8 qui arrête la commande. Un
 DataProduct exclu ou illisible donne un code de sortie 1. `--no-strict` garde son sens actuel :
 `export-file` écrit aussi les jeux en ERROR ; `push-hdh` ne le propose pas.
@@ -128,7 +132,7 @@ le titre d'une colonne sans description.
 |----|----------|------------------------|
 | REQ-101 | Une SP `SINGLE` à plusieurs valeurs différentes est ignorée et tracée (D3) | Given `downloadUrl` à deux URL, When le jeu est lu, Then `dcat:downloadURL` est absente, un seul WARNING cite les deux URL et l'asset, et le jeu est exporté |
 | REQ-102 | Le résultat ne dépend pas de l'ordre des valeurs | Given `accessRights` à `PUBLIC`, `NON_PUBLIC` puis l'inverse, When le jeu est lu, Then les anomalies sont identiques et le jeu est exclu dans les deux cas (D4) |
-| REQ-103 | Une valeur répétée n'est pas une ambiguïté | Given `accessRights` à `PUBLIC`, `PUBLIC` (l'une suivie d'une espace), ou `numberOfRecords` à `"5"` et `5.0`, Then la valeur est gardée, sans anomalie d'ambiguïté |
+| REQ-103 | Une valeur répétée n'est pas une ambiguïté | Given `accessRights` à `PUBLIC`, `PUBLIC` (l'une suivie d'une espace), ou `numberOfRecords` à `"5"` et `5.0`, Then la valeur est gardée, avec un WARNING « valeur répétée » |
 | REQ-106 | Une valeur valide et une valeur invalide forment une ambiguïté | Given `downloadUrl` à une URL valide et à `voir le wiki`, Then les deux sont ignorées, avec un seul WARNING |
 | REQ-104 | Une date est contrôlée en entier. Un horodatage ISO 8601 complet est accepté : son jour, tel que saisi, est gardé | Given `2026-12-24?`, Then ignorée avec WARNING. Given `2026-12-24T23:30:00-05:00`, Then `2026-12-24` |
 | REQ-105 | Des bornes inversées sont ignorées toutes les deux, avec un WARNING : `minTypicalAge`/`maxTypicalAge`, `temporalCoverageStart`/`End`, `retentionPeriodStart`/`End` | Given un minimum de 90 et un maximum de 5, Then aucune des deux n'est émise. Given deux bornes égales, Then les deux sont émises |

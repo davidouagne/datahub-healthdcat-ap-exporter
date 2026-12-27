@@ -13,6 +13,7 @@ avertissement, pas un échec (P0-3).
 
 Une SP `SINGLE` qui a plusieurs valeurs différentes est ambiguë : toutes sont ignorées,
 avec un seul avertissement (ADR-0008). En garder une serait choisir à la place du steward.
+La même valeur répétée est gardée, avec un avertissement aussi : rien ne passe en silence.
 """
 
 from __future__ import annotations
@@ -182,16 +183,16 @@ class SpReader:
         return self._values[name]
 
     def _reduce_to_one(self, name: str, values: list[str | float], type_: str) -> list[str | float]:
-        """La valeur saisie, même répétée ; aucune, et un avertissement, si elles diffèrent.
-        Le résultat ne dépend pas de l'ordre reçu."""
+        """La valeur saisie, même répétée, ou aucune si elles diffèrent. Plusieurs valeurs
+        donnent toujours un avertissement. Le résultat ne dépend pas de l'ordre reçu."""
 
-        distinct = list(dict.fromkeys(values))
-        if len(distinct) <= 1:
-            return distinct
-        compared = list(dict.fromkeys(_comparable(value, type_) for value in distinct))
+        if len(values) <= 1:
+            return values
+        cited = ", ".join(sorted(repr(value) for value in values))
+        compared = list(dict.fromkeys(_comparable(value, type_) for value in values))
         if len(compared) == 1:
+            self.warn(name, f"une seule valeur attendue, valeur répétée gardée une fois ({cited})")
             return compared
-        cited = ", ".join(sorted(repr(value) for value in distinct))
         self.warn(name, f"une seule valeur attendue, valeurs différentes toutes ignorées ({cited})")
         return []
 

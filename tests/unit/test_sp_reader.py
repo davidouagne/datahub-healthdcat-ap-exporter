@@ -175,20 +175,36 @@ def test_different_values_of_a_single_property_are_all_ignored(name, values, cit
 
 @pytest.mark.parametrize("reverse", [False, True])
 @pytest.mark.parametrize(
-    ("name", "values", "expected"),
+    ("name", "values", "expected", "cited"),
     [
-        ("acronym", ["ACR", "ACR"], "ACR"),
-        ("acronym", ["ACR ", " ACR"], "ACR"),
-        ("acronym", ["ACR", "  "], "ACR"),
-        ("minTypicalAge", ["5", 5.0], 5),
-        ("issued", ["2024-01-15", " 2024-01-15 "], date(2024, 1, 15)),
-        ("issued", ["2024-01-15", "2024-01-15T10:00:00"], date(2024, 1, 15)),
+        ("acronym", ["ACR", "ACR"], "ACR", "'ACR', 'ACR'"),
+        ("acronym", ["ACR ", " ACR"], "ACR", "' ACR', 'ACR '"),
+        ("minTypicalAge", ["5", 5.0], 5, "'5', 5.0"),
+        (
+            "issued",
+            ["2024-01-15", "2024-01-15T10:00:00"],
+            date(2024, 1, 15),
+            "'2024-01-15', '2024-01-15T10:00:00'",
+        ),
     ],
 )
-def test_repeated_value_of_a_single_property_is_kept(name, values, expected, reverse):
+def test_repeated_value_of_a_single_property_is_kept_with_a_warning(
+    name, values, expected, cited, reverse
+):
     sps = _reader(**{name: values[::-1] if reverse else values})
 
     assert _read_any(sps, name) == expected
+    [warning] = sps.report.issues
+    assert warning.severity is Severity.WARNING
+    assert warning.message == (
+        f"une seule valeur attendue, valeur répétée gardée une fois ({cited})"
+    )
+
+
+def test_blank_value_beside_another_one_is_not_a_repetition():
+    sps = _reader(acronym=["ACR", "  "])
+
+    assert sps.text("acronym") == "ACR"
     assert sps.report.issues == []
 
 
@@ -196,7 +212,7 @@ def test_repeated_code_is_translated_despite_its_spaces():
     sps = _reader(accessRights=["PUBLIC ", "PUBLIC"])
 
     assert (sps.uri("accessRights") or "").endswith("/PUBLIC")
-    assert sps.report.issues == []
+    assert len(sps.report.issues) == 1
 
 
 def test_ambiguous_property_read_as_text_then_uri_warns_once():
