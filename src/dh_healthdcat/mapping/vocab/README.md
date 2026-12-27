@@ -47,5 +47,4 @@ dictionnaire équivalent) :
 - `DistributionStatus.yml` : `COMPLETED` / `WITHDRAWN` de
   `healthdcatap.distributionStatus` (→ `adms:status`) vers le NAL EU
   Publications Office `.../distribution-status/*` (sous-ensemble retenu par le
-  registre). Câblé dans `reader/dataset.py` ; une dépréciation DataHub écrase
-  en `WITHDRAWN`.
+  registre). Lu dans `reader/dataset.py`.

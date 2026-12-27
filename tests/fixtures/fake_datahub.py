@@ -136,7 +136,6 @@ def _entities() -> dict[str, dict[str, Any]]:
                 ]
             ),
             _tags("urn:li:tag:aphp:access"),
-            dh.GlossaryTermsClass(terms=[], auditStamp=_STAMP),
             dh.DomainsClass(domains=["urn:li:domain:9306fe49bb1f70f491a712ff19b8d972"]),
             dh.StructuredPropertiesClass(
                 properties=[

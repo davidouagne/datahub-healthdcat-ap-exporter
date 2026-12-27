@@ -196,9 +196,15 @@ def test_repeated_value_of_a_single_property_is_kept_with_a_warning(
     assert _read_any(sps, name) == expected
     [warning] = sps.report.issues
     assert warning.severity is Severity.WARNING
-    assert warning.message == (
-        f"une seule valeur attendue, valeur répétée gardée une fois ({cited})"
-    )
+    assert warning.message == (f"une seule valeur attendue, valeur répétée ({cited})")
+
+
+@pytest.mark.parametrize("entered", [["PUBLIC "], ["PUBLIC ", "PUBLIC "]])
+def test_repeating_a_value_does_not_make_it_valid(entered):
+    sps = _reader(accessRights=entered)
+
+    assert sps.uri("accessRights") is None
+    assert "absente du vocabulaire" in sps.report.issues[-1].message
 
 
 def test_blank_value_beside_another_one_is_not_a_repetition():
@@ -231,6 +237,8 @@ def test_ambiguous_property_read_as_text_then_uri_warns_once():
         "2026-12-24T23:30:00-05:00",  # le jour saisi, sans conversion de fuseau
         "2026-12-24T00:30:00+02:00",
         "2026-12-24T10:00:00Z",
+        "2026-12-24T10:00:00.123456+01:00",
+        "2026-12-24T10:00:00",
     ],
 )
 def test_date_or_timestamp_gives_the_entered_day(value):
@@ -250,7 +258,17 @@ def test_date_or_timestamp_gives_the_entered_day(value):
         "2026-12-24T25:00:00",
         "2026-12-24T10:00:00 environ",
         "2026-12-24 10:00:00",
+        "2026-12-24T10:00:00?+01:00",  # `time.fromisoformat` tolère ce caractère
+        "2026-12-24T10:00:00?Z",
+        "2026-12-24T10:00x+01:00",
+        "2026-12-24T23",  # horodatage incomplet
+        "2026-12-24T10:00",
+        "2026-12-24T10:00:00+25:00",
+        "2026-W52",  # deviendrait le lundi, que personne n'a saisi
+        "2026-W52-4",
+        "20261224",
         "2026-13-01",
+        "2026-02-30",
     ],
 )
 def test_date_is_checked_as_a_whole(value):
@@ -261,7 +279,10 @@ def test_date_is_checked_as_a_whole(value):
     assert sps.date("issued") is None
     [warning] = sps.report.issues
     assert warning.severity is Severity.WARNING
-    assert warning.message == f"date non ISO-8601 ignorée ({value!r})"
+    assert (
+        warning.message
+        == f"date AAAA-MM-JJ ou horodatage ISO 8601 complet attendu, valeur ignorée ({value!r})"
+    )
 
 
 def test_date_with_trailing_text_is_not_the_same_value_as_the_date():

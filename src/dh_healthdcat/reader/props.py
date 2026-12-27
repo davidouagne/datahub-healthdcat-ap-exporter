@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import re
 from collections.abc import Sequence
 from typing import TypedDict, TypeVar
 
@@ -39,6 +40,9 @@ from dh_healthdcat.reader.values import (
 _T = TypeVar("_T")
 _B = TypeVar("_B", int, dt.date)  # borne
 _TEXT = ("string", "rich_text")
+# Forme exigée avant `fromisoformat`, trop tolérant : il accepte un caractère parasite
+# devant le fuseau, et prend une semaine sans jour (`2026-W52`) pour son lundi.
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?)?", re.ASCII)
 
 
 class _Cited(TypedDict):
@@ -111,7 +115,11 @@ class SpReader:
             return None
         day = _parse_date(str(value))
         if day is None:
-            self.warn(name, f"date non ISO-8601 ignorée ({str(value)!r})")
+            self.warn(
+                name,
+                "date AAAA-MM-JJ ou horodatage ISO 8601 complet attendu, "
+                f"valeur ignorée ({str(value)!r})",
+            )
         return day
 
     # --- Couples de bornes -----------------------------------------------------
@@ -216,8 +224,9 @@ class SpReader:
         cited = ", ".join(sorted(repr(value) for value in values))
         compared = list(dict.fromkeys(_comparable(value, type_) for value in values))
         if len(compared) == 1:
-            self.warn(name, f"une seule valeur attendue, valeur répétée gardée une fois ({cited})")
-            return compared
+            self.warn(name, f"une seule valeur attendue, valeur répétée ({cited})")
+            # Saisies identiques : lue comme si elle n'y était qu'une fois.
+            return values[:1] if len(set(values)) == 1 else compared
         self.warn(name, f"une seule valeur attendue, valeurs différentes toutes ignorées ({cited})")
         return []
 
@@ -249,16 +258,15 @@ class SpReader:
 
 
 def _parse_date(text: str) -> dt.date | None:
-    """Date ISO 8601, ou jour tel que saisi d'un horodatage, sans conversion de fuseau. Le
-    texte est contrôlé en entier ; None s'il n'a pas cette forme."""
+    """Jour tel que saisi d'une date ou d'un horodatage complet, sans conversion de fuseau.
+    Le texte est contrôlé en entier ; None s'il n'a pas une de ces formes."""
 
-    day, separator, time = text.strip().partition("T")
+    text = text.strip()
+    if not _DATE.fullmatch(text):
+        return None
     try:
-        if separator:
-            if not time[:1].isdigit():  # `fromisoformat` accepte un second « T »
-                return None
-            dt.time.fromisoformat(time)
-        return dt.date.fromisoformat(day)
+        dt.datetime.fromisoformat(text)  # valeurs possibles, heure et fuseau compris
+        return dt.date.fromisoformat(text[:10])
     except ValueError:
         return None
 

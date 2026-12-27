@@ -44,7 +44,7 @@ def _about(field: str, messages: list[str]) -> list[str]:
     [
         ("healthTheme", "x", 'healthdcatap:healthTheme valeur "x" absente'),
         ("minTypicalAge", "18", "healthdcatap:minTypicalAge attendu nombre, reçu texte"),
-        ("issued", "hier", "dct:issued date non ISO-8601"),
+        ("issued", "hier", "dct:issued date AAAA-MM-JJ ou horodatage ISO 8601 complet attendu"),
         ("acronym", 1.5, "dct:alternative attendu texte, reçu nombre"),
         ("license", "libre", "dct:license IRI absolue attendue"),
         ("publisherEmail", "x", "cv:email adresse email attendue"),
