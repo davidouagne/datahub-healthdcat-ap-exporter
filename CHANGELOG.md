@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.9.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.8.1...v0.9.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* un DataProduct supprimé dans DataHub est ignoré, même demandé par `--urn`. Un asset supprimé mais encore cité exclut son DataProduct : le retirer ou le restaurer. Un parent supprimé n'est plus cité par `dct:relation`.
+* un jeu est exclu si une de ses SP `healthdcatap.*` remplies a, sur le serveur DataHub, un type ou une cardinalité différents de ceux du paquet, même si le champ est facultatif. `string` et `rich_text` sont équivalents.
+* un jeu dont une SP `SINGLE` exigée a plusieurs valeurs différentes est exclu. Si le champ est facultatif, il est absent de l'export.
+* des jeux exportés jusqu'ici seront exclus : une distribution sans SP `accessUrl` valide, même avec un `externalUrl`, et un jeu NON_PUBLIC sans tag, même avec des termes de glossaire. Sans la SP `distributionFormat`, `dct:format` est absent. Une dépréciation DataHub ne change plus `adms:status`. Un point de contact sans nom est émis sans `vcard:fn`.
+
+### Features
+
+* exclure un jeu dont une SP est définie autrement ([c471b4a](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/c471b4acee0f0ea5890b71621ae4d9a4d9ffa05c))
+* lire chaque information dans une seule source DataHub ([9cd8138](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/9cd81385860a3cc2ccdc2aabc9fee896ca7be9ef))
+
+
+### Bug Fixes
+
+* contrôler les dates en entier et ignorer les bornes inversées ([a2d07cb](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/a2d07cb2a07c972c4a139db2659e22de693d42c6)), refs [#299](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/299)
+* ignorer une SP SINGLE à plusieurs valeurs différentes ([67b166c](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/67b166c0bf9689fb70248f60f3c6b0ed0b9df988))
+* ne plus citer un parent effacé définitivement ([8fc9898](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/8fc9898b7a6bd9352d5aa08b5dd1996325632256)), refs [#301](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/301)
+* ne plus exporter un élément supprimé dans DataHub ([af5d8cf](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/af5d8cff09d8554db2eadaa93e97f9383face9b0))
+* refuser les horodatages mal formés que Python tolère ([031c58b](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/031c58bed9053e0e18a60f96d7f4ae1c8a63d673))
+* signaler une valeur répétée dans une SP SINGLE ([b2f7cc4](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/b2f7cc4d3bea6984e329fc98ba76d0614966b349)), refs [#298](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/298)
+
 ## [0.8.1](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.8.0...v0.8.1) (2026-12-27)
 
 
