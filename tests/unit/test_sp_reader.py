@@ -3,6 +3,7 @@ une erreur de programmation, levée même si la SP n'est pas remplie."""
 
 from __future__ import annotations
 
+from datetime import date
 from types import SimpleNamespace as NS
 
 import pytest
@@ -139,3 +140,68 @@ def test_whole_number_is_accepted(value, expected):
 
     assert sps.integer("minTypicalAge") == expected
     assert sps.report.issues == []
+
+
+def _read_any(sps: SpReader, name: str):
+    readers = {"minTypicalAge": sps.integer, "issued": sps.date, "accessRights": sps.uri}
+    return readers.get(name, sps.text)(name)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    ("name", "values", "cited"),
+    [
+        ("accessRights", ["PUBLIC", "NON_PUBLIC"], "'NON_PUBLIC', 'PUBLIC'"),
+        ("acronym", ["ACR", "acr"], "'ACR', 'acr'"),
+        ("minTypicalAge", [5.0, "6"], "'6', 5.0"),
+        ("minTypicalAge", ["5", "cinq"], "'5', 'cinq'"),
+        ("issued", ["2024-01-15", "2024-01-16"], "'2024-01-15', '2024-01-16'"),
+        ("issued", ["2024-01-15", "hier"], "'2024-01-15', 'hier'"),
+    ],
+)
+def test_different_values_of_a_single_property_are_all_ignored(name, values, cited, reverse):
+    """ADR-0008, #298 : une valeur valide ne l'emporte pas sur une invalide, et l'ordre
+    reçu ne compte pas."""
+
+    sps = _reader(**{name: values[::-1] if reverse else values})
+
+    assert _read_any(sps, name) is None
+    [warning] = sps.report.issues
+    assert warning.severity is Severity.WARNING
+    assert warning.message == (
+        f"une seule valeur attendue, valeurs différentes toutes ignorées ({cited})"
+    )
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    ("name", "values", "expected"),
+    [
+        ("acronym", ["ACR", "ACR"], "ACR"),
+        ("acronym", ["ACR ", " ACR"], "ACR"),
+        ("acronym", ["ACR", "  "], "ACR"),
+        ("minTypicalAge", ["5", 5.0], 5),
+        ("issued", ["2024-01-15", " 2024-01-15 "], date(2024, 1, 15)),
+        ("issued", ["2024-01-15", "2024-01-15T10:00:00"], date(2024, 1, 15)),
+    ],
+)
+def test_repeated_value_of_a_single_property_is_kept(name, values, expected, reverse):
+    sps = _reader(**{name: values[::-1] if reverse else values})
+
+    assert _read_any(sps, name) == expected
+    assert sps.report.issues == []
+
+
+def test_repeated_code_is_translated_despite_its_spaces():
+    sps = _reader(accessRights=["PUBLIC ", "PUBLIC"])
+
+    assert (sps.uri("accessRights") or "").endswith("/PUBLIC")
+    assert sps.report.issues == []
+
+
+def test_ambiguous_property_read_as_text_then_uri_warns_once():
+    sps = _reader(datasetType=["PERSONAL_DATA", "APROF"])
+
+    assert sps.text("datasetType") is None
+    assert sps.uri("datasetType") is None
+    assert len(sps.report.issues) == 1

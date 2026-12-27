@@ -118,3 +118,33 @@ def test_negative_size_is_ignored_with_a_warning():
     assert _about(outcome, "datasetProfile.sizeInBytes") == [
         (Severity.WARNING, "entier positif ou nul attendu, valeur ignorée (-5)")
     ]
+
+
+@pytest.mark.parametrize("second", ["https://x.fr/b", "voir le wiki"])
+def test_ambiguous_optional_field_is_absent_and_the_dataset_is_exported(second):
+    ctx = build_context()
+    ctx.graph.asset().set_sp("downloadUrl", "https://x.fr/a", second)
+
+    [outcome] = _prepare(ctx)
+
+    assert isinstance(outcome, Prepared)
+    assert outcome.dataset.distributions[0].download_url is None
+    [warning] = [i for i in outcome.issues if "downloadUrl" in i.datahub_field]
+    assert (warning.severity, warning.dataset_urn) == (Severity.WARNING, ASSET_URN)
+    assert "https://x.fr/a" in warning.message
+    assert second in warning.message
+
+
+def test_ambiguous_required_field_excludes_the_dataset_whatever_the_order():
+    def issues(*values: str) -> list[str]:
+        ctx = build_context()
+        ctx.graph.data_product().set_sp("accessRights", *values)
+        [outcome] = _prepare(ctx)
+        assert isinstance(outcome, Rejected)
+        assert [severity for severity, _ in _about(outcome, "accessRights")] == [
+            Severity.WARNING,
+            Severity.ERROR,
+        ]
+        return [str(issue) for issue in outcome.issues]
+
+    assert issues("PUBLIC", "NON_PUBLIC") == issues("NON_PUBLIC", "PUBLIC")
