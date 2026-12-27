@@ -10,11 +10,16 @@ La coercition est tolérante : `PrimitivePropertyValue` (le type PDL sur le fil)
 qu'une union `string | double`, une SP `number` ou `date` peut donc arriver en chaîne
 (cas avéré sur `numberOfRecords`, stockée `"1000000000"`). Un écart donne un
 avertissement, pas un échec (P0-3).
+
+Une SP `SINGLE` qui a plusieurs valeurs différentes est ambiguë : toutes sont ignorées,
+avec un seul avertissement (ADR-0008). En garder une serait choisir à la place du steward.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import math
+from collections.abc import Sequence
 from typing import TypedDict, TypeVar
 
 from dh_healthdcat import sp, sp_definitions
@@ -52,6 +57,7 @@ class SpReader:
         self.report = report
         self._entity = entity
         self._entity_type = urns.entity_type_of(report.dataset_urn)
+        self._values: dict[str, list[str | float]] = {}
         self._texts: dict[str, tuple[str, ...]] = {}
 
     # --- Texte saisi, y compris pour une SP à vocabulaire ----------------------
@@ -90,11 +96,21 @@ class SpReader:
 
     def integer(self, name: str) -> int | None:
         self._definition(name, ("number",), "SINGLE")
-        return _first(self._integers(name))
+        value = _first(self._entered(name))
+        number = count_or_warn(value, self.report, **self._cited(name))
+        if number is not None and isinstance(value, str):
+            self.warn(name, f"attendu nombre, reçu texte ({value!r}) — converti")
+        return number
 
     def date(self, name: str) -> dt.date | None:
         self._definition(name, ("date",), "SINGLE")
-        return _first(self._dates(name))
+        value = _first(self._entered(name))
+        if value is None:
+            return None
+        day = _parse_date(str(value))
+        if day is None:
+            self.warn(name, f"date non ISO-8601 ignorée ({str(value)!r})")
+        return day
 
     # --- Pour les SP qui ont leur propre règle : valeur choisie par l'appelant ---
 
@@ -153,6 +169,32 @@ class SpReader:
             "datahub_field": sp.qualified(name),
         }
 
+    def _entered(self, name: str) -> list[str | float]:
+        """Valeurs à lire, une au plus pour une SP `SINGLE`. Réduites une seule fois : lire le
+        code puis l'URI n'avertit pas deux fois d'une ambiguïté."""
+
+        if name not in self._values:
+            definition = self._definition(name)
+            values = self._raw(name)
+            if definition.cardinality == "SINGLE":
+                values = self._reduce_to_one(name, values, definition.type)
+            self._values[name] = values
+        return self._values[name]
+
+    def _reduce_to_one(self, name: str, values: list[str | float], type_: str) -> list[str | float]:
+        """La valeur saisie, même répétée ; aucune, et un avertissement, si elles diffèrent.
+        Le résultat ne dépend pas de l'ordre reçu."""
+
+        distinct = list(dict.fromkeys(values))
+        if len(distinct) <= 1:
+            return distinct
+        compared = list(dict.fromkeys(_comparable(value, type_) for value in distinct))
+        if len(compared) == 1:
+            return compared
+        cited = ", ".join(sorted(repr(value) for value in distinct))
+        self.warn(name, f"une seule valeur attendue, valeurs différentes toutes ignorées ({cited})")
+        return []
+
     def _raw(self, name: str) -> list[str | float]:
         """Valeurs saisies, sans les textes vides : ils comptent comme absents (#279)."""
 
@@ -172,34 +214,37 @@ class SpReader:
         """Converties une seule fois : lire le code puis l'URI n'avertit pas deux fois."""
 
         if name not in self._texts:
-            values = self._raw(name)
+            values = self._entered(name)
             for v in values:
                 if not isinstance(v, str):
                     self.warn(name, f"attendu texte, reçu nombre ({v!r}) — converti tel quel")
             self._texts[name] = tuple(str(v) for v in values)
         return self._texts[name]
 
-    def _integers(self, name: str) -> tuple[int, ...]:
-        out: list[int] = []
-        for v in self._raw(name):
-            number = count_or_warn(v, self.report, **self._cited(name))
-            if number is None:
-                continue
-            out.append(number)
-            if isinstance(v, str):
-                self.warn(name, f"attendu nombre, reçu texte ({v!r}) — converti")
-        return tuple(out)
 
-    def _dates(self, name: str) -> tuple[dt.date, ...]:
-        out: list[dt.date] = []
-        for v in self._raw(name):
-            text = str(v)
-            try:
-                out.append(dt.date.fromisoformat(text[:10]))
-            except ValueError:
-                self.warn(name, f"date non ISO-8601 ignorée ({text!r})")
-        return tuple(out)
+def _parse_date(text: str) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(text.strip()[:10])
+    except ValueError:
+        return None
 
 
-def _first(values: tuple[_T, ...]) -> _T | None:
+def _comparable(value: str | float, type_: str) -> str | float:
+    """Forme sous laquelle deux saisies sont la même valeur : sans les espaces autour et,
+    pour un nombre ou une date, après conversion. Une valeur invalide reste un texte."""
+
+    text = str(value).strip()
+    if type_ == "number":
+        try:
+            number = float(value)
+        except ValueError:
+            return text
+        return text if math.isnan(number) else number
+    if type_ == "date":
+        day = _parse_date(text)
+        return text if day is None else day.isoformat()
+    return text
+
+
+def _first(values: Sequence[_T]) -> _T | None:
     return values[0] if values else None

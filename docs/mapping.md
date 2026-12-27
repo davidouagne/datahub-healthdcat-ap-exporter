@@ -138,6 +138,10 @@ une colonne sans description prend son titre.
 - **Texte vide ou fait d'espaces** : absent, sans avertissement propre. Le repli s'applique
   s'il existe (titre et description de l'ingestion) ; un champ exigé est
   « manquant » et exclut le jeu. Les autres textes sont émis tels que saisis.
+- **SP `SINGLE` à plusieurs valeurs** (ADR-0008, #298) : si elles diffèrent, toutes sont ignorées,
+  avec un seul WARNING qui les cite, même si une seule est valide ; un champ exigé est alors
+  « manquant ». Elles sont comparées sans les espaces autour et, pour un nombre ou une date,
+  après conversion : `PUBLIC` saisi deux fois, ou `"5"` et `5.0`, forment une seule valeur, gardée.
 - **Nombre** : entier positif ou nul. Un nombre négatif ou décimal est ignoré avec un WARNING,
   jamais arrondi.
 - **Horodatage d'asset** : en millisecondes. S'il ne donne pas une date possible, il est ignoré
