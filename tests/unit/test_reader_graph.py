@@ -166,7 +166,7 @@ class TestFindDataProductUrns:
         ctx = build_context()
         result = ctx.find_data_product_urns(DataProductQuery(tags=("urn:li:tag:a",)))
 
-        assert result == ALL_DATAPRODUCT_URNS
+        assert result == sorted(ALL_DATAPRODUCT_URNS)
         assert ctx.graph.last_extra_or_filters == [
             {"and": [{"field": "tags", "condition": "EQUAL", "values": ["urn:li:tag:a"]}]}
         ]

@@ -454,6 +454,8 @@ class FakeGraph:
             "datahub": {"serverEnv": "core"},
         }
         self.last_extra_or_filters: object = None
+        # Réponse de la recherche, dans l'ordre où DataHub la rendrait.
+        self.search_results: list[str] = list(ALL_DATAPRODUCT_URNS)
 
     def data_product(self, urn: str = DATAPRODUCT_URN) -> FakeDataProduct:
         return FakeDataProduct(self._entities[urn])
@@ -510,7 +512,7 @@ class FakeGraph:
     def get_urns_by_filter(self, *, entity_types=None, extra_or_filters=None, **kwargs):
         self.last_extra_or_filters = extra_or_filters
         if entity_types == ["dataProduct"]:
-            return list(ALL_DATAPRODUCT_URNS)
+            return list(self.search_results)
         return []
 
     def get_config(self) -> dict:
