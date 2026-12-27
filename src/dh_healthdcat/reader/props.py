@@ -37,6 +37,7 @@ from dh_healthdcat.reader.values import (
 )
 
 _T = TypeVar("_T")
+_B = TypeVar("_B", int, dt.date)  # borne
 _TEXT = ("string", "rich_text")
 
 
@@ -113,6 +114,14 @@ class SpReader:
             self.warn(name, f"date non ISO-8601 ignorée ({str(value)!r})")
         return day
 
+    # --- Couples de bornes -----------------------------------------------------
+
+    def integers_between(self, start: str, end: str) -> tuple[int | None, int | None]:
+        return self._ordered(start, self.integer(start), end, self.integer(end))
+
+    def dates_between(self, start: str, end: str) -> tuple[dt.date | None, dt.date | None]:
+        return self._ordered(start, self.date(start), end, self.date(end))
+
     # --- Pour les SP qui ont leur propre règle : valeur choisie par l'appelant ---
 
     def resolve(self, name: str, code: str | None) -> str | None:
@@ -170,6 +179,22 @@ class SpReader:
             "datahub_field": sp.qualified(name),
         }
 
+    def _ordered(
+        self, start: str, low: _B | None, end: str, high: _B | None
+    ) -> tuple[_B | None, _B | None]:
+        """Les deux bornes, ou aucune et un avertissement si elles sont inversées : rien ne
+        dit laquelle est fausse (ADR-0008)."""
+
+        if low is None or high is None or low <= high:
+            return low, high
+        first, last = self._cited(start), self._cited(end)
+        self.report.warn(
+            f"{first['rdf_property']} et {last['rdf_property']}",
+            f"{first['datahub_field']} et {last['datahub_field']}",
+            f"bornes inversées, toutes deux ignorées ({low} > {high})",
+        )
+        return None, None
+
     def _entered(self, name: str) -> list[str | float]:
         """Valeurs à lire, une au plus pour une SP `SINGLE`. Réduites une seule fois : lire le
         code puis l'URI n'avertit pas deux fois d'une ambiguïté."""
@@ -224,8 +249,16 @@ class SpReader:
 
 
 def _parse_date(text: str) -> dt.date | None:
+    """Date ISO 8601, ou jour tel que saisi d'un horodatage, sans conversion de fuseau. Le
+    texte est contrôlé en entier ; None s'il n'a pas cette forme."""
+
+    day, separator, time = text.strip().partition("T")
     try:
-        return dt.date.fromisoformat(text.strip()[:10])
+        if separator:
+            if not time[:1].isdigit():  # `fromisoformat` accepte un second « T »
+                return None
+            dt.time.fromisoformat(time)
+        return dt.date.fromisoformat(day)
     except ValueError:
         return None
 

@@ -175,10 +175,9 @@ def _read_references(sps: SpReader) -> tuple[str, ...]:
 
 def _read_period(sps: SpReader, start_name: str, end_name: str) -> PeriodOfTime | None:
     """PeriodOfTime à partir d'un couple de SP date (noms locaux) ;
-    None si les deux bornes sont absentes."""
+    None si les deux bornes sont absentes ou inversées."""
 
-    start = sps.date(start_name)
-    end = sps.date(end_name)
+    start, end = sps.dates_between(start_name, end_name)
     return PeriodOfTime(start_date=start, end_date=end) if (start or end) else None
 
 
@@ -288,8 +287,7 @@ def read_data_product(
 
     number_of_records = sps.integer("numberOfRecords")
     number_of_unique_individuals = sps.integer("numberOfUniqueIndividuals")
-    min_typical_age = sps.integer("minTypicalAge")
-    max_typical_age = sps.integer("maxTypicalAge")
+    min_typical_age, max_typical_age = sps.integers_between("minTypicalAge", "maxTypicalAge")
     population_coverage = sps.text("populationCoverage")
     provenance = sps.text("provenance")
     purpose = sps.text("purpose")

@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from dh_healthdcat.mapping.namespaces import DCT, HEALTHDCATAP
 from dh_healthdcat.model import Severity
 from dh_healthdcat.pipeline import Prepared, Rejected, Unreadable, prepare
 from tests.fixtures.fake_datahub import ASSET_URN, BASE_URI, DATAPRODUCT_URN, build_context
@@ -148,3 +149,64 @@ def test_ambiguous_required_field_excludes_the_dataset_whatever_the_order():
         return [str(issue) for issue in outcome.issues]
 
     assert issues("PUBLIC", "NON_PUBLIC") == issues("NON_PUBLIC", "PUBLIC")
+
+
+BOUNDS = [
+    ("minTypicalAge", "maxTypicalAge", 5.0, 90.0, HEALTHDCATAP.minTypicalAge),
+    ("temporalCoverageStart", "temporalCoverageEnd", "2020-01-01", "2024-12-31", DCT.temporal),
+    (
+        "retentionPeriodStart",
+        "retentionPeriodEnd",
+        "2020-01-01",
+        "2024-12-31",
+        HEALTHDCATAP.retentionPeriod,
+    ),
+]
+
+
+def _prepare_bounds(start: str, end: str, low, high):
+    ctx = build_context()
+    data_product = ctx.graph.data_product()
+    data_product.set_sp(start, *([] if low is None else [low]))
+    data_product.set_sp(end, *([] if high is None else [high]))
+    [outcome] = _prepare(ctx)
+    assert isinstance(outcome, Prepared)
+    return outcome
+
+
+@pytest.mark.parametrize(("start", "end", "low", "high", "predicate"), BOUNDS)
+def test_reversed_bounds_are_both_ignored_with_one_warning(start, end, low, high, predicate):
+    outcome = _prepare_bounds(start, end, high, low)
+
+    assert list(outcome.graph.objects(None, predicate)) == []
+    assert list(outcome.graph.objects(None, HEALTHDCATAP.maxTypicalAge)) == []
+    [(severity, message)] = _about(outcome, start)
+    assert severity is Severity.WARNING
+    assert message.startswith("bornes inversées, toutes deux ignorées")
+    assert _about(outcome, end) == [(severity, message)]
+
+
+@pytest.mark.parametrize(("start", "end", "low", "high", "predicate"), BOUNDS)
+@pytest.mark.parametrize("kept", ["ordonnées", "égales", "début seul", "fin seule"])
+def test_other_bounds_are_exported(start, end, low, high, predicate, kept):
+    values = {
+        "ordonnées": (low, high),
+        "égales": (low, low),
+        "début seul": (low, None),
+        "fin seule": (None, high),
+    }[kept]
+
+    outcome = _prepare_bounds(start, end, *values)
+
+    dataset = outcome.dataset
+    period = {
+        "temporalCoverageStart": dataset.temporal,
+        "retentionPeriodStart": dataset.retention_period,
+    }.get(start)
+    if period is None:
+        read = (dataset.min_typical_age, dataset.max_typical_age)
+    else:
+        read = tuple(day and day.isoformat() for day in (period.start_date, period.end_date))
+    assert read == values
+    assert _about(outcome, start) == []
+    assert _about(outcome, end) == []
