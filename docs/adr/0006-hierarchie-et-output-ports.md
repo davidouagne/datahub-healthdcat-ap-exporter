@@ -4,8 +4,8 @@ Status: accepted
 
 > **Révisé le 2026-12-22 (#222)** : § 3, le lien vers le parent est un `dct:relation` direct.
 >
-> **Révisé le 2026-12-27 (ADR-0008, #301)** : § 3 et 4, l'exporteur lit si le parent est supprimé
-> dans DataHub. Dans ce cas il n'est pas cité, et un WARNING le dit.
+> **Révisé le 2026-12-27 (ADR-0008, #301)** : § 3 et 4, l'exporteur lit si le parent existe encore
+> dans DataHub. S'il est supprimé ou introuvable, il n'est pas cité, et un WARNING le dit.
 
 Contexte : session de grilling du 2026-10-29 sur
 [#146](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/146) et

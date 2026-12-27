@@ -56,7 +56,7 @@ Arrêtées les 2026-12-24 et 2026-12-25. Elles priment sur toute autre formulati
 | D6 | Asset cité, mais supprimé dans DataHub | ERROR : tout le DataProduct est exclu |
 | D7 | DataProduct supprimé dans DataHub | `Unreadable` |
 | D8 | Triplet hors du contrat de sortie | Bug de l'exporteur : exception, jamais une anomalie adressée au steward |
-| D9 | DataProduct parent supprimé dans DataHub | `dct:relation` ignorée, WARNING, le jeu part |
+| D9 | DataProduct parent supprimé dans DataHub, ou effacé définitivement (précisé le 2026-12-28) | `dct:relation` ignorée, WARNING, le jeu part |
 
 **Source unique.** Une information n'a qu'une source : la SP ou le champ natif de DataHub, selon
 celui dont le sens est le plus proche de la propriété RDF. Une SP vide, invalide ou ambiguë laisse
@@ -148,7 +148,7 @@ le titre d'une colonne sans description.
 | REQ-205 | Un asset supprimé mais encore cité exclut le DataProduct (D6). Le message demande de le retirer ou de le restaurer | Given un asset à `status.removed = true`, Then ERROR sur cet asset. Given `removed = false`, Then il est exporté |
 | REQ-206 | Un asset que l'export ne lit pas n'est jamais en cause | Given un DataProduct à output ports et un asset supprimé hors de ces ports, non marqué `dcat:sample`, Then aucune anomalie |
 | REQ-207 | Un DataProduct supprimé est `Unreadable` (D7), même demandé par `--urn` | Given `--urn` d'un DataProduct supprimé, Then `IGNORÉ`, code de sortie 1 |
-| REQ-208 | Un parent supprimé n'est pas cité (D9) | Given un `parentDataProduct` à `status.removed = true`, Then `dct:relation` est absente, avec un WARNING, et le jeu est exporté |
+| REQ-208 | Un parent supprimé n'est pas cité (D9) | Given un `parentDataProduct` à `status.removed = true`, Then `dct:relation` est absente, avec un WARNING, et le jeu est exporté. De même pour un parent introuvable |
 
 ### Lot 3 — Contrat de sortie (P0)
 

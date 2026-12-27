@@ -485,6 +485,7 @@ def test_parent_data_product_is_linked_by_a_direct_relation():
     sélectionné. La Release 8 refuse une dcat:qualifiedRelation vers une IRI nue."""
 
     ctx = build_context()
+    ctx.graph.copy_data_product(PARENT_URN, title="Parent")
     ctx.graph.data_product().set_parent(PARENT_URN)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
