@@ -29,6 +29,12 @@ Chaque job de chaque workflow porte un `timeout-minutes` *(2026-12-27, #312)* :
 5 minutes pour les contrôles courts, 10 à 15 pour les autres, contre 6 heures par
 défaut. Les jobs réussis observés durent moins de 3 minutes.
 
+**Écart au standard §6** *(2026-12-27, #315)* : la fumée du job `build` n'installe
+pas depuis `uv.lock`. Elle installe le wheel comme un utilisateur, avec les dernières
+versions que ses contraintes acceptent. Une nouvelle version d'une dépendance peut
+donc faire échouer ce job sans changement dans le dépôt : c'est aussi ce que
+verrait un utilisateur.
+
 Axe de résolution (#127, ADR-0004 §3) : `lowest` vérifie que les planchers
 déclarés dans `pyproject.toml` fonctionnent réellement (il a révélé
 `typer>=0.12` faux face à `click` ≥ 8.2, relevé à `>=0.16`). Il ne croise que
@@ -248,7 +254,10 @@ montée, car elle change le paquet (§2). Le workflow compare la liste entre le
 point de départ de la branche et la PR, lue par l'API sans extraire le code ; si
 la lecture échoue, la PR n'est pas auto-mergée. Quand une PR n'est pas ou plus
 éligible, un auto-merge activé par un passage précédent est désactivé, car
-Dependabot peut mettre à jour une PR ouverte. *(Révisé le 2026-10-05, voir
+Dependabot peut mettre à jour une PR ouverte. **Écart au standard §6**
+*(2026-12-27, #315)* : le job ne s'exécute que pour `dependabot[bot]`. Si le
+mainteneur pousse lui-même sur la PR, un auto-merge déjà activé le reste : à lui
+de le désactiver s'il veut encore relire. *(Révisé le 2026-10-05, voir
 Conséquences)* : `gh pr merge` s'authentifie avec le secret **Dependabot**
 `AUTO_MERGE_TOKEN` (PAT fine-grained) plutôt qu'avec `GITHUB_TOKEN`, et le
 déclencheur est borné à `pull_request: branches: [main]`.
