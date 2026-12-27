@@ -8,9 +8,9 @@ sélectionné :
 
 - `Prepared` — jeu prêt à être écrit ou poussé (pivot + graphe RDF + rapport
   SHACL, y compris quand ce rapport est non conforme sous `strict=False`).
-- `Unreadable` — le DataProduct n'a pas de nom exploitable côté DataHub
-  (DataProduct invalide ou introuvable, `read_data_product` a levé
-  `ValueError`). Exclu dans tous les cas : il n'y a pas de graphe à écrire.
+- `Unreadable` — le DataProduct est supprimé dans DataHub, ou n'y a pas de
+  nom exploitable (invalide ou introuvable) : `read_data_product` a levé
+  `ValueError`. Exclu dans tous les cas : il n'y a pas de graphe à écrire.
 - `Rejected` — lisible, mais anomalies ERROR et/ou non-conformité SHACL, sous
   `strict=True` ; ou graphe que rdflib refuse d'écrire (`writable=False`, ex.
   identifiant de DataProduct avec une espace), quel que soit `strict` : l'inclure
@@ -56,8 +56,8 @@ class Prepared:
 
 @dataclass(frozen=True, slots=True)
 class Unreadable:
-    """Le DataProduct n'a pas de dataProductProperties.name exploitable côté
-    DataHub — invalide ou introuvable."""
+    """Le DataProduct est supprimé dans DataHub, ou n'y a pas de
+    dataProductProperties.name exploitable — invalide ou introuvable."""
 
     urn: str
     reason: str

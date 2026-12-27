@@ -238,7 +238,7 @@ def _add_optional_metadata(graph: Graph, uri: URIRef, dataset: HealthDataset) ->
         cite(graph, uri, FOAF.page, page)
     if dataset.parent_iri:
         # Hiérarchie de DataProducts (ADR-0006 §3). Pas de dcat:qualifiedRelation : la
-        # Release 8 exige que sa cible soit décrite, et le parent n'est pas lu.
+        # Release 8 exige que sa cible soit décrite, et les champs du parent ne sont pas lus.
         graph.add((uri, DCT.relation, URIRef(dataset.parent_iri)))
 
     if dataset.temporal:

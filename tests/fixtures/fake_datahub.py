@@ -281,6 +281,11 @@ class _FakeEntity:
 
         self._aspects.update(_entity(aspect))
 
+    def set_removed(self, removed: bool) -> None:
+        """Supprime l'entité (suppression logique) ; False : la restaure, l'aspect reste présent."""
+
+        self._put(dh.StatusClass(removed=removed))
+
     def set_sp(self, name: str, *values: str | float) -> None:
         """Remplace les valeurs de la SP de nom local `name` ; sans valeur, la retire."""
 
@@ -500,7 +505,7 @@ class FakeGraph:
         assert aspects, "ReadContext doit demander une liste d'aspects explicite"
         self.get_entity_semityped_calls.append(urn)
         self.requested_aspects[urn] = list(aspects)
-        entity = self._entities[urn]
+        entity = self._entities.get(urn, {})  # comme DataHub, même si l'entité n'existe pas
         return _RequestedAspects(
             {name: value for name, value in entity.items() if name in aspects}, aspects
         )

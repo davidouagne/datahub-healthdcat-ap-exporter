@@ -162,6 +162,7 @@ ASPECTS_READ: dict[str, tuple[str, ...]] = {
         "dataProductProperties",
         "structuredProperties",
         "globalTags",
+        "status",
         "institutionalMemory",
     ),
     "dataset": (
@@ -170,11 +171,20 @@ ASPECTS_READ: dict[str, tuple[str, ...]] = {
         "schemaMetadata",
         "editableSchemaMetadata",
         "globalTags",
+        "status",
         "structuredProperties",
         # Serveur 1.8+ ; un GMS 1.7 ignore ce nom inconnu (sondé, #189).
         "dataProducts",
     ),
 }
+
+
+def is_removed(entity: SemitypedEntity) -> bool:
+    """Suppression logique dans DataHub : la recherche ne trouve plus l'entité, mais ses
+    aspects restent lisibles par URN (#301)."""
+
+    status = entity.get("status")
+    return status is not None and bool(status.removed)
 
 
 def data_products_of(entity: SemitypedEntity) -> tuple[str, ...]:
