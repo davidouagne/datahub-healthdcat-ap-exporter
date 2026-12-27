@@ -1,157 +1,123 @@
-# CI/CD, security & quality standard
+# CI/CD, security and quality standard
 
-> **Source of truth**: this is the canonical copy of this document, maintained in
-> `datahub-healthdcat-ap-exporter`. `datahub-yaml-source` holds (or will hold) an
-> identical copy at the same path (`docs/standards/ci-cd-security-quality.md`),
-> pointing back here. Kept in sync manually — no automated drift check between
-> the two copies.
->
-> Originated from a cross-repo comparison
-> (`docs/research/ci-cd-security-quality-comparison-datahub-healthdcat-ap-exporter-vs-datahub-yaml-source.md`
-> in `datahub-yaml-source`) and tracked as
-> [`datahub-healthdcat-ap-exporter`#65](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/65)
-> (this repo's changes) and
-> [`datahub-yaml-source`#48](https://github.com/davidouagne/datahub-yaml-source/issues/48)
-> (the sibling repo's changes, itself the larger effort — this repo was already
-> closer to the target posture on most axes). This copy was authored here first
-> because, at the time of writing, `datahub-yaml-source`#48 — which specs the
-> doc as living there — hadn't created it yet; once it does, keep both in sync
-> by hand.
+## 1. Scope
 
-Both repos are solo-maintained (`davidouagne`). This standard assumes that
-baseline throughout — see [Scope & baseline](#scope--baseline).
+This standard sets the rules for the CI, the releases, the dependencies and the security of a Python
+package maintained by one person and published on PyPI.
 
-## Scope & baseline
+- It holds rules only. Where a value depends on the product, the rule names the file that sets it.
+- The specs and ADRs of the repo explain how each rule is applied, and why.
+- A repo may add its own rules and checks. Any deviation from this standard is justified in an ADR or a
+  spec of the repo.
+- Revisit it when a second maintainer joins: several rules assume that there is only one.
 
-- **No required PR reviews, no `CODEOWNERS`** on either repo, while there is a
-  single maintainer. This is a recorded decision, not an oversight — revisit
-  when a second maintainer joins.
-- **DCO sign-off enforcement is repo-specific, not part of this standard's
-  mandate.** `datahub-healthdcat-ap-exporter` enforces it (`commit-policy.yml`,
-  ADR-0002); `datahub-yaml-source` deliberately leaves it absent. Neither
-  repo's posture here should be read as a target the other must adopt.
-- **Dependabot auto-merge policy is a per-repo, hard-to-reverse decision**,
-  recorded as its own ADR where adopted, not mandated identically by this
-  standard.
+## 2. Governance
 
-## CI pipeline
+- `main` is protected by a repository ruleset, never by classic branch protection. The rulesets are
+  exported in `docs/rulesets/`, and the export is refreshed when a ruleset changes.
+- Every change to `main` goes through a pull request. No approval is required and there is no
+  `CODEOWNERS` file, since a single maintainer can't approve their own work. A change that GitHub can't
+  attribute needs an extra approval.
+- Every review thread is resolved before merging.
+- History is linear. Rebase is the only merge method, in the ruleset and in the repo settings.
+- `main` can't be deleted or force-pushed. Neither can the release tags, `v*`.
+- The admin role can bypass the rulesets, so that the maintainer can't be locked out. It is for
+  emergencies, not for ordinary changes.
+- Auto-merge and the "Update branch" button are on, and a merged branch is deleted.
 
-- Parallel jobs, minimal `permissions: {}` at workflow level, elevated only
-  where a job needs it (e.g. `id-token: write` for OIDC coverage upload).
-- Baseline job set: `lint` (formatter + linter, blocking), `typecheck`
-  (`mypy --strict` scoped to `src`, non-test code), `test` (matrix across the
-  supported Python versions, `pytest` + coverage), a build/install smoke test.
-- **`CI status` aggregate job**: `needs: [lint, typecheck, test, build, ...]`
-  (whatever the repo's actual job set is), `if: always()`, fails if any
-  dependency didn't succeed. Gives branch protection one stable check-run name
-  instead of depending on brittle per-matrix-leg names.
-- **Protection of `main`**: a single GitHub ruleset (not classic branch
-  protection — never stack both: they apply cumulatively and drift apart).
-  `required_status_checks` includes at minimum the `CI status` aggregate
-  context, plus `dependency-review` where that job exists, plus the
-  commit-policy checks where the repo has them; `strict: false`; PR required
-  with no required approvals; repository-admin bypass; force-push and deletion
-  blocked. A context is only addable once it has run at least once — sequence
-  accordingly. `CI status` aggregates only the jobs of the CI workflow; checks
-  from other workflows stay separate required contexts.
-  *(Revised in `datahub-healthdcat-ap-exporter`: this repo moved from classic
-  protection to the `main` ruleset, see ADR-0003 § Conséquences;
-  `datahub-yaml-source` was verified live on 2026-09-20 to carry the same
-  ruleset-only configuration.)*
-- **`dependency-review-action`** on every PR (`fail-on-severity: high`, plus a
-  license deny-list matching the repo's own license — e.g. GPL-2.0/3.0 and
-  AGPL-3.0 variants for an Apache-2.0 project).
+## 3. Continuous integration
 
-## Coverage
+- Every workflow sets `permissions: {}`. Each job raises only the permissions it needs.
+- Every job has a timeout.
+- `ci.yml` runs on every pull request and on every push to `main`. It has these jobs:
+  - `lint`: Ruff, linter and formatter. The rule set is in `pyproject.toml`.
+  - `typecheck`: mypy in strict mode, on the package. There is no list of accepted errors.
+  - `test`: the whole test suite, on every supported Python version with the locked dependencies
+    (`highest`), and on the oldest one with every direct dependency at its declared floor (`lowest`).
+  - `build`: the package is built, then installed without its extras in a clean environment, where a
+    smoke test runs. The smoke test depends on the product and is in `ci.yml`.
+  - `CI status`: an aggregate that fails unless all the others succeeded.
+- The required checks on `main` are `CI status`, `dependency-review`, `dco` and `commitlint`. The jobs
+  behind `CI status` are not required one by one.
+- A branch doesn't have to be up to date with `main` to be merged.
+- A check becomes required only once it has run on a pull request, otherwise it blocks every merge. If a
+  required check is renamed, the ruleset changes at the same time.
 
-- **The real gate is `pytest --cov-fail-under=80` inside the `test` job** —
-  not Codecov.
-- **Codecov is purely informational**: both `project` and `patch` statuses set
-  to `informational: true` in `codecov.yml`. A Codecov outage or a fork PR
-  without an OIDC token can then never fail CI for a reason unrelated to real
-  coverage.
-- The Codecov-upload step itself: `fail_ci_if_error: false`, `if: always()` —
-  it still attempts the upload even when `pytest` already failed the job on
-  the coverage floor (pytest-cov writes the XML report before evaluating
-  `--cov-fail-under`, so the file exists by then).
+## 4. Coverage
 
-## Static analysis (SAST)
+- `pytest --cov-fail-under` in `ci.yml` is the only coverage gate. The floor is at least 90 %.
+- Codecov is informational and never blocks a merge. One `test` job uploads the report, even when the
+  floor is not reached. A failed upload doesn't fail the job.
 
-- **CodeQL default setup** (GitHub's built-in configuration, not a custom
-  workflow file): `languages` scoped to the repo's actual languages
-  (`python` + `actions` at minimum), `query_suite: default`,
-  `threat_model: remote`, `schedule: weekly`.
-- **Not added to the `main` ruleset's required contexts** — advisory/
-  non-blocking by design on both repos.
+## 5. Commits and pull requests
 
-## Dependency management
+- Every commit is a Conventional Commit, checked by `commitlint`. The allowed types and the header length
+  are in `commitlint.config.mjs`.
+- Every commit is signed off (DCO), checked by `dco`. Commits made in the GitHub web interface are signed
+  off too.
+- The title of a pull request is not checked: with rebase merging, it never reaches the history.
+- The commit type says whether users get a release (section 8). A change to what the package requires is
+  a `feat` or a `fix`, never a `deps`, `build` or `chore`. That covers its runtime dependencies and its
+  extras in `pyproject.toml`, but not its development tools or the lock file.
+- The pull request template includes the checks that CI can't make for this product.
 
-- **Dependabot**: the repo's package-manager ecosystem plus `github-actions`,
-  at the root, weekly (Monday), grouped PRs where it reduces noise (e.g.
-  dev-dependencies in one PR), `dependencies` label, an assignee.
-- **Auto-merge**, where adopted: patch bumps everywhere and minor bumps for
-  dev-only dependencies, gated on required checks being green. Majors and
-  minor bumps to production dependencies always get manual review. This is a
-  per-repo choice (see [Scope & baseline](#scope--baseline)):
-  `datahub-healthdcat-ap-exporter` also auto-merges minor bumps to transitive
-  dependencies, and judges each dependency of a grouped PR; a PR that changes `[project].dependencies` is
-  never auto-merged, even for a patch (ADR-0003 §4).
-  Pitfall: for an `indirect` security update, `dependabot/fetch-metadata`
-  returns an empty `update-type` (the commit metadata lacks the previous
-  version), so a policy keyed on it silently skips even patches; derive the
-  bump from the PR title's "from X to Y" when it is empty, for a PR with one
-  dependency only.
-  Enable it with a
-  fine-grained PAT stored as a **Dependabot** secret (both repos:
-  `AUTO_MERGE_TOKEN`), not `GITHUB_TOKEN`: a merge attributed to
-  `GITHUB_TOKEN` triggers no workflow, so release-please never refreshes the
-  release PR and CI never runs on the merged commit.
-- **Weekly SCA job** (e.g. `pip-audit`), independent of Dependabot's own
-  schedule, opening or deduping a labeled issue on a real finding. The job
-  itself only turns red if the tool fails to execute (network, resolution),
-  not merely on finding a vulnerability — a finding is a signal, not a CI
-  failure.
+## 6. Dependencies
 
-## Repo-level security settings
+- Dependencies are locked in `uv.lock`, and CI installs from the lock, except in the `lowest` leg.
+- Dependabot updates Python dependencies, transitive ones included, and GitHub Actions every week. A new
+  version of a Python package waits a few days first. The settings are in `.github/dependabot.yml`.
+- Updates are grouped: one group for development tools, one for production patches, one for production
+  minors, one for Actions. A production major comes alone.
+- Dependabot alerts and security updates are on.
+- These updates merge by themselves once the required checks pass:
+  - a patch of any dependency;
+  - a minor of a development tool or of a transitive dependency.
+- In a group, each dependency is judged, and a single one that is not eligible holds back the pull
+  request. An unknown update type or an empty list is not eligible. The update type may be missing on a
+  security update of a transitive dependency: it is then read from the title, if the pull request
+  updates one dependency only.
+- An update that changes what the package requires never merges by itself. The maintainer rewrites its
+  commit as `feat` or `fix`.
+- A pull request that is no longer eligible, or whose check failed, loses the auto-merge enabled earlier.
+- Auto-merge uses a fine-grained token of the maintainer, limited to the repo and stored as the
+  Dependabot secret `AUTO_MERGE_TOKEN`. A merge made with `GITHUB_TOKEN` would trigger no workflow on
+  `main`.
+- `pip-audit` checks the locked dependencies every week. A vulnerability opens an issue. The job fails only if the scan
+  itself can't run. It also covers a transitive dependency that Dependabot can't update because its
+  parent holds it back.
 
-- **Secret scanning + push protection**: enabled.
-- **Dependabot alerts**: enabled (distinct from Dependabot *security updates*,
-  which can stay off if it would duplicate the SCA job / manual review flow
-  above).
-- **`SECURITY.md`** at the repo root: private "Report a vulnerability" GitHub
-  flow (not a public issue), no formal SLA (solo maintainer), supported
-  versions = `main` plus the latest tag.
+## 7. Security
 
-## Commit & PR hygiene
+- CodeQL runs in GitHub's default setup, on Python and GitHub Actions at least, on pull requests and
+  every week. It is advisory.
+- `dependency-review` blocks a pull request that adds a dependency with a vulnerability of severity
+  `high` or above, or under a GPL or AGPL license. It can miss a license that GitHub reports as an `AND`
+  expression.
+- Secret scanning and push protection are on.
+- Private vulnerability reporting is on. `SECURITY.md` points to it and promises no response time. It
+  covers `main` and the latest release.
+- The default permission of `GITHUB_TOKEN` is read-only.
 
-- **Conventional Commits** enforced via `commitlint` against a
-  `commitlint.config.mjs` — a real CI gate, not just a documented convention.
-  A semantic-PR-title check (`amannn/action-semantic-pull-request` or
-  equivalent) is required **only where the PR title lands in `main`'s history**
-  (squash merge, or a merge commit carrying the title). Under rebase-only
-  merging (`datahub-healthdcat-ap-exporter`, ADR-0002) the title never reaches
-  history and the check is dropped. Beware: with merge commits, release-please
-  reads the PR title in the merge commit in addition to the branch commits, so
-  every changelog entry appears twice.
-- **DCO**, where enforced: a check on every non-merge commit in the PR for a
-  `Signed-off-by:` trailer. Repo-specific — see
-  [Scope & baseline](#scope--baseline).
-- **PR template** with a repo-specific self-check list (e.g. "regenerate
-  generated docs/schema after a model change").
+## 8. Releases
 
-## Release automation
+- `release-please` prepares each release in a pull request, and merging it creates the tag. No version
+  or tag is written by hand.
+- A release exists for the users of the package. Only `feat`, `fix`, `perf`, `revert` and breaking
+  changes trigger one and appear in the changelog. The other types are hidden in
+  `release-please-config.json`. A `Release-As` footer forces an exceptional release.
+- The version is read from the Git tag at build time and written nowhere else. Jobs that build or install
+  the package fetch the tags.
+- One workflow, `release.yml`, creates the release, builds, publishes and tests it. It can be run again
+  for an existing tag if a release failed halfway.
+- The build fails if the artifacts don't match the tag.
+- Publishing uses PyPI Trusted Publishing: no PyPI token is stored. The `pypi` environment only accepts
+  `main` and waits for the maintainer's approval, the last step before something that can't be undone.
+- The actions of the publishing job are pinned by commit SHA, since that job can publish the package.
+- After publishing, a smoke test installs the new version from PyPI. It is advisory, since the version is
+  already out: read its result after each release.
 
-- **`release-please`** in manifest mode drives version bumps and changelog
-  generation from Conventional Commit history — no hand-computed semver, no
-  hand-written changelog.
-- **PyPI publishing via Trusted Publishing** (OIDC, no stored token),
-  `environment: pypi` with a required-reviewer protection rule on that
-  environment.
+## 9. Out of scope
 
-## Out of scope for this standard
-
-Supply-chain hardening beyond the above — OpenSSF Scorecard, blanket Action
-pinning by SHA, SLSA build provenance — is a deliberate non-goal for both
-repos today (see each repo's own ADR for the "standard Python complet, sans
-durcissement supply-chain avancé" ambition). Reopen only as a fresh, scoped
-effort if that ambition changes.
+- OpenSSF Scorecard.
+- Pinning every action by SHA. Only the publishing job does it.
+- SLSA provenance, beyond the attestations that PyPI publishing adds by itself.

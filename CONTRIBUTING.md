@@ -365,6 +365,15 @@ L'objectif est une liste vide. Lire le résultat :
 La CI lance ce contrôle sur chaque PR (job `validateur officiel`). Il n'est pas
 obligatoire pour merger, car il dépend du site de la Commission.
 
+## Règles de CI, de sécurité et de release
+
+Les règles que ce dépôt suit pour la CI, les dépendances, la sécurité et les
+releases sont dans
+[`docs/standards/ci-cd-security-quality.md`](docs/standards/ci-cd-security-quality.md).
+Tout écart se justifie dans un ADR ou une spec. Le détail de leur application et ses
+raisons sont dans [`docs/adr/0002-politique-de-commits.md`](docs/adr/0002-politique-de-commits.md)
+et [`docs/adr/0003-chaine-ci-cd.md`](docs/adr/0003-chaine-ci-cd.md).
+
 ## Avant de proposer une modification
 
 1. `uv run pytest` doit passer.
