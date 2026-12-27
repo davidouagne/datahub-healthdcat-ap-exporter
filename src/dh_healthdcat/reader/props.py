@@ -34,7 +34,7 @@ from dh_healthdcat.reader.values import (
     count_or_warn,
     email_or_warn,
     is_absolute_iri,
-    text_or_none,
+    is_filled,
 )
 
 _T = TypeVar("_T")
@@ -238,11 +238,7 @@ class SpReader:
             return []
         urn = urns.structured_property_urn(sp.qualified(name))
         return [
-            v
-            for a in aspect.properties
-            if a.propertyUrn == urn
-            for v in a.values
-            if not isinstance(v, str) or text_or_none(v) is not None
+            v for a in aspect.properties if a.propertyUrn == urn for v in a.values if is_filled(v)
         ]
 
     def _entered_texts(self, name: str) -> tuple[str, ...]:

@@ -35,7 +35,7 @@ ASSET_URN = "urn:li:dataset:(urn:li:dataPlatform:s3,sharing_layer_Patient.ndjson
 SAMPLE_URN = "urn:li:dataset:(urn:li:dataPlatform:s3,sharing_layer_Patient_sample.ndjson,PROD)"
 
 # Volontairement absente des définitions canoniques, pour vérifier la détection de dérive
-# (reader/dataproduct.py::_warn_undeclared_properties).
+# (reader/server_definitions.py::check_server_definitions).
 UNDECLARED_PROPERTY = "healthdcatap.oldRemovedProperty"
 
 # Illisible : pas de dataProductProperties.name côté DataHub (DataProduct
@@ -534,3 +534,15 @@ def build_context() -> ReadContext:
         for definition in sp_definitions.definitions()
     }
     return ctx
+
+
+def redefine(
+    ctx: ReadContext, name: str, *, cardinality: str | None = None, value_type: str | None = None
+) -> None:
+    """La SP de nom local `name`, définie autrement sur le serveur."""
+
+    definition = ctx.property_definitions[sp.qualified(name)]
+    if cardinality is not None:
+        definition.cardinality = cardinality
+    if value_type is not None:
+        definition.value_type = f"urn:li:dataType:datahub.{value_type}"

@@ -10,6 +10,7 @@ from __future__ import annotations
 _DATA_PRODUCT = "urn:li:dataProduct:"
 _DATASET = "urn:li:dataset:"
 _DOMAIN = "urn:li:domain:"
+_DATA_TYPE = "urn:li:dataType:datahub."
 _STRUCTURED_PROPERTY = "urn:li:structuredProperty:"
 _TAG = "urn:li:tag:"
 
@@ -70,6 +71,12 @@ def structured_property_name(urn: str) -> str:
     """Nom qualifié : `urn:li:structuredProperty:<nom>` → `<nom>`."""
 
     return urn.removeprefix(_STRUCTURED_PROPERTY)
+
+
+def data_type_name(urn: str) -> str:
+    """Type d'une SP : `urn:li:dataType:datahub.<type>` → `<type>`."""
+
+    return urn.removeprefix(_DATA_TYPE)
 
 
 def domain_urn(value: str) -> str:

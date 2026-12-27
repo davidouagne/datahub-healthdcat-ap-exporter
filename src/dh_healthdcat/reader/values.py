@@ -31,6 +31,12 @@ def text_or_none(value: str | None) -> str | None:
     return value if value and value.strip() else None
 
 
+def is_filled(value: str | float) -> bool:
+    """Valeur de SP réellement saisie : un texte vide compte comme absent (#279)."""
+
+    return not isinstance(value, str) or text_or_none(value) is not None
+
+
 def is_absolute_iri(value: str) -> bool:
     """Schéma présent, et aucun caractère que rdflib refuserait d'écrire."""
 

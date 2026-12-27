@@ -17,6 +17,7 @@ from dh_healthdcat.reader.graph import (
     readable_field_path,
 )
 from dh_healthdcat.reader.props import SpReader
+from dh_healthdcat.reader.server_definitions import check_server_definitions
 from dh_healthdcat.reader.values import (
     count_or_warn,
     datetime_or_warn,
@@ -71,6 +72,7 @@ def read_distribution(
     )
     report = dataset_report.about(dataset_urn, title)
     sps = SpReader(entity, report)
+    check_server_definitions(ctx, entity, report)
     description = (text_or_none(editable.description) if editable else None) or (
         text_or_none(dp.description) if dp else None
     )

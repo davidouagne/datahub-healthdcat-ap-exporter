@@ -103,7 +103,7 @@ class Distribution:
 
 
 class Severity(StrEnum):
-    ERROR = "error"  # champ exigé par la Release 8 absent (SHACL sh:Violation)
+    ERROR = "error"  # exclut le jeu : champ exigé absent, définition différente…
     WARNING = "warning"  # champ recommandé absent, élément omis, valeur douteuse
 
 
@@ -177,10 +177,11 @@ def has_errors(issues: Iterable[ValidationIssue]) -> bool:
 class HealthDataset:
     """dcat:Dataset — la racine du graphe HealthDCAT-AP pour un DataProduct.
 
-    `reading_issues` ne porte que les avertissements de la lecture (valeurs ignorées ou
-    douteuses). Le mapping rend les siens avec le graphe, et `pipeline.py` réunit le tout
-    dans `issues` de chaque outcome : c'est là que se lisent les erreurs du jeu. Le pivot
-    reste intentionnellement permissif : un champ exigé peut y manquer.
+    `reading_issues` porte les anomalies de la lecture : valeurs ignorées ou douteuses, et
+    définitions du serveur différentes (ERROR). Le mapping rend les siennes avec le graphe,
+    et `pipeline.py` réunit le tout dans `issues` de chaque outcome : c'est là que se lisent
+    les erreurs du jeu. Le pivot reste intentionnellement permissif : un champ exigé peut y
+    manquer.
     """
 
     # Identité
