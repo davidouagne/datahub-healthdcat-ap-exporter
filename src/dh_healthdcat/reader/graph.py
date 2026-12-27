@@ -5,8 +5,7 @@ export :
 
 - `get_entity(urn)` mémoïse `DataHubGraph.get_entity_semityped()`, limité aux
   aspects que le reader lit (`ASPECTS_READ`) — un export
-  déréférence les mêmes domaines/glossaryTerms/owners des centaines de fois
-  (P0-1).
+  relit le même asset pour chaque DataProduct qui le cite (P0-1).
 - `property_definitions` résout une seule fois, au démarrage, toutes les
   définitions de structured properties via `StructuredProperties.list()`,
   indexées par `qualified_name` (P0-2).
@@ -163,7 +162,6 @@ ASPECTS_READ: dict[str, tuple[str, ...]] = {
         "dataProductProperties",
         "structuredProperties",
         "globalTags",
-        "glossaryTerms",
         "institutionalMemory",
     ),
     "dataset": (
@@ -171,13 +169,11 @@ ASPECTS_READ: dict[str, tuple[str, ...]] = {
         "editableDatasetProperties",
         "schemaMetadata",
         "editableSchemaMetadata",
-        "deprecation",
         "globalTags",
         "structuredProperties",
         # Serveur 1.8+ ; un GMS 1.7 ignore ce nom inconnu (sondé, #189).
         "dataProducts",
     ),
-    "glossaryTerm": ("glossaryTermInfo",),
 }
 
 

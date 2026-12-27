@@ -155,7 +155,10 @@ def build() -> list[MetadataChangeProposalWrapper]:
         ),
         MetadataChangeProposalWrapper(
             entityUrn=SAMPLE_URN,
-            aspect=_sps(accessUrl="https://s3.example.org/dhhc-verify/Patient_sample.ndjson"),
+            aspect=_sps(
+                accessUrl="https://s3.example.org/dhhc-verify/Patient_sample.ndjson",
+                distributionFormat="JSON",
+            ),
         ),
         MetadataChangeProposalWrapper(
             entityUrn=DATAPRODUCT_URN,

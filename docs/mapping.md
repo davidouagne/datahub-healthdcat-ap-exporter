@@ -57,7 +57,7 @@ recommande d'autres champs, dont l'absence n'est pas encore signalée (#224).
 | `dcatap:applicableLegislation` | M | `healthdcatap.applicableLegislation` → `ApplicableRegulations`, ou URI absolue émise telle quelle ; autre valeur → WARNING, ignorée (#293) | |
 | `dct:publisher` | R | `healthdcatap.publisher{Name,Homepage,Email,Type,Note}` : `foaf:name`, `cv:contactPoint` (voir note), `dct:type` → `PublisherType` et `dct:description`, facultatifs | agents.py |
 | `dct:creator` | | `healthdcatap.creator{Name,Homepage,Email}` | agents.py |
-| `dcat:contactPoint` | NP, R | `healthdcatap.contactPoint{Name,Email,Url}` : un email ou une URL suffit | agents.py |
+| `dcat:contactPoint` | NP, R | `healthdcatap.contactPoint{Name,Email,Url}` : un email ou une URL suffit ; sans nom, `vcard:fn` est absent | agents.py |
 | `healthdcatap:hdab` | M, =1 | `healthdcatap.hdab{Name,Homepage,Email}` : `foaf:name`, `cv:contactPoint` (voir note) | agents.py |
 | `dct:provenance` | NP | `healthdcatap.provenance` | |
 | `dpv:hasPurpose` | R | `healthdcatap.purpose` | |
@@ -121,12 +121,22 @@ email ni URL et un échantillon sans `dcat:accessURL` (il est omis avec sa table
 - **Élément exigé** (HDAB, ou point de contact d'un jeu `NON_PUBLIC`) : ERROR ; il est écrit
   tel quel avec `--no-strict`.
 
+### Note — une seule source par information (ADR-0008, #297)
+
+Chaque propriété RDF vient d'un seul champ DataHub. S'il est vide ou invalide, elle est
+absente : aucune autre source ne le remplace. Ne sont donc pas lus : l'`externalUrl` d'un
+asset, la dépréciation DataHub, l'extension du nom technique et les termes de glossaire.
+
+Trois cas ne sont pas des doubles sources : le titre et les descriptions saisis dans
+l'interface priment sur ceux de l'ingestion ; un asset sans titre prend son nom technique ;
+une colonne sans description prend son titre.
+
 ### Note — valeurs saisies (#242, #279)
 
 `reader/values.py` contrôle les valeurs lues dans DataHub.
 
 - **Texte vide ou fait d'espaces** : absent, sans avertissement propre. Le repli s'applique
-  s'il existe (description de l'ingestion, format déduit de l'extension) ; un champ exigé est
+  s'il existe (titre et description de l'ingestion) ; un champ exigé est
   « manquant » et exclut le jeu. Les autres textes sont émis tels que saisis.
 - **Nombre** : entier positif ou nul. Un nombre négatif ou décimal est ignoré avec un WARNING,
   jamais arrondi.
@@ -164,14 +174,14 @@ incomplets).
 
 | Propriété | Distribution | Sample | Source |
 |---|---|---|---|
-| `dcat:accessURL` | M | sinon omis | `healthdcatap.accessUrl` (`entityTypes:[dataset]`), repli `datasetProperties.externalUrl` |
+| `dcat:accessURL` | M | sinon omis | `healthdcatap.accessUrl` (`entityTypes:[dataset]`) |
 | `dcat:byteSize` (`xsd:nonNegativeInteger`) | | | `datasetProfile.sizeInBytes` (aspect **timeseries**, lu via `ReadContext.get_dataset_profile` → `graph.get_latest_timeseries_value`) |
-| `dct:format` | R | | `healthdcatap.distributionFormat`, sinon déduit de l'extension du **nom technique** du dataset (jamais du displayName, qui ne la porte pas) : `.json`, `.ndjson` (→ `JSON`), `.csv`, `.parquet`, `.xml`. Autre nom, comme celui d'une table → rien n'est émis (#251) |
+| `dct:format` | R | | `healthdcatap.distributionFormat` → `FileType` ; valeur hors du vocabulaire (ex. `NDJSON` : choisir `JSON`) → WARNING, ignorée (#251) |
 | `dct:rights` (nœud `dct:RightsStatement`, pas un littéral direct — exigé `sh:BlankNodeOrIRI`) | | | texte de `healthdcatap.license` du DataProduct, URI ou texte libre |
 | `dct:license` | R | R | `healthdcatap.license` héritée du DataProduct, si c'est une URI absolue ; quand elle manque, un seul WARNING par DataProduct, et non un par distribution (#261) |
 | `dcatap:applicableLegislation` | M | M | hérité du DataProduct |
 | `dct:title` / `dct:description` | | | valeur saisie dans l'interface (`editableDatasetProperties.name`/`.description`), sinon celle de l'ingestion (`datasetProperties.name`/`.description`) ; à défaut, le titre est le nom technique (#285) |
-| `adms:status` | | | `healthdcatap.distributionStatus` → `DistributionStatus` ; `deprecation.deprecated` écrase en `WITHDRAWN` |
+| `adms:status` | | | `healthdcatap.distributionStatus` → `DistributionStatus` |
 | `csvw:Table` → `csvw:column` | | | `schemaMetadata.fields` ; `csvw:name` = `fieldPath` brut ; `csvw:title` = chemin lisible (`adresse.ville` pour une colonne imbriquée) ; `dct:description` = description saisie dans l'interface (`editableSchemaMetadata`), sinon celle de l'ingestion (`schemaMetadata`). Obligatoire en Release 8 : à défaut, le titre de la colonne, avec un WARNING par table (#222, #241) |
 
 ## Vocabulaires (`mapping/vocab/`)
@@ -196,8 +206,7 @@ d'auteur :
   sont listées. Nommé dans `sp_definitions.yml`, sans limiter la saisie dans DataHub ;
   toute autre valeur est ignorée avec un WARNING.
 - **`DistributionStatus.yml`** — `COMPLETED` / `WITHDRAWN` → NAL EU Publications
-  Office `.../distribution-status/*`. Câblé dans `reader/dataset.py` (`adms:status`) ;
-  une dépréciation DataHub écrase en `WITHDRAWN`.
+  Office `.../distribution-status/*`. Lu dans `reader/dataset.py` (`adms:status`).
 
 Parmi les fichiers vendus, `ApplicableRegulations.yml` est complété ici : 2023/138 (données de forte
 valeur), 2025/327 (EHDS) et 2022/868 (gouvernance des données). Il laisse aussi passer toute URI

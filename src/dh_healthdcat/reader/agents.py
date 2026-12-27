@@ -70,11 +70,11 @@ def read_hdab(sps: SpReader) -> Agent | None:
 
 def read_contact_point(sps: SpReader) -> ContactPoint | None:
     """dcat:contactPoint — point de contact opérationnel, distinct du publisher.
-    Sans nom, il prend celui du jeu ; None si aucune valeur utilisable."""
+    None si aucune valeur utilisable."""
 
     name = sps.text("contactPointName")
     email = sps.email("contactPointEmail")
     url = sps.iri("contactPointUrl")
     if not (name or email or url):
         return None
-    return ContactPoint(name=name or sps.report.dataset_name, email=email, url=url)
+    return ContactPoint(name=name, email=email, url=url)

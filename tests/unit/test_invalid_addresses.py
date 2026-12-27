@@ -96,23 +96,6 @@ def test_valid_values_of_a_multiple_property_are_kept():
     assert dataset.is_referenced_by == ("https://doi.org/10.1234/a",)
 
 
-@pytest.mark.parametrize(
-    ("external_url", "expected"),
-    [("https://x.fr/a", "https://x.fr/a"), *((value, None) for value in INVALID_ADDRESSES)],
-)
-def test_asset_external_url_replaces_an_invalid_access_url(external_url, expected):
-    ctx = build_context()
-    asset = ctx.graph.asset(ASSET_URN)
-    asset.set_sp("accessUrl", "www.x.fr")
-    asset.set_external_url(external_url)
-
-    dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
-
-    assert dataset.distributions[0].access_url == expected
-    ignored = _about(dataset.reading_issues, "externalUrl", Severity.WARNING)
-    assert [i.dataset_urn for i in ignored] == ([] if expected else [ASSET_URN])
-
-
 def test_accepted_addresses_survive_every_output_format():
     """Tout caractère ASCII : soit la valeur est ignorée, soit elle est écrite
     puis relue à l'identique."""
