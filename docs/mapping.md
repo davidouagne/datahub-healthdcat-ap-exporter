@@ -141,7 +141,8 @@ une colonne sans description prend son titre.
 - **SP `SINGLE` à plusieurs valeurs** (ADR-0008, #298) : si elles diffèrent, toutes sont ignorées,
   avec un seul WARNING qui les cite, même si une seule est valide ; un champ exigé est alors
   « manquant ». Elles sont comparées sans les espaces autour et, pour un nombre ou une date,
-  après conversion : `PUBLIC` saisi deux fois, ou `"5"` et `5.0`, forment une seule valeur, gardée.
+  après conversion : `PUBLIC` saisi deux fois, ou `"5"` et `5.0`, forment une seule valeur, gardée
+  avec un WARNING.
 - **Nombre** : entier positif ou nul. Un nombre négatif ou décimal est ignoré avec un WARNING,
   jamais arrondi.
 - **Horodatage d'asset** : en millisecondes. S'il ne donne pas une date possible, il est ignoré
