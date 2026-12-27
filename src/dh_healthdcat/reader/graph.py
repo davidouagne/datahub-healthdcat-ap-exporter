@@ -18,7 +18,8 @@ export :
   filtre de recherche DataHub (`to_datahub_filter`) et l'évalue côté serveur.
 
 Volontairement découplé de `acryl-datahub` au-delà de cette frontière : le
-reste du code ne connaît que `ReadContext` et `DataProductQuery`, ce qui permet
+reste du code ne connaît que `ReadContext`, `DataProductQuery` et les types
+d'aspects nommés ici (jamais chargés à l'exécution), ce qui permet
 de le tester avec un double (voir tests/fixtures/) sans instance DataHub ni
 réseau, et cantonne ici toute adaptation entre versions DataHub (ADR-0004 §4).
 """
@@ -28,20 +29,31 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeAlias
 
 from dh_healthdcat.reader import urns
+
+if TYPE_CHECKING:
+    # Types seulement : acryl-datahub n'est pas chargé à l'import de ce module.
+    from datahub.ingestion.graph.filters import RawSearchFilter
+    from datahub.metadata.schema_classes import (
+        AspectBag,
+        DataProductPropertiesClass,
+        DatasetProfileClass,
+        SchemaFieldClass,
+    )
 
 TagMode = Literal["any", "all"]
 
 
-class SemitypedEntity(Protocol):
-    """Ce que `DataHubGraph.get_entity_semityped()` retourne : un mapping
-    aspect_name -> objet d'aspect typé (ou None/absent si l'entité n'a pas
-    cet aspect). `AspectBag` côté acryl-datahub s'y conforme structurellement
-    (l'accès positionnel évite de comparer le nom du 1ᵉʳ paramètre à `key`)."""
+# Ce que `DataHubGraph.get_entity_semityped()` retourne : un mapping
+# aspect_name -> objet d'aspect typé, absent si l'entité n'a pas cet aspect.
+SemitypedEntity: TypeAlias = "AspectBag"
 
-    def get(self, name: str, default: Any = None, /) -> Any: ...
+# Types DataHub dont le reste du reader a besoin, nommés ici : seule frontière
+# avec acryl-datahub (ADR-0004 §4).
+DataProductProperties: TypeAlias = "DataProductPropertiesClass"
+SchemaField: TypeAlias = "SchemaFieldClass"
 
 
 class GraphLike(Protocol):
@@ -56,12 +68,15 @@ class GraphLike(Protocol):
         self,
         *,
         entity_types: Sequence[str] | None = None,
-        extra_or_filters: Any = None,
+        extra_or_filters: RawSearchFilter | None = None,
     ) -> Iterable[str]: ...
 
     def get_latest_timeseries_value(
-        self, entity_urn: str, aspect_type: Any, filter_criteria_map: dict[str, str]
-    ) -> Any: ...
+        self,
+        entity_urn: str,
+        aspect_type: type[DatasetProfileClass],
+        filter_criteria_map: dict[str, str],
+    ) -> DatasetProfileClass | None: ...
 
     def get_config(self) -> dict[str, Any]: ...
 
@@ -104,7 +119,7 @@ class DataProductQuery:
         return not (self.domains or self.tags or self.exclude_tags)
 
 
-def to_datahub_filter(query: DataProductQuery) -> list[dict[str, Any]] | None:
+def to_datahub_filter(query: DataProductQuery) -> RawSearchFilter | None:
     """`extra_or_filters` (forme brute attendue par
     `DataHubGraph.get_urns_by_filter`) équivalent à `query`, ou None pour une
     requête vide — tout le catalogue, sans aller-retour de recherche inutile.
@@ -197,7 +212,7 @@ def readable_field_path(field_path: str) -> str:
     return _V2_ANNOTATION.sub("", field_path).strip(".") or field_path
 
 
-def parent_data_product(properties: Any) -> str | None:
+def parent_data_product(properties: DataProductProperties | None) -> str | None:
     """`dataProductProperties.parentDataProduct` (serveur 1.8+), sinon None.
 
     Adaptation de version constatée (#146, ADR-0004 §4) : un serveur 1.7 ne
@@ -207,15 +222,12 @@ def parent_data_product(properties: Any) -> str | None:
     return getattr(properties, "parentDataProduct", None)
 
 
-_PROFILE_CACHE_MISS = object()
-
-
 @dataclass(slots=True)
 class ReadContext:
     graph: GraphLike
     _entity_cache: dict[str, SemitypedEntity] = field(default_factory=dict)
     _property_definitions: dict[str, PropertyDefinition] | None = field(default=None, repr=False)
-    _profile_cache: dict[str, Any] = field(default_factory=dict, repr=False)
+    _profile_cache: dict[str, DatasetProfileClass | None] = field(default_factory=dict, repr=False)
 
     def get_entity(self, urn: str) -> SemitypedEntity:
         """Aspects `ASPECTS_READ` de l'entité, mémoïsés par URN. Une liste par
@@ -235,7 +247,7 @@ class ReadContext:
             self._entity_cache[urn] = cached
         return cached
 
-    def get_dataset_profile(self, dataset_urn: str) -> Any:
+    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfileClass | None:
         """Dernier `datasetProfile` (timeseries) d'un Dataset, ou None.
 
         Mémoïsé séparément de `get_entity` : `datasetProfile` n'apparaît
@@ -244,9 +256,8 @@ class ReadContext:
         se lit via un endpoint distinct.
         """
 
-        cached = self._profile_cache.get(dataset_urn, _PROFILE_CACHE_MISS)
-        if cached is not _PROFILE_CACHE_MISS:
-            return cached
+        if dataset_urn in self._profile_cache:
+            return self._profile_cache[dataset_urn]
 
         from datahub.metadata.schema_classes import DatasetProfileClass
 
@@ -319,9 +330,7 @@ def from_env() -> ReadContext:
     from datahub.ingestion.graph.client import DataHubGraph, get_default_graph
 
     graph: DataHubGraph = get_default_graph()
-    # DataHubGraph respecte GraphLike structurellement ; mypy ne reconnaît pas
-    # `AspectBag` comme sous-type de `SemitypedEntity` (protocole minimal maison).
-    return ReadContext(graph=graph)  # type: ignore[arg-type]
+    return ReadContext(graph=graph)
 
 
 def from_config(server: str, token: str | None = None) -> ReadContext:
@@ -329,4 +338,4 @@ def from_config(server: str, token: str | None = None) -> ReadContext:
     from datahub.ingestion.graph.config import DatahubClientConfig
 
     graph = DataHubGraph(DatahubClientConfig(server=server, token=token))
-    return ReadContext(graph=graph)  # type: ignore[arg-type]
+    return ReadContext(graph=graph)

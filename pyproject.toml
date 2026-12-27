@@ -55,7 +55,7 @@ line-length = 100  # URIs RDF + libellés de vocabulaire longs
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "RUF", "PL"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "RUF", "PL", "ANN"]
 ignore = [
     # Imports différés volontaires : dépendances lourdes (pyshacl, plugins rdflib)
     # chargées à l'appel, et cassures de cycles internes.
@@ -67,6 +67,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+"!src/**" = ["ANN"]            # annotations exigées dans le code du paquet seulement
 "tests/**" = ["PLR2004"]        # littéraux « magiques » assumés dans les assertions
 "**/__init__.py" = ["F401"]     # ré-exports
 

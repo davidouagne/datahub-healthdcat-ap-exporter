@@ -12,7 +12,6 @@ G4/P0-6. Les SP qui ont leur propre règle (`coding`, `spatialCoverage`,
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any
 
 from dh_healthdcat import sp
 from dh_healthdcat.mapping import vocabularies as v
@@ -21,7 +20,12 @@ from dh_healthdcat.model import Distribution, HealthDataset, IssueReport, Period
 from dh_healthdcat.reader import agents as agents_reader
 from dh_healthdcat.reader import dataset as dataset_reader
 from dh_healthdcat.reader import urns
-from dh_healthdcat.reader.graph import ReadContext, SemitypedEntity, parent_data_product
+from dh_healthdcat.reader.graph import (
+    DataProductProperties,
+    ReadContext,
+    SemitypedEntity,
+    parent_data_product,
+)
 from dh_healthdcat.reader.props import SpReader
 from dh_healthdcat.reader.values import absolute_iri_or_warn, text_or_none
 
@@ -33,7 +37,7 @@ def _stable_iri(base_uri: str, dataproduct_urn: str) -> str:
     return f"{base_uri}/dataset/{urns.data_product_id(dataproduct_urn)}"
 
 
-def _read_parent_iri(dp: Any, base_uri: str, report: IssueReport) -> str | None:
+def _read_parent_iri(dp: DataProductProperties, base_uri: str, report: IssueReport) -> str | None:
     """IRI stable du parent direct (ADR-0006). Le parent n'est pas lu : son
     IRI ne dépend que de son id. Une valeur qui n'est pas un URN de
     DataProduct est ignorée avec un WARNING : elle donnerait une IRI fausse.
@@ -200,7 +204,7 @@ def _warn_asset_not_a_dataset(report: IssueReport) -> None:
 
 def _read_assets(
     ctx: ReadContext,
-    dp: Any,
+    dp: DataProductProperties,
     report: IssueReport,
     *,
     rights: str | None,
