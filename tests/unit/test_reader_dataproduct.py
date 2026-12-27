@@ -481,7 +481,7 @@ def _parent_relations(graph, dataset):
 
 def test_parent_data_product_is_linked_by_a_direct_relation():
     """#146, #222, ADR-0006 §2-4 : l'enfant pointe vers l'IRI stable de son
-    parent direct (son dct:identifier) ; le parent n'a pas à être lu ni
+    parent direct (son dct:identifier) ; le parent n'a pas à être
     sélectionné. La Release 8 refuse une dcat:qualifiedRelation vers une IRI nue."""
 
     ctx = build_context()

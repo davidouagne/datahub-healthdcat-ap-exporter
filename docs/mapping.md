@@ -85,7 +85,7 @@ recommande d'autres champs, dont l'absence n'est pas encore signalée (#224).
 | `healthdcatap:hasVariables` → `csvw:TableGroup` (R7, `minCount 1` si `hasStructuredData`) | | ⚙️ regroupe par `csvw:table` toutes les `csvw:Table` du dataset (distributions + samples) | `dataset.py` ; émis ssi ≥1 `csvw:Table` ; nœud `<tablegroup:{uuid}>`, `dct:title` = titre du jeu |
 | `dcat:landingPage` | | `dataProductProperties.externalUrl` ; valeur qui n'est pas une IRI absolue → WARNING, ignorée | dataproduct.py |
 | `foaf:page` | | `institutionalMemory.elements[].url`, un par lien, sans doublon ; valeur qui n'est pas une IRI absolue → WARNING, ignorée | dataproduct.py |
-| `dct:relation` | | `dataProductProperties.parentDataProduct` (serveur 1.8+) : `{base_uri}/dataset/{id du parent}` (son `dct:identifier`) ; parent direct seulement, émis même si le parent n'est pas sélectionné ; absent (serveur 1.7, client 1.7.0) → rien n'est émis ; valeur qui n'est pas un URN de DataProduct, ou identifiant inutilisable en IRI → WARNING, ignorée (ADR-0006, #222) | dataproduct.py |
+| `dct:relation` | | `dataProductProperties.parentDataProduct` (serveur 1.8+) : `{base_uri}/dataset/{id du parent}` (son `dct:identifier`) ; parent direct seulement, émis même si le parent n'est pas sélectionné ; absent (serveur 1.7, client 1.7.0) → rien n'est émis ; valeur qui n'est pas un URN de DataProduct, identifiant inutilisable en IRI, ou parent supprimé dans DataHub → WARNING, ignorée (ADR-0006, #222, #301) | dataproduct.py |
 
 ### Note — type RDF des ressources citées
 
@@ -142,6 +142,18 @@ DataProduct et sur chaque asset lu. `string` et `rich_text` sont équivalents.
   car DataHub ne change pas le type d'une SP, et demande un numéro de `version` pour sa cardinalité
   ([documentation](https://docs.datahub.com/docs/api/tutorials/structured-properties)).
 - **SP absente du serveur** (définition supprimée ou renommée) : WARNING, sans exclusion.
+
+### Note — éléments supprimés dans DataHub (ADR-0008, #301)
+
+La suppression logique (`status.removed`) masque une entité dans la recherche de DataHub, mais elle
+reste lisible par son URN. L'export en tient compte :
+
+- **DataProduct supprimé** : `IGNORÉ`, même demandé par `--urn`, avec un code de sortie 1 (sauf
+  `export-file --no-strict`).
+- **Asset supprimé mais encore cité** : ERROR sur l'asset, à retirer du DataProduct ou à restaurer.
+  Le jeu est exclu : omettre l'asset publierait un jeu incomplet. Un asset hors output port, que
+  l'export ne lit pas, n'est pas concerné.
+- **Parent supprimé** : `dct:relation` est absente, avec un WARNING ; le jeu est exporté.
 
 ### Note — valeurs saisies (#242, #279)
 

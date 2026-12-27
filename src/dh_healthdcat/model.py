@@ -178,10 +178,10 @@ class HealthDataset:
     """dcat:Dataset — la racine du graphe HealthDCAT-AP pour un DataProduct.
 
     `reading_issues` porte les anomalies de la lecture : valeurs ignorées ou douteuses, et
-    définitions du serveur différentes (ERROR). Le mapping rend les siennes avec le graphe,
-    et `pipeline.py` réunit le tout dans `issues` de chaque outcome : c'est là que se lisent
-    les erreurs du jeu. Le pivot reste intentionnellement permissif : un champ exigé peut y
-    manquer.
+    ERROR pour un asset supprimé ou une définition différente sur le serveur. Le mapping
+    rend les siennes avec le graphe, et `pipeline.py` réunit le tout dans `issues` de
+    chaque outcome : c'est là que se lisent les erreurs du jeu. Le pivot reste
+    intentionnellement permissif : un champ exigé peut y manquer.
     """
 
     # Identité

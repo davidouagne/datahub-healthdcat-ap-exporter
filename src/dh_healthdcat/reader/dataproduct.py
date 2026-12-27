@@ -16,7 +16,7 @@ from dataclasses import replace
 from dh_healthdcat import sp
 from dh_healthdcat.mapping import vocabularies as v
 from dh_healthdcat.mapping.vocabularies import UnknownVocabularyValueError
-from dh_healthdcat.model import Distribution, HealthDataset, IssueReport, PeriodOfTime
+from dh_healthdcat.model import Distribution, HealthDataset, IssueReport, PeriodOfTime, Severity
 from dh_healthdcat.reader import agents as agents_reader
 from dh_healthdcat.reader import dataset as dataset_reader
 from dh_healthdcat.reader import urns
@@ -24,6 +24,7 @@ from dh_healthdcat.reader.graph import (
     DataProductProperties,
     ReadContext,
     SemitypedEntity,
+    is_removed,
     parent_data_product,
 )
 from dh_healthdcat.reader.props import SpReader
@@ -38,27 +39,35 @@ def _stable_iri(base_uri: str, dataproduct_urn: str) -> str:
     return f"{base_uri}/dataset/{urns.data_product_id(dataproduct_urn)}"
 
 
-def _read_parent_iri(dp: DataProductProperties, base_uri: str, report: IssueReport) -> str | None:
-    """IRI stable du parent direct (ADR-0006). Le parent n'est pas lu : son
-    IRI ne dépend que de son id. Une valeur qui n'est pas un URN de
-    DataProduct est ignorée avec un WARNING : elle donnerait une IRI fausse.
-    De même pour un id inutilisable en IRI, qui ferait exclure l'enfant."""
+def _read_parent_iri(
+    ctx: ReadContext, dp: DataProductProperties, base_uri: str, report: IssueReport
+) -> str | None:
+    """IRI stable du parent direct (ADR-0006), tirée de son seul id. Du parent, on ne lit
+    que s'il est supprimé : l'enfant ne doit pas citer un jeu qui n'est plus publié.
+
+    Une valeur qui n'est pas un URN de DataProduct est ignorée avec un WARNING : elle
+    donnerait une IRI fausse. De même pour un id inutilisable en IRI, qui ferait exclure
+    l'enfant."""
 
     parent_urn = parent_data_product(dp)
     if not parent_urn:
         return None
     field = "dataProductProperties.parentDataProduct"
-    if urns.is_data_product(parent_urn):
-        return absolute_iri_or_warn(
-            _stable_iri(base_uri, parent_urn),
-            report,
-            rdf_property="dct:relation",
-            datahub_field=field,
+    if not urns.is_data_product(parent_urn):
+        report.warn(
+            "dct:relation", field, f"URN de DataProduct attendu, parent ignoré ({parent_urn!r})"
         )
-    report.warn(
-        "dct:relation", field, f"URN de DataProduct attendu, parent ignoré ({parent_urn!r})"
+        return None
+    iri = absolute_iri_or_warn(
+        _stable_iri(base_uri, parent_urn),
+        report,
+        rdf_property="dct:relation",
+        datahub_field=field,
     )
-    return None
+    if iri is not None and is_removed(ctx.get_entity(parent_urn)):
+        report.warn("dct:relation", field, f"parent supprimé dans DataHub, ignoré ({parent_urn!r})")
+        return None
+    return iri
 
 
 def _read_coding(sps: SpReader) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -168,6 +177,18 @@ def _warn_asset_not_a_dataset(report: IssueReport) -> None:
     )
 
 
+def _refuse_removed_asset(report: IssueReport, rdf_property: str) -> None:
+    """Exclut le jeu : omettre l'asset publierait un jeu incomplet sans que son lecteur le
+    sache (ADR-0008)."""
+
+    report.add(
+        Severity.ERROR,
+        rdf_property,
+        "dataProductProperties.assets",
+        "asset supprimé dans DataHub mais encore cité : le retirer du DataProduct ou le restaurer",
+    )
+
+
 def _read_assets(
     ctx: ReadContext,
     dp: DataProductProperties,
@@ -189,23 +210,28 @@ def _read_assets(
     distributions: list[Distribution] = []
     samples: list[Distribution] = []
     for association in associations:
-        is_dataset = urns.is_dataset(association.destinationUrn)
+        urn = association.destinationUrn
+        is_dataset = urns.is_dataset(urn)
         if (
             has_ports
             and not association.outputPort
-            and not (is_dataset and dataset_reader.is_sample_asset(ctx, association.destinationUrn))
+            and not (is_dataset and dataset_reader.is_sample_asset(ctx, urn))
         ):
             continue
         if not is_dataset:
-            urn = association.destinationUrn
             _warn_asset_not_a_dataset(report.about(urn, asset=urn))
             continue
         distribution = replace(
-            dataset_reader.read_distribution(ctx, association.destinationUrn, report),
+            dataset_reader.read_distribution(ctx, urn, report),
             rights=rights,
             license=license_,
             applicable_legislation=applicable_legislation,
         )
+        if is_removed(ctx.get_entity(urn)):
+            _refuse_removed_asset(
+                report.about(urn, distribution.title),
+                "adms:sample" if distribution.is_sample else "dcat:distribution",
+            )
         (samples if distribution.is_sample else distributions).append(distribution)
     return distributions, samples
 
@@ -217,6 +243,8 @@ def read_data_product(
     base_uri: str,
 ) -> HealthDataset:
     entity = ctx.get_entity(dataproduct_urn)
+    if is_removed(entity):
+        raise ValueError(f"{dataproduct_urn} est supprimé dans DataHub")
     dp = entity.get("dataProductProperties")
     title = text_or_none(dp.name) if dp else None
     if dp is None or title is None:
@@ -239,7 +267,7 @@ def read_data_product(
         datahub_field="dataProductProperties.externalUrl",
     )
     pages = _read_pages(entity, report)
-    parent_iri = _read_parent_iri(dp, base_uri, report)
+    parent_iri = _read_parent_iri(ctx, dp, base_uri, report)
 
     # --- Champs structured properties, valeurs simples ---
     acronym = sps.text("acronym")
