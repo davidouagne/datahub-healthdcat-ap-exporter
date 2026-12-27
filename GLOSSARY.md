@@ -65,6 +65,11 @@ _Avoid_: organisme d'accès, autorité EHDS
 
 ### Profils & validation
 
+**Contrat d'entrée**:
+Ce que l'exporteur accepte de lire dans DataHub, et l'issue de chaque valeur : émise, ignorée
+avec un avertissement, ou refusée, ce qui exclut le jeu (ADR-0008). Aucune ne disparaît en silence.
+_Avoid_: validation d'entrée, schéma
+
 **Validation embarquée**:
 Le contrôle SHACL fait par l'exporteur avant tout envoi et par `dh-healthdcat validate`,
 sans réseau ni Docker, avec les règles du validateur officiel. Elle doit relever les mêmes

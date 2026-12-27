@@ -42,8 +42,8 @@ class Agent:
     """foaf:Agent — sert pour dct:publisher, dct:creator et healthdcatap:hdab.
 
     Les champs `publisher_type` / `publisher_note` ne s'appliquent qu'au rôle
-    `dct:publisher` (:HealthPublisherAgent_Shape). Le mapping les ignore
-    silencieusement pour les autres rôles.
+    `dct:publisher` (:HealthPublisherAgent_Shape). Le reader ne
+    les remplit pour aucun autre rôle.
     """
 
     name: str

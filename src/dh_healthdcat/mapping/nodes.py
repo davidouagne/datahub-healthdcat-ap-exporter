@@ -26,7 +26,9 @@ _SEED_NAMESPACE = uuid.UUID("f26a1c9e-6e3b-4a63-9e33-9c1a9f4a9c8a")
 def stable_id(*parts: str) -> str:
     """UUID déterministe à partir d'une ou plusieurs chaînes (ex. URN + rôle)."""
 
-    return str(uuid.uuid5(_SEED_NAMESPACE, "|".join(parts)))
+    # Un demi-codet isolé n'a pas de forme UTF-8, et `uuid5` lèverait (#302).
+    seed = "|".join(parts).encode("utf-8", "backslashreplace").decode("utf-8")
+    return str(uuid.uuid5(_SEED_NAMESPACE, seed))
 
 
 def node_uri(kind: str, *seed_parts: str) -> URIRef:

@@ -29,6 +29,12 @@ touchant à la lecture DataHub ou au mapping RDF doit rester testable hors
 ligne de la même façon. Seul le contrôle Docker d'une version DataHub, hors
 CI, démarre un vrai serveur (voir « Élargir la plage des versions DataHub »).
 
+`tests/unit/test_conservation.py` vérifie sur des entrées générées
+([Hypothesis](https://hypothesis.readthedocs.io/)) qu'aucune valeur saisie ne se perd en silence.
+Une SP ajoutée à `sp_definitions.yml` y est couverte sans écrire de test. Relancer la
+même commande tire les mêmes entrées ; lancer un seul fichier peut en tirer d'autres. Un échec
+affiche l'entrée fautive et un décorateur `@reproduce_failure` à coller sur le test.
+
 ## Structure du projet
 
 Le pipeline est linéaire, orchestré par `pipeline.py` (pas par `cli.py`, qui
