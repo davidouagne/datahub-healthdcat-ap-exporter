@@ -145,6 +145,13 @@ une colonne sans description prend son titre.
   avec un WARNING.
 - **Nombre** : entier positif ou nul. Un nombre négatif ou décimal est ignoré avec un WARNING,
   jamais arrondi.
+- **Date** (#299) : date ISO 8601, contrôlée en entier. D'un horodatage complet
+  (`2026-12-24T23:30:00-05:00`), le jour tel que saisi est gardé, sans conversion de fuseau.
+  Toute autre saisie, comme `2026-12-24?` ou une heure séparée par une espace, est ignorée avec
+  un WARNING.
+- **Bornes inversées** (ADR-0008, #299) : un minimum supérieur au maximum, ou un début postérieur à
+  la fin, fait ignorer les deux bornes, avec un seul WARNING. Vaut pour l'âge type, la couverture
+  temporelle et la durée de conservation. Deux bornes égales, ou une borne seule, sont émises.
 - **Horodatage d'asset** : en millisecondes. S'il ne donne pas une date possible, il est ignoré
   avec un WARNING.
 

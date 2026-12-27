@@ -221,3 +221,52 @@ def test_ambiguous_property_read_as_text_then_uri_warns_once():
     assert sps.text("datasetType") is None
     assert sps.uri("datasetType") is None
     assert len(sps.report.issues) == 1
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "2026-12-24",
+        " 2026-12-24 ",
+        "2026-12-24T23:30:00-05:00",  # le jour saisi, sans conversion de fuseau
+        "2026-12-24T00:30:00+02:00",
+        "2026-12-24T10:00:00Z",
+    ],
+)
+def test_date_or_timestamp_gives_the_entered_day(value):
+    sps = _reader(issued=[value])
+
+    assert sps.date("issued") == date(2026, 12, 24)
+    assert sps.report.issues == []
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "2026-12-24?",
+        "2026-12-24n'importe quoi",
+        "2026-12-24T",
+        "2026-12-24TT10:00",
+        "2026-12-24T25:00:00",
+        "2026-12-24T10:00:00 environ",
+        "2026-12-24 10:00:00",
+        "2026-13-01",
+    ],
+)
+def test_date_is_checked_as_a_whole(value):
+    """#299 : le contrôle ne portait que sur les dix premiers caractères."""
+
+    sps = _reader(issued=[value])
+
+    assert sps.date("issued") is None
+    [warning] = sps.report.issues
+    assert warning.severity is Severity.WARNING
+    assert warning.message == f"date non ISO-8601 ignorée ({value!r})"
+
+
+def test_date_with_trailing_text_is_not_the_same_value_as_the_date():
+    sps = _reader(issued=["2026-12-24", "2026-12-24?"])
+
+    assert sps.date("issued") is None
+    [warning] = sps.report.issues
+    assert "toutes ignorées" in warning.message
