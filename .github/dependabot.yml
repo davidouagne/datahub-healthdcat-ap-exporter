@@ -32,8 +32,7 @@ updates:
       day: "monday"
     open-pull-requests-limit: 5
     commit-message:
-      prefix: "build"
-      include: "scope"
+      prefix: "ci"
     labels: ["dependencies", "github-actions"]
     assignees: ["davidouagne"]
     groups:

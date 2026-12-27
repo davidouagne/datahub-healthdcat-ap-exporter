@@ -42,14 +42,20 @@ Le titre de PR n'entre pas dans l'historique (merge par rebase, §1) : il n'est
 plus vérifié (contrôle `pr-title` / `amannn/action-semantic-pull-request`
 retiré le 2026-10-05).
 
-Config `commitlint` : `type-enum = [feat, fix, refactor, test, docs, chore, build, deps]`,
-`header-max-length: 72`, `subject-full-stop: never`, `type-empty` /
+Config `commitlint` : `type-enum = [build, chore, ci, deps, docs, feat, fix, perf,
+refactor, revert, style, test]`, `header-max-length: 100`, `subject-full-stop: never`, `type-empty` /
 `subject-empty: never`, scopes libres, pas de `subject-case`. Le contributeur
 nettoie l'historique de sa branche (rebase interactif) avant d'ouvrir la PR.
 
 `refactor` *ajouté le 2026-10-29* : un changement de structure sans effet
 observable ne se range ni sous `chore` (outillage, maintenance) ni sous `feat`/`fix`.
 Comme `chore`, il ne déclenche pas de release et n'apparaît pas dans le changelog.
+
+*Révisé le 2026-12-27* ([#312](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/312)) :
+`ci`, `perf`, `revert` et `style` ajoutés, ce qui donne les types de
+`config-conventional` plus `deps`, et les mêmes que les sections de changelog
+(ADR-0003 §2). L'en-tête passe de 72 à 100 caractères, la limite de
+`config-conventional`.
 
 ## 3. Signoff DCO
 
@@ -70,9 +76,9 @@ bots ou faits via l'UI GitHub sont déjà « Verified » par GitHub.
   commit `chore(main): release …` → passe le check `dco` sans exception.
 - **Dependabot** : ses commits portent déjà `Signed-off-by: dependabot[bot]` ;
   ses préfixes `commit-message` sont maintenus dans le `type-enum` : `deps: …`
-  (prod et transitives) et `build: …` (dev, GitHub Actions), *révisé le
-  2026-10-26* — auparavant `build(deps): …` partout. Aucun des deux ne déclenche
-  de release (ADR-0003 §2).
+  (prod et transitives), `build: …` (dev) et `ci: …` (GitHub Actions), *révisé
+  les 2026-10-26 et 2026-12-27* — auparavant `build(deps): …` partout. Aucun ne
+  déclenche de release (ADR-0003 §2).
 
 Aucun contournement `if:` : humains et robots passent par les deux mêmes checks
 (`dco`, `commitlint`).

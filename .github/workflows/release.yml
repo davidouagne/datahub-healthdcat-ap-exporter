@@ -28,6 +28,7 @@ concurrency:
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
@@ -95,6 +96,7 @@ jobs:
     # push d'une release taguée, OU rattrapage manuel sur un tag existant.
     if: ${{ needs.release-please.outputs.release_created == 'true' || inputs.publish_tag }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write # gh release upload
     env:
@@ -112,13 +114,29 @@ jobs:
       - name: Construire sdist + wheel
         run: uv build --no-sources
 
-      - name: Vérifier les artefacts
-        run: uvx twine check dist/*
+      # Un tag qui ne correspond pas à `[project].version` publierait une autre
+      # version que celle de la release.
+      - name: Vérifier que les artefacts correspondent au tag
+        run: |
+          version="${TAG#v}"
+          expected=$(printf '%s\n' \
+            "dh_healthdcat-$version-py3-none-any.whl" \
+            "dh_healthdcat-$version.tar.gz")
+          actual=$(cd dist && printf '%s\n' * | LC_ALL=C sort)
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::Artefacts inattendus pour le tag $TAG."
+            printf 'Attendu :\n%s\nConstruit :\n%s\n' "$expected" "$actual"
+            exit 1
+          fi
+
+      - name: Vérifier les métadonnées des artefacts
+        run: uvx twine check --strict dist/*
 
       - name: Attacher les artefacts à la GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" dist/*
+        # --clobber : un rattrapage (`publish_tag`) remplace les fichiers déjà attachés.
+        run: gh release upload "$TAG" dist/* --clobber
 
       - uses: actions/upload-artifact@v7
         with:
@@ -128,6 +146,7 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       id-token: write # OIDC Trusted Publishing — rien d'autre
     environment:
@@ -146,6 +165,7 @@ jobs:
   smoke:
     needs: [release-please, publish]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     continue-on-error: true # advisory : la release est déjà publiée et non annulable
     permissions: {}
     steps:
