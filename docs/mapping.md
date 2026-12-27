@@ -131,6 +131,18 @@ Trois cas ne sont pas des doubles sources : le titre et les descriptions saisis 
 l'interface priment sur ceux de l'ingestion ; un asset sans titre prend son nom technique ;
 une colonne sans description prend son titre.
 
+### Note — SP définie autrement sur le serveur (ADR-0008, #300)
+
+Le type et la cardinalité de chaque SP remplie sont comparés à `sp_definitions.yml`, sur le
+DataProduct et sur chaque asset lu. `string` et `rich_text` sont équivalents.
+
+- **Définition différente** : ERROR sur l'entité qui remplit la SP, une fois par SP, même si le
+  champ est facultatif. Le jeu est exclu ; ceux qui ne remplissent pas cette SP ne sont pas
+  touchés. Corriger la définition dans DataHub : `datahub properties upsert` seul peut être refusé,
+  car DataHub ne change pas le type d'une SP, et demande un numéro de `version` pour sa cardinalité
+  ([documentation](https://docs.datahub.com/docs/api/tutorials/structured-properties)).
+- **SP absente du serveur** (définition supprimée ou renommée) : WARNING, sans exclusion.
+
 ### Note — valeurs saisies (#242, #279)
 
 `reader/values.py` contrôle les valeurs lues dans DataHub.

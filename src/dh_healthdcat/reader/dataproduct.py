@@ -27,6 +27,7 @@ from dh_healthdcat.reader.graph import (
     parent_data_product,
 )
 from dh_healthdcat.reader.props import SpReader
+from dh_healthdcat.reader.server_definitions import check_server_definitions
 from dh_healthdcat.reader.values import absolute_iri_or_warn, text_or_none
 
 
@@ -58,31 +59,6 @@ def _read_parent_iri(dp: DataProductProperties, base_uri: str, report: IssueRepo
         "dct:relation", field, f"URN de DataProduct attendu, parent ignoré ({parent_urn!r})"
     )
     return None
-
-
-def _warn_undeclared_properties(
-    ctx: ReadContext, entity: SemitypedEntity, report: IssueReport
-) -> None:
-    """Signale toute structured property assignée sur l'entité mais absente du
-    référentiel (`ctx.property_definitions`, chargé une fois via
-    `StructuredProperties.list()` — P0-2). Un cas typique : une définition
-    renommée ou supprimée dans DataHub, mais dont la valeur reste sur d'anciens
-    DataProducts — un signe de dérive qu'on veut voir, pas laisser filer en
-    silence."""
-
-    aspect = entity.get("structuredProperties")
-    if aspect is None:
-        return
-    known = ctx.property_definitions
-    for assignment in aspect.properties:
-        qualified_name = urns.structured_property_name(assignment.propertyUrn)
-        if qualified_name not in known:
-            report.warn(
-                "(référentiel)",
-                qualified_name,
-                "propriété structurée assignée mais absente du référentiel "
-                "DataHub (définition supprimée ou renommée ?)",
-            )
 
 
 def _read_coding(sps: SpReader) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -253,7 +229,7 @@ def read_data_product(
     description = text_or_none(dp.description) or ""
     report = IssueReport(title, dataproduct_urn, [])
     sps = SpReader(entity, report)
-    _warn_undeclared_properties(ctx, entity, report)
+    check_server_definitions(ctx, entity, report)
 
     keywords = _read_keywords(entity)
     landing_page = absolute_iri_or_warn(

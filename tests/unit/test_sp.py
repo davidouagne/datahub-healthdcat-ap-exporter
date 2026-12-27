@@ -55,7 +55,7 @@ def _context_with_definitions(*names: str):
                 qualified_name=name,
                 urn=f"urn:li:structuredProperty:{name}",
                 value_type="urn:li:dataType:datahub.string",
-                cardinality="SINGLE",
+                cardinality="MULTIPLE",  # comme healthTheme
             )
             for name in names
         }
