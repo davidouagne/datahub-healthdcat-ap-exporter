@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.8.0...v0.8.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* trier les DataProducts trouvés par la recherche ([8872d78](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/8872d7823b3d525a8c747b7afb7c245755292f2b)), refs [#305](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/305)
+
 ## [0.8.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 
