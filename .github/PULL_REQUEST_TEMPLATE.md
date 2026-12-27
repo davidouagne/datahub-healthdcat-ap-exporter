@@ -1,6 +1,6 @@
 <!--
 Merge par rebase : chaque commit de la branche atterrit tel quel sur `main` et
-nourrit le changelog. Le titre de PR n'entre pas dans l'historique.
+est lu par release-please. Le titre de PR n'entre pas dans l'historique.
 -->
 
 ## Résumé

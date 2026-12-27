@@ -35,7 +35,7 @@ Alternatives écartées :
 
 ## 2. Conventional Commits vérifiés par commit
 
-Puisque chaque commit fusionné nourrit le changelog, **chaque commit** d'une PR
+Puisque release-please lit chaque commit fusionné, **chaque commit** d'une PR
 doit être un Conventional Commit valide. Vérifié en CI par `commitlint`
 (`wagoid/commitlint-github-action`) sur `git rev-list --no-merges BASE..HEAD`.
 Le titre de PR n'entre pas dans l'historique (merge par rebase, §1) : il n'est
@@ -71,7 +71,8 @@ bots ou faits via l'UI GitHub sont déjà « Verified » par GitHub.
 - **Dependabot** : ses commits portent déjà `Signed-off-by: dependabot[bot]` ;
   ses préfixes `commit-message` sont maintenus dans le `type-enum` : `deps: …`
   (prod et transitives) et `build: …` (dev, GitHub Actions), *révisé le
-  2026-10-26* — auparavant `build(deps): …` partout, voir ADR-0003 §2.
+  2026-10-26* — auparavant `build(deps): …` partout. Aucun des deux ne déclenche
+  de release (ADR-0003 §2).
 
 Aucun contournement `if:` : humains et robots passent par les deux mêmes checks
 (`dco`, `commitlint`).
