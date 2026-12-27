@@ -128,28 +128,39 @@ auto-merge ») étaient déjà alignés. Contenu des jobs inchangé.
 ## 2. Versioning et changelog : release-please
 
 Mode **manifeste** (`release-please-config.json` +
-`.release-please-manifest.json`), paquet racine `"."`, `release-type: python`,
+`.release-please-manifest.json`), paquet racine `"."`, `release-type: simple`
+*(`python` jusqu'au 2026-12-27)*,
 `package-name: "dh-healthdcat"`, action `googleapis/release-please-action@v4`.
 
-- `[project].version` de `pyproject.toml` reste **statique**, bumpé nativement
-  (PEP 621). Pas de `__version__` dans le code ; pas de `extra-files`.
-- `uv.lock` porte aussi la version du paquet racine (`[[package]]
-  name = "dh-healthdcat"`), que release-please ne bumpe pas → décalage
-  systématique à chaque release. Recalé par un step du job `release-please`
-  (`uv lock` + commit `chore(main)` signé DCO sur la branche de la PR de
-  release) plutôt que par un `extra-files` TOML fragile sur un fichier généré.
+- *Révisé le 2026-12-27* ([#314](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/314)) :
+  la version vient du **tag Git**, lue à la construction par `hatch-vcs`
+  (`dynamic = ["version"]`). Elle n'est plus écrite dans `pyproject.toml` ni dans
+  `uv.lock`, que release-please ne savait pas mettre à jour : l'étape qui
+  recalait `uv.lock` sur chaque PR de release disparaît. release-please ne
+  modifie plus que `CHANGELOG.md` et son manifeste, d'où il tire la dernière
+  version ; il pose le tag au merge de la PR.
+  - Sur le tag, la version est exactement celle du tag. Ailleurs, c'est une
+    version de développement (`0.8.1.dev15+g…`), jamais publiée : `release.yml`
+    refuse des artefacts qui ne portent pas la version du tag.
+  - Un job qui construit ou installe le paquet récupère tout l'historique et les
+    tags (`fetch-depth: 0`), sinon la version calculée est fausse.
+  - `fallback-version = "0.0.0"` sert hors dépôt Git, ou de base quand aucun tag
+    n'est accessible (`0.0.1.dev…`). Dependabot recalcule
+    `uv.lock` dans un dossier sans Git et construit pour cela les métadonnées du
+    paquet : sans repli, `hatch-vcs` échoue et les PR `uv` s'arrêtent.
+  - Pas de `__version__` dans le code.
 - `bootstrap-sha` figé au HEAD d'adoption → aucun changelog rétroactif.
 - Pré-1.0 : `bump-minor-pre-major: true` (un breaking bumpe le minor, pas
   `1.0.0`), `bump-patch-for-minor-pre-major: false`. Passage à `1.0.0` =
   pied de commit `Release-As: 1.0.0`.
 - Sections de changelog : clé `changelog-sections`, qui remplace en entier le
-  défaut de la stratégie `python`. Visibles : `feat`, `fix`, `perf`, `revert`.
+  défaut de la stratégie. Visibles : `feat`, `fix`, `perf`, `revert`.
   Masqués : `docs`, `deps`, `build`, `ci`, `chore`, `refactor`, `style`, `test`.
   Ce sont exactement les types qu'accepte `commitlint` (ADR-0002 §2).
 - *Révisé le 2026-12-27* ([#311](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/311)) :
   une release ne sort que si le paquet publié change pour ses utilisateurs.
   release-please propose une release dès qu'un commit a une section visible, et
-  le défaut `python` montre `docs` et `deps` : 12 des 23 releases publiées
+  le défaut `python` d'alors montrait `docs` et `deps` : 12 des 23 releases publiées
   jusqu'à la 0.8.0 ne contenaient que de la documentation ou des dépendances.
   Remplace la révision du 2026-10-26, qui faisait de `deps` un type déclenchant
   une release patch pour dater la version de DataHub testée. Cette version se
@@ -191,7 +202,7 @@ Quatre jobs enchaînés, `build` → `publish` → `smoke` gardés par
   run automatique a échoué *après* le tag (job `release-please` rouge). Sans
   ce filet, une version tagguée mais non publiée n'a aucun chemin de reprise
   (`release_created` n'est vrai qu'au run qui crée la release).
-- `build` (`contents: write`) : checkout du tag (`ref: tag_name`,
+- `build` (`contents: write`) : checkout du tag (`ref: tag_name`, `fetch-depth: 0`,
   `persist-credentials: false`), `uv build --no-sources`, contrôle que les
   artefacts correspondent au tag, `uvx twine check --strict`,
   `gh release upload --clobber` des artefacts sur la Release créée par

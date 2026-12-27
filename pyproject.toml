@@ -1,6 +1,7 @@
 [project]
 name = "dh-healthdcat"
-version = "0.8.0"
+# Version lue dans le tag Git par hatch-vcs (ADR-0003 §2).
+dynamic = ["version"]
 description = "Exporteur DataHub -> HealthDCAT-AP (fichier Turtle et API du catalogue HDH)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -30,7 +31,7 @@ dependencies = [
 dh-healthdcat = "dh_healthdcat.cli:app"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [dependency-groups]
@@ -43,6 +44,12 @@ dev = [
     "pip-audit>=2.10,<3.0",
     "types-PyYAML>=6.0",
 ]
+
+[tool.hatch.version]
+source = "vcs"
+# Sans Git ni tag accessible : Dependabot recalcule `uv.lock` dans un dossier sans
+# Git, où hatch-vcs échouerait. Jamais publié : release.yml compare au tag.
+fallback-version = "0.0.0"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/dh_healthdcat"]

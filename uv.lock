@@ -899,7 +899,6 @@ wheels = [
 
 [[package]]
 name = "dh-healthdcat"
-version = "0.8.0"
 source = { editable = "." }
 dependencies = [
     { name = "acryl-datahub" },

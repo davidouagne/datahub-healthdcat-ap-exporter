@@ -25,6 +25,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags compris : version lue par hatch-vcs
 
       - name: Installer uv
         uses: astral-sh/setup-uv@v7
