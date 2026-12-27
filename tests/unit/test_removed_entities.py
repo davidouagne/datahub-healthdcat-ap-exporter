@@ -117,3 +117,18 @@ def test_removed_parent_is_not_cited_and_the_dataset_is_exported(removed):
     else:
         assert relations == [f"{BASE_URI}/dataset/parent"]
         assert issues == []
+
+
+def test_parent_that_no_longer_exists_is_not_cited():
+    """Effacé définitivement : DataHub répond, mais sans aucune propriété."""
+
+    ctx = build_context()
+    ctx.graph.data_product().set_parent(PARENT_URN)
+
+    [outcome] = _prepare(ctx)
+
+    assert isinstance(outcome, Prepared)
+    assert list(outcome.graph.objects(None, DCT.relation)) == []
+    [issue] = [i for i in outcome.issues if "parentDataProduct" in i.datahub_field]
+    assert (issue.severity, issue.dataset_urn) == (Severity.WARNING, DATAPRODUCT_URN)
+    assert "introuvable" in issue.message

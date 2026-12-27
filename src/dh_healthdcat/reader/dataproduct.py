@@ -43,7 +43,7 @@ def _read_parent_iri(
     ctx: ReadContext, dp: DataProductProperties, base_uri: str, report: IssueReport
 ) -> str | None:
     """IRI stable du parent direct (ADR-0006), tirée de son seul id. Du parent, on ne lit
-    que s'il est supprimé : l'enfant ne doit pas citer un jeu qui n'est plus publié.
+    que s'il existe encore : l'enfant ne doit pas citer un jeu qui n'est plus publié.
 
     Une valeur qui n'est pas un URN de DataProduct est ignorée avec un WARNING : elle
     donnerait une IRI fausse. De même pour un id inutilisable en IRI, qui ferait exclure
@@ -64,10 +64,17 @@ def _read_parent_iri(
         rdf_property="dct:relation",
         datahub_field=field,
     )
-    if iri is not None and is_removed(ctx.get_entity(parent_urn)):
-        report.warn("dct:relation", field, f"parent supprimé dans DataHub, ignoré ({parent_urn!r})")
+    if iri is None:
         return None
-    return iri
+    parent = ctx.get_entity(parent_urn)
+    if is_removed(parent):
+        reason = "supprimé dans DataHub"
+    elif parent.get("dataProductProperties") is None:  # DataHub répond même s'il n'existe plus
+        reason = "introuvable dans DataHub"
+    else:
+        return iri
+    report.warn("dct:relation", field, f"parent {reason}, ignoré ({parent_urn!r})")
+    return None
 
 
 def _read_coding(sps: SpReader) -> tuple[tuple[str, ...], tuple[str, ...]]:
