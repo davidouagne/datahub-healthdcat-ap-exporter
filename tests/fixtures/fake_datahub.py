@@ -206,6 +206,7 @@ def _entities() -> dict[str, dict[str, Any]]:
                             "healthdcatap.accessUrl",
                             "https://s3.aphp.fr/sharing-layer/Patient.ndjson",
                         ),
+                        _sp("healthdcatap.distributionFormat", "JSON"),
                         _sp("healthdcatap.distributionStatus", "COMPLETED"),
                     ]
                 ),
@@ -224,7 +225,8 @@ def _entities() -> dict[str, dict[str, Any]]:
                         _sp(
                             "healthdcatap.accessUrl",
                             "https://s3.aphp.fr/sharing-layer/Patient_sample.ndjson",
-                        )
+                        ),
+                        _sp("healthdcatap.distributionFormat", "JSON"),
                     ]
                 ),
             ),
@@ -490,11 +492,6 @@ class FakeGraph:
         """Taille en octets du profil de l'asset."""
 
         self._profiles[urn] = _profile(size)
-
-    def add_glossary_term(self, urn: str, label: str) -> None:
-        self._entities[urn] = _entity(
-            dh.GlossaryTermInfoClass(definition="", termSource="INTERNAL", name=label)
-        )
 
     def get_entity_semityped(self, urn: str, aspects: list[str] | None = None) -> dict:
         """Comme DataHub, ne renvoie que les aspects demandés : un aspect lu

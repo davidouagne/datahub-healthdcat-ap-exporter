@@ -12,7 +12,7 @@ import pytest
 from rdflib import XSD, Literal, URIRef
 
 from dh_healthdcat.mapping.dataset import map_dataset
-from dh_healthdcat.mapping.namespaces import ADMS, DCAT, DCT, FOAF, HEALTHDCATAP
+from dh_healthdcat.mapping.namespaces import DCAT, DCT, FOAF, HEALTHDCATAP
 from dh_healthdcat.model import Severity, has_errors
 from dh_healthdcat.reader.dataproduct import read_data_product
 from dh_healthdcat.validate.shacl import validate_graph
@@ -176,30 +176,6 @@ def test_distribution_status_is_resolved_to_publications_office_uri():
     )
 
 
-@pytest.mark.parametrize(
-    ("deprecated", "entered", "expected"),
-    [
-        pytest.param(True, ["COMPLETED"], "WITHDRAWN", id="déprécié, statut saisi"),
-        pytest.param(True, [], "WITHDRAWN", id="déprécié, sans statut"),
-        pytest.param(False, ["COMPLETED"], "COMPLETED", id="dépréciation annulée"),
-    ],
-)
-def test_deprecation_overrides_the_entered_distribution_status(deprecated, entered, expected):
-    """#291 : la dépréciation DataHub l'emporte sur `distributionStatus`."""
-
-    ctx = build_context()
-    asset = ctx.graph.asset()
-    asset.set_sp("distributionStatus", *entered)
-    asset.set_deprecated(deprecated)
-
-    graph = map_dataset(read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)).graph
-
-    [distribution] = graph.objects(None, DCAT.distribution)
-    assert list(graph.objects(distribution, ADMS.status)) == [
-        URIRef(f"http://publications.europa.eu/resource/authority/distribution-status/{expected}")
-    ]
-
-
 def test_type_coercion_warns_but_does_not_fail():
     ctx = build_context()
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
@@ -240,16 +216,6 @@ def test_undeclared_structured_property_is_flagged():
         "propriété structurée assignée mais absente du référentiel DataHub "
         "(définition supprimée ou renommée ?)"
     )
-
-
-def test_ndjson_format_falls_back_to_json_with_warning():
-    ctx = build_context()
-    dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
-
-    fallback_warnings = [
-        i for i in dataset.reading_issues if "NDJSON" in i.message.upper() or ".ndjson" in i.message
-    ]
-    assert fallback_warnings, "attendu un avertissement sur l'absence de code FileType NDJSON"
 
 
 def test_byte_size_read_from_dataset_profile_yields_full_conformance():
@@ -310,15 +276,14 @@ def test_asset_title_edited_in_datahub_wins(urn, technical_name, edited, ingeste
     ctx = build_context()
     ctx.graph.asset(urn).set_title(ingested)
     ctx.graph.asset(urn).set_edited_title(edited)
+    ctx.graph.asset(urn).set_sp("downloadUrl", "www.x.fr")
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
     [asset] = [d for d in (*dataset.distributions, *dataset.samples) if d.source_urn == urn]
     title = expected or technical_name
     assert asset.title == title
-    # Le format vient du nom technique, et l'anomalie de repli cite l'asset par son titre.
-    assert asset.format_uri is not None
-    assert asset.format_uri.endswith("/JSON")
+    # L'anomalie cite l'asset par son titre.
     [issue] = [i for i in dataset.reading_issues if i.dataset_urn == urn]
     assert issue.asset == title
 
@@ -401,18 +366,6 @@ def test_no_documentation_emits_nothing():
 
     assert dataset.landing_page is None
     assert dataset.pages == ()
-
-
-def test_glossary_term_label_becomes_a_keyword():
-    ctx = build_context()
-    term_urn = "urn:li:glossaryTerm:sejour"
-    ctx.graph.add_glossary_term(term_urn, "Séjour hospitalier")
-    ctx.graph.data_product().set_glossary_terms(term_urn)
-
-    dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
-
-    assert "Séjour hospitalier" in dataset.keywords
-    assert ctx.graph.requested_aspects[term_urn] == ["glossaryTermInfo"]
 
 
 def test_tags_become_keywords_except_the_sample_tag():

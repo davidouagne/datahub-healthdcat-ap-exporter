@@ -1,5 +1,5 @@
-"""Format d'un asset déduit de son nom, ou inconnu (#251) : sans format reconnu,
-`dct:format` est absent et le jeu reste exporté."""
+"""Format d'un asset absent ou inconnu (#251) : `dct:format` est absent et le jeu
+reste exporté."""
 
 from __future__ import annotations
 
@@ -21,14 +21,13 @@ from tests.fixtures.fake_datahub import (
 )
 
 TABLE_URN = "urn:li:dataset:(urn:li:dataPlatform:postgres,db.public.patient,PROD)"
-FILE_URN = "urn:li:dataset:(urn:li:dataPlatform:s3,patient.{},PROD)"
 
 
-def _prepare(asset_urn: str, *, declared: str | None = None, new_urn: str = TABLE_URN):
-    """Remplace un asset du jeu, par défaut par une table au nom sans extension."""
+def _prepare(asset_urn: str, *, declared: str | None = None):
+    """Remplace un asset du jeu par une table, au format déclaré ou absent."""
 
     ctx = build_context()
-    asset = ctx.graph.rename_asset(asset_urn, new_urn)
+    asset = ctx.graph.rename_asset(asset_urn, TABLE_URN)
     asset.set_sp("distributionFormat", *([declared] if declared else []))
     [outcome] = prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI)
     return outcome
@@ -69,19 +68,6 @@ def test_other_is_ignored_with_a_warning(asset_urn):
     [warning] = [i for i in outcome.issues if 'valeur "Other" absente' in i.message]
     assert warning.dataset_urn == TABLE_URN
     assert warning.asset  # le steward doit savoir quel asset corriger
-
-
-@pytest.mark.parametrize(("extension", "warned"), [("json", False), ("ndjson", True)])
-def test_only_ndjson_is_reported_as_replaced_by_json(extension, warned):
-    urn = FILE_URN.format(extension)
-    outcome = _prepare(ASSET_URN, new_urn=urn)
-
-    [distribution] = outcome.graph.objects(None, DCAT.distribution)
-    assert outcome.graph.value(distribution, DCT["format"]) == URIRef(
-        "http://publications.europa.eu/resource/authority/file-type/JSON"
-    )
-    messages = [i.message for i in outcome.issues if i.dataset_urn == urn]
-    assert any("ndjson" in message for message in messages) is warned
 
 
 def test_declared_format_of_a_table_is_exported():

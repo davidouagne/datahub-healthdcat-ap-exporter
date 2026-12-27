@@ -107,7 +107,7 @@ def _add_classification(
     for kw in dataset.keywords:
         graph.add((uri, DCAT.keyword, Literal(kw)))
     if not dataset.keywords:
-        report.missing("dcat:keyword", "globalTags / glossaryTerms (DataProduct)")
+        report.missing("dcat:keyword", "globalTags (DataProduct)")
 
     for theme in dataset.theme:
         graph.add((uri, DCAT.theme, URIRef(theme)))

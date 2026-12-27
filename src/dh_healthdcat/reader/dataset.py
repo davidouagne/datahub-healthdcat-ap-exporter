@@ -7,7 +7,6 @@ le tag `dcat:sample` (globalTags) — voir `docs/mapping.md`,
 
 from __future__ import annotations
 
-from dh_healthdcat.mapping import vocabularies as v
 from dh_healthdcat.model import Column, Distribution, IssueReport, Table
 from dh_healthdcat.reader import urns
 from dh_healthdcat.reader.graph import (
@@ -19,7 +18,6 @@ from dh_healthdcat.reader.graph import (
 )
 from dh_healthdcat.reader.props import SpReader
 from dh_healthdcat.reader.values import (
-    absolute_iri_or_warn,
     count_or_warn,
     datetime_or_warn,
     text_or_none,
@@ -32,24 +30,6 @@ def is_sample_asset(ctx: ReadContext, dataset_urn: str) -> bool:
     if tags is None:
         return False
     return any(urns.is_sample_tag(t.tag) for t in tags.tags)
-
-
-def _infer_format_code(dataset_name: str) -> str | None:
-    """Dérive un code FileType à partir de l'extension du nom d'asset quand
-    la SP `distributionFormat` n'est pas renseignée. None si elle n'est pas connue,
-    par exemple pour une table : le vocabulaire européen n'a pas de code « autre » (#251)."""
-
-    lowered = dataset_name.lower()
-    for suffix, code in (
-        (".ndjson", v.FILE_TYPE_NDJSON_FALLBACK),  # NDJSON absent du vocabulaire
-        (".json", "JSON"),
-        (".csv", "CSV"),
-        (".parquet", "PARQUET"),
-        (".xml", "XML"),
-    ):
-        if lowered.endswith(suffix):
-            return code
-    return None
 
 
 def _edited_descriptions(entity: SemitypedEntity) -> dict[str, str | None]:
@@ -83,20 +63,11 @@ def read_distribution(
     dp = entity.get("datasetProperties")
     editable = entity.get("editableDatasetProperties")
     schema = entity.get("schemaMetadata")
-    deprecation = entity.get("deprecation")
 
-    # Le nom technique (segment "nom.qualifie" de l'URN, ex. "Patient.ndjson")
-    # porte l'extension de fichier ; le displayName humain ("Patient (test...)")
-    # ne l'a généralement pas. Les deux sont distincts : ne jamais inférer le
-    # format depuis `title`, toujours depuis `technical_name` — bug réel
-    # trouvé en testant contre une instance DataHub réelle, où `dp.name` était
-    # un displayName sans extension et faisait systématiquement échouer la
-    # détection de .ndjson/.csv/etc.
-    technical_name = urns.dataset_name(dataset_urn)
     title = (
         (text_or_none(editable.name) if editable else None)
         or (text_or_none(dp.name) if dp else None)
-        or technical_name
+        or urns.dataset_name(dataset_urn)  # nom technique
     )
     report = dataset_report.about(dataset_urn, title)
     sps = SpReader(entity, report)
@@ -104,35 +75,13 @@ def read_distribution(
         text_or_none(dp.description) if dp else None
     )
 
+    # Une seule source par information (ADR-0008) : une SP vide ou invalide laisse le
+    # champ absent, et mapping/distribution.py le signale s'il est exigé ou recommandé.
     access_url = sps.iri("accessUrl")
-    if not access_url and dp:
-        access_url = absolute_iri_or_warn(
-            dp.externalUrl,
-            report,
-            rdf_property="dcat:accessURL",
-            datahub_field="datasetProperties.externalUrl",
-        )
     download_url = sps.iri("downloadUrl")
 
-    format_code = sps.text("distributionFormat")
-    if not format_code:
-        format_code = _infer_format_code(technical_name)
-        if technical_name.lower().endswith(".ndjson"):
-            sps.warn(
-                "distributionFormat",
-                '".ndjson" absent du vocabulaire FileType du HDH — repli '
-                f'sur "{v.FILE_TYPE_NDJSON_FALLBACK}"',
-            )
-    # Un code FileType invalide ne doit pas faire planter tout l'export (P0-6).
-    # Sans format, mapping/distribution.py signale l'absence de dct:format, pour
-    # une dcat:distribution seulement.
-    format_uri = sps.resolve("distributionFormat", format_code)
-
-    # adms:status — le SP explicite fixe le statut ; une dépréciation DataHub
-    # écrase en WITHDRAWN (un asset déprécié n'est pas COMPLETED).
+    format_uri = sps.uri("distributionFormat")
     status_uri = sps.uri("distributionStatus")
-    if deprecation is not None and deprecation.deprecated:
-        status_uri = v.DISTRIBUTION_STATUS.resolve("WITHDRAWN")
 
     table = None
     if schema is not None and schema.fields:

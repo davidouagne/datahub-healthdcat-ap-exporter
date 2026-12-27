@@ -32,7 +32,7 @@ class PeriodOfTime:
 class ContactPoint:
     """dcat:contactPoint — vcard:Kind."""
 
-    name: str
+    name: str | None = None
     email: str | None = None  # sans le préfixe "mailto:"
     url: str | None = None
 

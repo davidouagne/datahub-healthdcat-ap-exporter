@@ -62,7 +62,7 @@ def test_blank_provenance_is_not_exported():
     assert outcome.dataset.provenance is None
 
 
-def test_blank_asset_texts_fall_back_like_missing_ones():
+def test_blank_asset_texts_count_as_missing():
     ctx = build_context()
     asset = ctx.graph.asset()
     asset.set_title(" ")
@@ -74,8 +74,7 @@ def test_blank_asset_texts_fall_back_like_missing_ones():
     [distribution] = outcome.dataset.distributions
     assert distribution.title == "sharing_layer_Patient.ndjson"
     assert distribution.description == "Ressources FHIR"
-    assert distribution.format_uri is not None
-    assert distribution.format_uri.endswith("/JSON")
+    assert distribution.format_uri is None
 
 
 def test_invalid_timestamp_is_ignored_and_the_batch_goes_on():
@@ -119,13 +118,3 @@ def test_negative_size_is_ignored_with_a_warning():
     assert _about(outcome, "datasetProfile.sizeInBytes") == [
         (Severity.WARNING, "entier positif ou nul attendu, valeur ignorée (-5)")
     ]
-
-
-def test_blank_glossary_label_falls_back_to_the_term_id():
-    ctx = build_context()
-    ctx.graph.add_glossary_term("urn:li:glossaryTerm:sejour", "  ")
-    ctx.graph.data_product().set_glossary_terms("urn:li:glossaryTerm:sejour")
-
-    [outcome] = _prepare(ctx)
-
-    assert "sejour" in outcome.dataset.keywords

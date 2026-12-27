@@ -128,12 +128,6 @@ DISTRIBUTION_STATUS = _load("DistributionStatus")
 # minima. On l'expose en constante plutôt qu'en vocabulaire à un seul code.
 DATA_THEME_HEALTH = "http://publications.europa.eu/resource/authority/data-theme/HEAL"
 
-# NDJSON n'existe pas dans le vocabulaire FileType du HDH (vérifié : absent des
-# ~200 codes). C'est le format de sortie de la sharing-layer AP-HP
-# (`sharing_layer_Patient.ndjson`). Faute de code dédié, on retombe sur JSON
-# avec un avertissement — voir reader/dataset.py.
-FILE_TYPE_NDJSON_FALLBACK = "JSON"
-
 
 def resolve_or_warn(
     vocab: Vocabulary,

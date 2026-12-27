@@ -77,17 +77,12 @@ def test_asset_warning_cites_the_rdf_property_and_names_the_asset(name, value, s
     assert message.startswith(f"avertissement: {ASSET} : {start}")
 
 
-def test_invalid_external_url_names_the_asset():
+def test_same_error_on_two_assets_gives_two_different_messages():
     def change(graph) -> None:
-        graph.asset(ASSET_URN).set_sp("accessUrl")
-        graph.asset(ASSET_URN).set_external_url("www.x.fr")
+        for urn in (ASSET_URN, SAMPLE_URN):
+            graph.asset(urn).set_sp("downloadUrl", "www.x.fr")
 
-    [message] = _about("datasetProperties.externalUrl", _messages(change))
-    assert message.startswith(f"avertissement: {ASSET} : dcat:accessURL IRI absolue attendue")
-
-
-def test_two_ndjson_assets_give_two_different_messages():
-    messages = [m for m in _messages(lambda graph: None) if '".ndjson" absent' in m]
+    messages = _about("healthdcatap.downloadUrl", _messages(change))
 
     assert [m.split(" : ")[0] for m in messages] == [
         f"avertissement: {ASSET}",

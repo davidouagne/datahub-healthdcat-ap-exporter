@@ -139,22 +139,13 @@ def _read_pages(entity: SemitypedEntity, report: IssueReport) -> tuple[str, ...]
     return tuple(pages)
 
 
-def _read_keywords(ctx: ReadContext, entity: SemitypedEntity) -> list[str]:
-    """Mots-clés : tags « porteurs de sens » (hors dcat:sample) + libellés des
-    glossary terms (ou leur id local à défaut de glossaryTermInfo.name)."""
+def _read_keywords(entity: SemitypedEntity) -> list[str]:
+    """Mots-clés : tags « porteurs de sens », hors dcat:sample."""
 
-    keywords: list[str] = []
     tags = entity.get("globalTags")
-    if tags:
-        keywords += [urns.last_segment(t.tag) for t in tags.tags if not urns.is_sample_tag(t.tag)]
-    glossary = entity.get("glossaryTerms")
-    if glossary:
-        for term in glossary.terms:
-            term_entity = ctx.get_entity(term.urn)
-            info = term_entity.get("glossaryTermInfo")
-            label = text_or_none(info.name) if info else None
-            keywords.append(label or urns.last_segment(term.urn))
-    return keywords
+    if not tags:
+        return []
+    return [urns.last_segment(t.tag) for t in tags.tags if not urns.is_sample_tag(t.tag)]
 
 
 def _read_spatial(sps: SpReader) -> tuple[str, ...]:
@@ -265,7 +256,7 @@ def read_data_product(
     sps = SpReader(entity, report)
     _warn_undeclared_properties(ctx, entity, report)
 
-    keywords = _read_keywords(ctx, entity)
+    keywords = _read_keywords(entity)
     landing_page = absolute_iri_or_warn(
         dp.externalUrl,
         report,

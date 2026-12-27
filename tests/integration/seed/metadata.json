@@ -285,6 +285,14 @@
                 "string": "https://s3.example.org/dhhc-verify/Patient_sample.ndjson"
               }
             ]
+          },
+          {
+            "propertyUrn": "urn:li:structuredProperty:healthdcatap.distributionFormat",
+            "values": [
+              {
+                "string": "JSON"
+              }
+            ]
           }
         ]
       }
