@@ -159,6 +159,16 @@ Mode **manifeste** (`release-please-config.json` +
 - Pré-1.0 : `bump-minor-pre-major: true` (un breaking bumpe le minor, pas
   `1.0.0`), `bump-patch-for-minor-pre-major: false`. Passage à `1.0.0` =
   pied de commit `Release-As: 1.0.0`.
+- *Précisé le 2026-12-27* ([#223](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/223)) :
+  la 1.0.0 attend une validation avec l'**API d'ingestion documentée de la PDS**
+  (ex-HDH), que celle-ci prévoit d'ouvrir après la Release 9 de HealthDCAT-AP.
+  - Condition : de vrais jeux sont envoyés par cette API, puis relus par
+    `verify-hdh` (#309) sans perte inconnue. Ni un Catalogue local ni la
+    préproduction actuelle n'en tiennent lieu.
+  - Raison : une 1.0.0 promet une interface stable, alors que `push-hdh` utilise
+    une API non documentée, repérée dans le code publié du Catalogue.
+  - C'est une condition de release, pas de conformité : le validateur européen
+    reste l'arbitre (ADR-0007 § 5).
 - Sections de changelog : clé `changelog-sections`, qui remplace en entier le
   défaut de la stratégie. Visibles : `feat`, `fix`, `perf`, `revert`.
   Masqués : `docs`, `deps`, `build`, `ci`, `chore`, `refactor`, `style`, `test`.
