@@ -44,15 +44,18 @@ def _read_base_agent(sps: SpReader, *, prefix: str) -> Agent | None:
 
 
 def read_publisher(sps: SpReader) -> Agent | None:
-    """dct:publisher → :HealthPublisherAgent_Shape (publisherType et publisherNote en plus)."""
+    """dct:publisher → :HealthPublisherAgent_Shape. Lu aussi quand seuls `publisherType` ou
+    `publisherNote` sont remplis : le mapping l'omet, en citant ce qui est perdu (#302)."""
 
     agent = _read_base_agent(sps, prefix="publisher")
-    if agent is None:
+    publisher_type = sps.uri("publisherType")
+    publisher_note = sps.text("publisherNote")
+    if agent is None and not (publisher_type or publisher_note):
         return None
     return replace(
-        agent,
-        publisher_type=sps.uri("publisherType"),
-        publisher_note=sps.text("publisherNote"),
+        agent or Agent(name="", homepage="", mbox=""),
+        publisher_type=publisher_type,
+        publisher_note=publisher_note,
     )
 
 

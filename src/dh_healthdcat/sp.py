@@ -24,6 +24,14 @@ def qualified(local_name: str) -> str:
     return SP_PREFIX + local_name
 
 
+def local_name(qualified_name: str) -> str | None:
+    """Inverse de `qualified()` ; None pour une SP d'un autre préfixe."""
+
+    if not qualified_name.startswith(SP_PREFIX):
+        return None
+    return qualified_name.removeprefix(SP_PREFIX)
+
+
 def legacy_prefix_error(qualified_names: Iterable[str]) -> str | None:
     """Message d'arrêt si l'instance ne définit que des SP à l'ancien préfixe,
     None sinon (au moins une SP au préfixe courant, ou aucune des deux)."""

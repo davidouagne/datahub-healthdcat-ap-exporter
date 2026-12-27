@@ -7,8 +7,11 @@ le tag `dcat:sample` (globalTags) — voir `docs/mapping.md`,
 
 from __future__ import annotations
 
+from collections.abc import Container
+
 from dh_healthdcat.model import Column, Distribution, IssueReport, Table
 from dh_healthdcat.reader import urns
+from dh_healthdcat.reader.assigned_properties import check_assigned_properties
 from dh_healthdcat.reader.graph import (
     ReadContext,
     SchemaField,
@@ -17,7 +20,6 @@ from dh_healthdcat.reader.graph import (
     readable_field_path,
 )
 from dh_healthdcat.reader.props import SpReader
-from dh_healthdcat.reader.server_definitions import check_server_definitions
 from dh_healthdcat.reader.values import (
     count_or_warn,
     datetime_or_warn,
@@ -33,15 +35,54 @@ def is_sample_asset(ctx: ReadContext, dataset_urn: str) -> bool:
     return any(urns.is_sample_tag(t.tag) for t in tags.tags)
 
 
-def _edited_descriptions(entity: SemitypedEntity) -> dict[str, str | None]:
+def _edited_descriptions(
+    entity: SemitypedEntity, paths: Container[str], report: IssueReport
+) -> dict[str, str | None]:
     """Descriptions de colonnes saisies dans l'interface DataHub, par `fieldPath`
-    exact et première entrée retenue, comme l'interface elle-même (#241)."""
+    exact et première entrée retenue, comme l'interface elle-même (#241). Celles qui ne
+    servent pas, dont celles d'une colonne absente du schéma, donnent un WARNING (#302)."""
 
     editable = entity.get("editableSchemaMetadata")
     descriptions: dict[str, str | None] = {}
+    unused: list[str] = []
     for info in editable.editableSchemaFieldInfo if editable else []:
-        descriptions.setdefault(info.fieldPath, text_or_none(info.description))
+        description = text_or_none(info.description)
+        if info.fieldPath in paths and info.fieldPath not in descriptions:
+            descriptions[info.fieldPath] = description
+        elif description and description != descriptions.get(info.fieldPath):
+            unused.append(f"{info.fieldPath!r} : {description!r}")
+    if unused:
+        report.warn(
+            "csvw:column",
+            "editableSchemaMetadata.editableSchemaFieldInfo[]",
+            f"colonne absente du schéma ou décrite deux fois, description ignorée "
+            f"({', '.join(unused)})",
+        )
     return descriptions
+
+
+def _read_table(entity: SemitypedEntity, title: str, report: IssueReport) -> Table | None:
+    """csvw:Table, ou None si l'asset n'a aucune colonne. Deux colonnes de même `fieldPath`
+    donneraient un seul nœud qui les mélange : la première est gardée, avec un WARNING."""
+
+    schema = entity.get("schemaMetadata")
+    fields: dict[str, SchemaField] = {}
+    repeated: list[str] = []
+    for field in schema.fields if schema else []:
+        if field.fieldPath in fields:
+            repeated.append(repr(field.fieldPath))
+        else:
+            fields[field.fieldPath] = field
+    if repeated:
+        report.warn(
+            "csvw:column",
+            "schemaMetadata.fields[].fieldPath",
+            f"colonne en double, seule la première est exportée ({', '.join(repeated)})",
+        )
+    edited = _edited_descriptions(entity, fields, report)
+    if not fields:
+        return None
+    return Table(title=title, columns=tuple(_map_column(f, edited) for f in fields.values()))
 
 
 def _map_column(field: SchemaField, edited: dict[str, str | None]) -> Column:
@@ -63,7 +104,6 @@ def read_distribution(
     entity = ctx.get_entity(dataset_urn)
     dp = entity.get("datasetProperties")
     editable = entity.get("editableDatasetProperties")
-    schema = entity.get("schemaMetadata")
 
     title = (
         (text_or_none(editable.name) if editable else None)
@@ -72,7 +112,7 @@ def read_distribution(
     )
     report = dataset_report.about(dataset_urn, title)
     sps = SpReader(entity, report)
-    check_server_definitions(ctx, entity, report)
+    check_assigned_properties(ctx, entity, report)
     description = (text_or_none(editable.description) if editable else None) or (
         text_or_none(dp.description) if dp else None
     )
@@ -85,11 +125,7 @@ def read_distribution(
     format_uri = sps.uri("distributionFormat")
     status_uri = sps.uri("distributionStatus")
 
-    table = None
-    if schema is not None and schema.fields:
-        edited = _edited_descriptions(entity)
-        table = Table(title=title, columns=tuple(_map_column(f, edited) for f in schema.fields))
-
+    table = _read_table(entity, title, report)
     is_sample = is_sample_asset(ctx, dataset_urn)
 
     issued = datetime_or_warn(

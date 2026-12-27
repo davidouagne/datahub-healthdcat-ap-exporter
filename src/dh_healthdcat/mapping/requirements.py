@@ -8,6 +8,7 @@ officielles embarquées.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from dh_healthdcat.model import IssueReport, Severity
@@ -50,10 +51,16 @@ class MappingReport(IssueReport):
         if severity is not None:
             self.add(severity, rdf_property, datahub_field, "manquant")
 
-    def omitted(self, rdf_property: str, datahub_field: str) -> None:
-        """Élément incomplet et non exigé : l'émettre serait une violation, son absence non."""
+    def omitted(
+        self, rdf_property: str, datahub_field: str, lost_with_it: Mapping[str, str] | None = None
+    ) -> None:
+        """Élément incomplet et non exigé : l'émettre serait une violation, son absence non.
+        `lost_with_it` : ses champs remplis, et leur valeur, que l'export ne porte donc
+        pas (#302)."""
 
-        self.warn(rdf_property, datahub_field, "incomplet, omis de l'export")
+        cited = ", ".join(f"{field} ({value!r})" for field, value in (lost_with_it or {}).items())
+        lost = f", avec {cited}" if cited else ""
+        self.warn(rdf_property, datahub_field, f"incomplet, omis de l'export{lost}")
 
     def _severity_if_absent(self, rdf_property: str) -> Severity | None:
         if rdf_property in RECOMMENDED:

@@ -35,7 +35,7 @@ ASSET_URN = "urn:li:dataset:(urn:li:dataPlatform:s3,sharing_layer_Patient.ndjson
 SAMPLE_URN = "urn:li:dataset:(urn:li:dataPlatform:s3,sharing_layer_Patient_sample.ndjson,PROD)"
 
 # Volontairement absente des définitions canoniques, pour vérifier la détection de dérive
-# (reader/server_definitions.py::check_server_definitions).
+# (reader/assigned_properties.py::check_assigned_properties).
 UNDECLARED_PROPERTY = "healthdcatap.oldRemovedProperty"
 
 # Illisible : pas de dataProductProperties.name côté DataHub (DataProduct
@@ -286,10 +286,27 @@ class _FakeEntity:
 
         self._put(dh.StatusClass(removed=removed))
 
+    @property
+    def aspect_names(self) -> list[str]:
+        return sorted(self._aspects)
+
+    def remove_aspect(self, name: str) -> None:
+        """L'entité n'a pas cet aspect."""
+
+        self._aspects.pop(name, None)
+
+    def clear_sps(self) -> None:
+        self._put(dh.StructuredPropertiesClass(properties=[]))
+
     def set_sp(self, name: str, *values: str | float) -> None:
         """Remplace les valeurs de la SP de nom local `name` ; sans valeur, la retire."""
 
-        assignment = _sp(sp.qualified(name), *values)
+        self.assign(sp.qualified(name), *values)
+
+    def assign(self, qualified_name: str, *values: str | float) -> None:
+        """Comme `set_sp`, pour une SP de n'importe quel préfixe."""
+
+        assignment = _sp(qualified_name, *values)
         properties = self._aspects["structuredProperties"].properties
         properties[:] = [p for p in properties if p.propertyUrn != assignment.propertyUrn]
         if values:
@@ -406,9 +423,6 @@ class FakeAsset(_FakeEntity):
 
         self._put(dh.DeprecationClass(deprecated=deprecated, note="", actor=_STAMP.actor))
 
-    def clear_sps(self) -> None:
-        self._put(dh.StructuredPropertiesClass(properties=[]))
-
     def set_columns(
         self,
         ingested: dict[str, str | None],
@@ -419,14 +433,24 @@ class FakeAsset(_FakeEntity):
 
         self._put(_schema(*(_column(path, text) for path, text in ingested.items())))
         if edited is not None:
-            self._put(
-                dh.EditableSchemaMetadataClass(
-                    editableSchemaFieldInfo=[
-                        dh.EditableSchemaFieldInfoClass(fieldPath=path, description=text)
-                        for path, text in edited
-                    ]
-                )
+            self.set_edited_columns(edited)
+
+    def set_edited_columns(self, edited: list[tuple[str, str | None]]) -> None:
+        """Descriptions de colonnes saisies dans l'interface."""
+
+        self._put(
+            dh.EditableSchemaMetadataClass(
+                editableSchemaFieldInfo=[
+                    dh.EditableSchemaFieldInfoClass(fieldPath=path, description=text)
+                    for path, text in edited
+                ]
             )
+        )
+
+    def add_column(self, path: str, description: str | None = "Ajoutée") -> None:
+        """Ajoute une colonne, même si ce chemin existe déjà."""
+
+        self._aspects["schemaMetadata"].fields.append(_column(path, description))
 
     def add_membership(self, dataproduct_urn: str) -> None:
         """L'aspect `dataProducts` de l'asset cite aussi ce DataProduct."""
@@ -484,6 +508,9 @@ class FakeGraph:
         asset = self.asset(new_urn)
         asset.set_title(title)
         return asset
+
+    def rename_data_product(self, new_urn: str) -> None:
+        self._entities[new_urn] = self._entities.pop(DATAPRODUCT_URN)
 
     def rename_asset(self, old_urn: str, new_urn: str) -> FakeAsset:
         """Donne un autre URN à un asset du DataProduct valide."""
@@ -551,3 +578,14 @@ def redefine(
         definition.cardinality = cardinality
     if value_type is not None:
         definition.value_type = f"urn:li:dataType:datahub.{value_type}"
+
+
+def declare(ctx: ReadContext, qualified_name: str) -> None:
+    """SP que le serveur définit, mais pas le projet."""
+
+    ctx.property_definitions[qualified_name] = PropertyDefinition(
+        qualified_name=qualified_name,
+        urn=f"urn:li:structuredProperty:{qualified_name}",
+        value_type="urn:li:dataType:datahub.string",
+        cardinality="SINGLE",
+    )

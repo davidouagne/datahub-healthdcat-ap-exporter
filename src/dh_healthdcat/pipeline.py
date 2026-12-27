@@ -31,7 +31,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 
-from rdflib import Graph, URIRef
+from rdflib import Graph, Literal, URIRef
 
 from dh_healthdcat.emit.hdh_client import HdhClientError, HdhTarget
 from dh_healthdcat.emit.state import PushState, PushStateError
@@ -114,8 +114,7 @@ def prepare(
                 dataset_urn=urn,
                 rdf_property="(écriture RDF)",
                 datahub_field="dataProductKey.id",
-                message=f"jeu impossible à écrire, identifiant {dataset.dataset_id!r} "
-                f"à vérifier ({reason})",
+                message=f"jeu {dataset.dataset_id!r} impossible à écrire ({reason})",
             )
             yield Rejected(
                 urn=urn,
@@ -152,11 +151,21 @@ def _unwritable_reason(graph: Graph) -> str | None:
     for node in graph.all_nodes():
         if isinstance(node, URIRef) and not is_absolute_iri(str(node)):
             return f"IRI invalide : {str(node)!r}"
+        if isinstance(node, Literal) and not _is_utf8(str(node)):  # rdflib écrirait « ? »
+            return f"texte sans forme UTF-8 : {str(node)!r}"
     try:
         graph.serialize(format="turtle", encoding="utf-8")
     except Exception as exc:  # rdflib lève une `Exception` nue sur une IRI invalide
         return str(exc)
     return None
+
+
+def _is_utf8(text: str) -> bool:
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def _assets_shared_outside_selection(

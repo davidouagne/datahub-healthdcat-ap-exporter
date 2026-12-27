@@ -38,14 +38,16 @@ def is_filled(value: str | float) -> bool:
 
 
 def is_absolute_iri(value: str) -> bool:
-    """Schéma présent, et aucun caractère que rdflib refuserait d'écrire."""
+    """Schéma suivi d'une adresse, pas `https://` seul, sans aucun caractère que rdflib
+    refuserait d'écrire."""
 
     if _FORBIDDEN_IN_IRI.search(value):
         return False
     try:
-        return bool(urlsplit(value).scheme)
+        parts = urlsplit(value)
     except ValueError:  # ex. `http://[x` : crochet d'adresse IPv6 non fermé
         return False
+    return bool(parts.scheme and (parts.netloc or parts.path))
 
 
 def absolute_iri_or_warn(

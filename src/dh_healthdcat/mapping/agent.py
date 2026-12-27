@@ -41,6 +41,17 @@ def _contact_fields(role: str) -> str:
     return f"{sp.qualified(f'{role}Email')} ou {sp.qualified(f'{role}Homepage')}"
 
 
+def _filled_fields(role: str, agent: Agent) -> dict[str, str]:
+    values = {
+        "Name": agent.name,
+        "Homepage": agent.homepage,
+        "Email": agent.mbox,
+        "Type": agent.publisher_type,
+        "Note": agent.publisher_note,
+    }
+    return {sp.qualified(f"{role}{suffix}"): value for suffix, value in values.items() if value}
+
+
 def _has_contact(agent: Agent) -> bool:
     return bool(agent.mbox or agent.homepage)
 
@@ -59,7 +70,7 @@ def add_publisher(
     if not _has_contact(agent):
         to_fill.append(_contact_fields("publisher"))
     if to_fill:
-        report.omitted("dct:publisher", " et ".join(to_fill))
+        report.omitted("dct:publisher", " et ".join(to_fill), _filled_fields("publisher", agent))
         return None
 
     node = node_uri("publisher", dataset_urn)
@@ -86,7 +97,7 @@ def add_creator(
     Retourne None si son nom manque : il est alors omis."""
 
     if not agent.name:
-        report.omitted("dct:creator", _name_field("creator"))
+        report.omitted("dct:creator", _name_field("creator"), _filled_fields("creator", agent))
         return None
 
     node = node_uri("creator", dataset_urn)
@@ -165,7 +176,11 @@ def add_contact_point(
 
     if not (cp.email or cp.url):
         if not report.requires("dcat:contactPoint"):
-            report.omitted("dcat:contactPoint", CONTACT_POINT_FIELDS)
+            report.omitted(
+                "dcat:contactPoint",
+                CONTACT_POINT_FIELDS,
+                {sp.qualified("contactPointName"): cp.name} if cp.name else {},
+            )
             return None
         report.missing("vcard:hasEmail ou vcard:hasURL", CONTACT_POINT_FIELDS)
 

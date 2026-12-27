@@ -20,6 +20,7 @@ from dh_healthdcat.model import Distribution, HealthDataset, IssueReport, Period
 from dh_healthdcat.reader import agents as agents_reader
 from dh_healthdcat.reader import dataset as dataset_reader
 from dh_healthdcat.reader import urns
+from dh_healthdcat.reader.assigned_properties import check_assigned_properties
 from dh_healthdcat.reader.graph import (
     DataProductProperties,
     ReadContext,
@@ -28,7 +29,6 @@ from dh_healthdcat.reader.graph import (
     parent_data_product,
 )
 from dh_healthdcat.reader.props import SpReader
-from dh_healthdcat.reader.server_definitions import check_server_definitions
 from dh_healthdcat.reader.values import absolute_iri_or_warn, text_or_none
 
 
@@ -106,7 +106,7 @@ def _doi_to_uri(value: str) -> str:
     autre URN) passe tel quel."""
 
     stripped = value.strip()
-    if stripped.lower().startswith("doi:"):
+    if stripped.lower().startswith("doi:") and stripped[4:].strip():
         return f"https://doi.org/{stripped[4:].strip()}"
     if stripped.startswith("10."):
         return f"https://doi.org/{stripped}"
@@ -131,13 +131,21 @@ def _read_pages(entity: SemitypedEntity, report: IssueReport) -> tuple[str, ...]
     return tuple(pages)
 
 
-def _read_keywords(entity: SemitypedEntity) -> list[str]:
-    """Mots-clés : tags « porteurs de sens », hors dcat:sample."""
+def _read_keywords(entity: SemitypedEntity, report: IssueReport) -> list[str]:
+    """Mots-clés : tags « porteurs de sens », hors dcat:sample. Un tag sans nom, comme
+    `urn:li:tag:aphp:`, est ignoré avec un WARNING."""
 
+    keywords: list[str] = []
     tags = entity.get("globalTags")
-    if not tags:
-        return []
-    return [urns.last_segment(t.tag) for t in tags.tags if not urns.is_sample_tag(t.tag)]
+    for association in tags.tags if tags else []:
+        if urns.is_sample_tag(association.tag):
+            continue
+        keyword = text_or_none(urns.last_segment(association.tag))
+        if keyword is None:
+            report.warn("dcat:keyword", "globalTags", f"tag sans nom ignoré ({association.tag!r})")
+        else:
+            keywords.append(keyword)
+    return keywords
 
 
 def _read_spatial(sps: SpReader) -> tuple[str, ...]:
@@ -264,9 +272,9 @@ def read_data_product(
     description = text_or_none(dp.description) or ""
     report = IssueReport(title, dataproduct_urn, [])
     sps = SpReader(entity, report)
-    check_server_definitions(ctx, entity, report)
+    check_assigned_properties(ctx, entity, report)
 
-    keywords = _read_keywords(entity)
+    keywords = _read_keywords(entity, report)
     landing_page = absolute_iri_or_warn(
         dp.externalUrl,
         report,

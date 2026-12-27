@@ -50,7 +50,7 @@ recommande d'autres champs, dont l'absence n'est pas encore signalée (#224).
 | `dct:title` | M | `dataProductProperties.name` | dataproduct.py |
 | `dct:description` | M | `dataProductProperties.description` | dataproduct.py |
 | `dct:alternative` | | `healthdcatap.acronym` | |
-| `dcat:keyword` | NP, R | `globalTags` (hors `dcat:sample`) | |
+| `dcat:keyword` | NP, R | `globalTags` (hors `dcat:sample`) ; tag sans nom → WARNING, ignoré | |
 | `dcat:theme` | M | constante `.../data-theme/HEAL` (voir note) | |
 | `dct:type` | NP | `healthdcatap.datasetType` → `DatasetType` | |
 | `dct:accessRights` | M, =1 | `healthdcatap.accessRights` → `AccessRights` | |
@@ -117,7 +117,8 @@ que son absence est acceptée. De même pour un creator sans nom, un point de co
 email ni URL et un échantillon sans `dcat:accessURL` (il est omis avec sa table).
 
 - **Élément non exigé** : il n'est pas émis, même avec `--no-strict`, et un WARNING dit quoi
-  compléter.
+  compléter. Pour un agent ou un contact, il cite aussi les SP remplies qui sont perdues avec lui,
+  comme `publisherType` et `publisherNote` d'un publisher sans nom (#302).
 - **Élément exigé** (HDAB, ou point de contact d'un jeu `NON_PUBLIC`) : ERROR ; il est écrit
   tel quel avec `--no-strict`.
 
@@ -142,6 +143,12 @@ DataProduct et sur chaque asset lu. `string` et `rich_text` sont équivalents.
   car DataHub ne change pas le type d'une SP, et demande un numéro de `version` pour sa cardinalité
   ([documentation](https://docs.datahub.com/docs/api/tutorials/structured-properties)).
 - **SP absente du serveur** (définition supprimée ou renommée) : WARNING, sans exclusion.
+
+### Note — SP remplie mais jamais lue (#302)
+
+Une SP `healthdcatap.*` remplie sur une entité où l'exporteur ne la lit pas, comme `license` sur un
+asset, donne un WARNING qui dit où la saisir. De même pour une SP `healthdcatap.*` qu'il ne connaît
+pas. Les SP d'autres préfixes ne sont pas concernées.
 
 ### Note — éléments supprimés dans DataHub (ADR-0008, #301)
 
@@ -184,14 +191,14 @@ reste lisible par son URN. L'export en tient compte :
 `isReferencedBy`, `spatialCoverage`, `accessUrl`, `downloadUrl`, `externalUrl`, liens de
 `institutionalMemory`.
 
-- **Adresse** : schéma obligatoire (`https://www.x.fr`, pas `www.x.fr`), ni espace ni
+- **Adresse** : schéma obligatoire (`https://www.x.fr`, pas `www.x.fr`), suivi d'une adresse, ni espace ni
   `< > " { } | \ ^` ou accent grave. Les espaces autour sont retirées.
 - **Email** : une seule adresse. Un `mailto:` saisi par erreur est retiré.
 - **Valeur invalide** : ignorée avec un WARNING, jamais complétée ni encodée. Le champ compte
   ensuite comme absent : s'il est exigé, le jeu est exclu, sans effet sur les autres.
 
-Un jeu que rdflib refuse encore d'écrire (identifiant de DataProduct avec une espace, par
-exemple) est exclu avec une ERROR, même avec `--no-strict`. Avec `--split-per-dataset`, les
+Un jeu impossible à écrire (identifiant de DataProduct avec une espace, ou texte sans forme
+UTF-8) est exclu avec une ERROR, même avec `--no-strict`. Avec `--split-per-dataset`, les
 caractères réservés de l'identifiant sont encodés dans le nom du fichier (`a?b` → `a%3Fb.ttl`).
 Si deux noms ne diffèrent que par la casse, seul le premier jeu est écrit et le second est
 signalé en échec : Windows et macOS confondraient les deux fichiers.
@@ -219,7 +226,7 @@ incomplets).
 | `dcatap:applicableLegislation` | M | M | hérité du DataProduct |
 | `dct:title` / `dct:description` | | | valeur saisie dans l'interface (`editableDatasetProperties.name`/`.description`), sinon celle de l'ingestion (`datasetProperties.name`/`.description`) ; à défaut, le titre est le nom technique (#285) |
 | `adms:status` | | | `healthdcatap.distributionStatus` → `DistributionStatus` |
-| `csvw:Table` → `csvw:column` | | | `schemaMetadata.fields` ; `csvw:name` = `fieldPath` brut ; `csvw:title` = chemin lisible (`adresse.ville` pour une colonne imbriquée) ; `dct:description` = description saisie dans l'interface (`editableSchemaMetadata`), sinon celle de l'ingestion (`schemaMetadata`). Obligatoire en Release 8 : à défaut, le titre de la colonne, avec un WARNING par table (#222, #241) |
+| `csvw:Table` → `csvw:column` | | | `schemaMetadata.fields` ; `csvw:name` = `fieldPath` brut ; `csvw:title` = chemin lisible (`adresse.ville` pour une colonne imbriquée) ; `dct:description` = description saisie dans l'interface (`editableSchemaMetadata`), sinon celle de l'ingestion (`schemaMetadata`). Obligatoire en Release 8 : à défaut, le titre de la colonne, avec un WARNING par table (#222, #241). Colonne en double : la première est gardée ; description saisie pour une colonne absente du schéma : ignorée ; un WARNING dans les deux cas (#302) |
 
 ## Vocabulaires (`mapping/vocab/`)
 
