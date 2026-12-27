@@ -142,13 +142,13 @@ une colonne sans description prend son titre.
   avec un seul WARNING qui les cite, même si une seule est valide ; un champ exigé est alors
   « manquant ». Elles sont comparées sans les espaces autour et, pour un nombre ou une date,
   après conversion : `PUBLIC` saisi deux fois, ou `"5"` et `5.0`, forment une seule valeur, gardée
-  avec un WARNING.
+  avec un WARNING, sans les espaces autour si les saisies ne diffèrent que par elles.
 - **Nombre** : entier positif ou nul. Un nombre négatif ou décimal est ignoré avec un WARNING,
   jamais arrondi.
-- **Date** (#299) : date ISO 8601, contrôlée en entier. D'un horodatage complet
+- **Date** (#299) : `AAAA-MM-JJ`, contrôlée en entier. D'un horodatage ISO 8601 complet
   (`2026-12-24T23:30:00-05:00`), le jour tel que saisi est gardé, sans conversion de fuseau.
-  Toute autre saisie, comme `2026-12-24?` ou une heure séparée par une espace, est ignorée avec
-  un WARNING.
+  Toute autre saisie est ignorée avec un WARNING : `2026-12-24?`, `2026-W52`, heure sans les
+  secondes ou séparée par une espace.
 - **Bornes inversées** (ADR-0008, #299) : un minimum supérieur au maximum, ou un début postérieur à
   la fin, fait ignorer les deux bornes, avec un seul WARNING. Vaut pour l'âge type, la couverture
   temporelle et la durée de conservation. Deux bornes égales, ou une borne seule, sont émises.
