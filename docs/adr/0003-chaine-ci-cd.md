@@ -65,7 +65,10 @@ retour. Le reader emploie donc les types d'`acryl-datahub`, nommés dans
 
 Config `mypy` : `strict = true`, `python_version = "3.11"`, périmètre
 `src/dh_healthdcat` ; override `tests/**` (`disallow_untyped_defs = false`) ;
-`ignore_missing_imports` par module pour `acryl-datahub` / `pyshacl` / `rdflib`.
+`implicit_reexport` pour `rdflib`. Aucun `ignore_missing_imports` *(retiré le
+2026-12-27 pour `acryl-datahub` et `pyshacl`, qui fournissent leurs types)* : un
+module déplacé par une nouvelle version fait échouer mypy, au lieu de changer
+ses types en `Any` sans avertissement.
 CI uniquement (pas de hook pre-commit).
 
 Outils de dev déplacés de `[project.optional-dependencies].dev` vers

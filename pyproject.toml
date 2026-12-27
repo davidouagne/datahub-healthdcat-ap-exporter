@@ -87,11 +87,6 @@ module = "tests.*"
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
-# Dépendances sans stubs.
-module = ["datahub.*", "pyshacl.*"]
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
 # rdflib est typé (py.typed) mais ne re-exporte pas explicitement ses namespaces
 # (`from rdflib.namespace import DCTERMS`, etc.) — inoffensif sous --strict.
 module = ["rdflib.*"]
