@@ -1,15 +1,16 @@
 name: Dependabot auto-merge
 
-# Auto-merge des PR Dependabot (ADR-0003 / #24) : patch partout, minor pour
-# les dépendances de dev et les transitives (#110). Les version updates
-# ignorent les transitives : une PR `indirect` est toujours une security
-# update. Les majors restent en revue humaine. `gh pr merge --auto` attend que les
-# checks requis soient verts et ne contourne aucune règle de branche.
+# Auto-merge des PR Dependabot (ADR-0003 §4) : patch partout, minor pour les
+# dépendances de dev et les transitives (`indirect`). Chaque dépendance d'une PR
+# groupée est jugée : une seule non éligible suffit à bloquer la PR, qui attend
+# alors une revue humaine, comme toutes les majors. `gh pr merge --auto` attend
+# que les checks requis soient verts et ne contourne aucune règle de branche.
 #
 # Type de montée : sur une security update `indirect`, le message de commit
-# ne porte pas la version précédente et fetch-metadata rend un `update-type`
-# vide (#113). On le déduit alors du titre « from X to Y » en comparant les
-# deux premiers composants de version ; titre non reconnu → pas d'auto-merge.
+# ne porte pas la version précédente et fetch-metadata rend un `updateType`
+# vide (#113). S'il n'y a qu'une dépendance, on le déduit du titre « from X to
+# Y » en comparant les deux premiers composants de version ; titre non reconnu,
+# ou type vide dans un groupe → pas d'auto-merge.
 # `--rebase` : seule méthode de merge autorisée sur `main` (ADR-0002 §1).
 #
 # Jeton (ADR-0003 §4) : l'auto-merge est activé avec le PAT fine-grained du
@@ -42,35 +43,51 @@ jobs:
         id: meta
         uses: dependabot/fetch-metadata@v3
 
-      - name: Type de montée
-        id: bump
+      - name: Juger chaque dépendance
+        id: rule
         env:
-          META_UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          DEPENDENCIES: ${{ steps.meta.outputs.updated-dependencies-json }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          update_type="$META_UPDATE_TYPE"
-          [ "$update_type" = "null" ] && update_type=""
+          title_type=""
           pattern=' from ([0-9][^ ]*) to ([0-9][^ ]*)( in .*)?$'
-          if [ -z "$update_type" ] && [[ "$PR_TITLE" =~ $pattern ]]; then
+          if [[ "$PR_TITLE" =~ $pattern ]]; then
             IFS=. read -r old_major old_minor _ <<< "${BASH_REMATCH[1]}"
             IFS=. read -r new_major new_minor _ <<< "${BASH_REMATCH[2]}"
             if [ "$old_major" != "$new_major" ]; then
-              update_type="version-update:semver-major"
+              title_type="version-update:semver-major"
             elif [ "$old_minor" != "$new_minor" ]; then
-              update_type="version-update:semver-minor"
+              title_type="version-update:semver-minor"
             else
-              update_type="version-update:semver-patch"
+              title_type="version-update:semver-patch"
             fi
-            echo "update-type déduit du titre : $update_type"
           fi
-          echo "update-type=$update_type" >> "$GITHUB_OUTPUT"
+
+          judged=$(jq -c --arg title_type "$title_type" '
+            (length == 1) as $single
+            | map(
+                (if (.updateType // "") == "" and $single then $title_type
+                 else .updateType // "" end) as $type
+                | {
+                    name: .dependencyName,
+                    kind: .dependencyType,
+                    type: $type,
+                    ok: ($type == "version-update:semver-patch"
+                      or ($type == "version-update:semver-minor"
+                        and (.dependencyType == "direct:development"
+                          or .dependencyType == "indirect")))
+                  }
+              )' <<< "$DEPENDENCIES")
+
+          jq -r '.[] | "\(if .ok then "éligible" else "BLOQUE" end) : \(.name) (\(.kind), \(
+            if .type == "" then "type de montée inconnu" else .type end))"' <<< "$judged"
+          # Liste vide : rien n'a été jugé, donc pas d'auto-merge.
+          eligible=$(jq 'length > 0 and all(.ok)' <<< "$judged")
+          echo "Auto-merge : $eligible"
+          echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
 
       - name: Activer l'auto-merge
-        if: >-
-          steps.bump.outputs.update-type == 'version-update:semver-patch' ||
-          (steps.bump.outputs.update-type == 'version-update:semver-minor' &&
-          (steps.meta.outputs.dependency-type == 'direct:development' ||
-          steps.meta.outputs.dependency-type == 'indirect'))
+        if: steps.rule.outputs.eligible == 'true'
         env:
           AUTO_MERGE_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
           GITHUB_TOKEN_FALLBACK: ${{ secrets.GITHUB_TOKEN }}

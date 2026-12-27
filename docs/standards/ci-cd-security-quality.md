@@ -94,11 +94,12 @@ baseline throughout — see [Scope & baseline](#scope--baseline).
   minor bumps to production dependencies always get manual review. This is a
   per-repo choice (see [Scope & baseline](#scope--baseline)):
   `datahub-healthdcat-ap-exporter` also auto-merges minor bumps to transitive
-  dependencies, which only arrive as security updates (ADR-0003, #110).
+  dependencies, and judges each dependency of a grouped PR (ADR-0003 §4).
   Pitfall: for an `indirect` security update, `dependabot/fetch-metadata`
   returns an empty `update-type` (the commit metadata lacks the previous
   version), so a policy keyed on it silently skips even patches; derive the
-  bump from the PR title's "from X to Y" when it is empty.
+  bump from the PR title's "from X to Y" when it is empty, for a PR with one
+  dependency only.
   Enable it with a
   fine-grained PAT stored as a **Dependabot** secret (both repos:
   `AUTO_MERGE_TOKEN`), not `GITHUB_TOKEN`: a merge attributed to

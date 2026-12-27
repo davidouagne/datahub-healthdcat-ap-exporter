@@ -8,6 +8,10 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 3
+    # Transitives comprises : une alerte GitHub peut manquer pour une transitive
+    # vulnérable (ADR-0003 §4).
+    allow:
+      - dependency-type: "all"
     # `deps` pour la prod (transitives comprises), `build` pour le dev : deux
     # types masqués, qui ne déclenchent pas de release (ADR-0003 §2). Si une PR
     # modifie les `dependencies` de `pyproject.toml`, réécrire son commit en
@@ -21,9 +25,14 @@ updates:
       dev-dependencies:
         dependency-type: "development"
         patterns: ["*"]
-      prod-minor-patch:
+      # Dependabot classe les transitives de `uv` en « production ». Patch et
+      # minor séparés : une minor à relire ne retient pas les patchs.
+      prod-patch:
         dependency-type: "production"
-        update-types: ["minor", "patch"]
+        update-types: ["patch"]
+      prod-minor:
+        dependency-type: "production"
+        update-types: ["minor"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

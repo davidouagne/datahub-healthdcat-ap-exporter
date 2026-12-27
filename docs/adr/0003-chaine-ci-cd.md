@@ -218,7 +218,9 @@ bloquant ; Renovate ne se justifierait que pour `lockFileMaintenance`
 multi-dépôts). Écosystèmes `uv` et `github-actions` à la racine, hebdomadaire le
 lundi, `open-pull-requests-limit: 5`.
 
-Groupes : `dev-dependencies` (tout le dev en une PR), `prod-minor-patch`,
+Groupes : `dev-dependencies` (tout le dev en une PR), `prod-patch` et
+`prod-minor` *(séparés le 2026-12-27, #313 : une minor à relire ne retient plus
+les patchs)*,
 `actions` ; les majors de prod restent en PR individuelles à revue humaine.
 `commit-message.prefix: "build"` *(révisé le 2026-10-26 : `deps` pour la prod
 `uv` ; type masqué depuis le 2026-12-27, voir §2 ; `ci`, sans scope, pour
@@ -228,8 +230,9 @@ Groupes : `dev-dependencies` (tout le dev en une PR), `prod-minor-patch`,
 Auto-merge via `.github/workflows/dependabot-auto-merge.yml`
 (`dependabot/fetch-metadata` + `gh pr merge --auto --rebase`, ADR-0002 §1) : `semver-patch`
 partout + `semver-minor` pour les dev-deps et, *(révisé le 2026-10-13, #110)*,
-pour les transitives (`dependency-type: indirect`, toujours des security
-updates). *(Révisé le 2026-10-05, voir
+pour les transitives (`dependency-type: indirect`). *(Révisé le 2026-12-27, #313)* :
+chaque dépendance d'une PR groupée est jugée, et une seule non éligible bloque
+la PR. *(Révisé le 2026-10-05, voir
 Conséquences)* : `gh pr merge` s'authentifie avec le secret **Dependabot**
 `AUTO_MERGE_TOKEN` (PAT fine-grained) plutôt qu'avec `GITHUB_TOKEN`, et le
 déclencheur est borné à `pull_request: branches: [main]`.
@@ -237,15 +240,17 @@ déclencheur est borné à `pull_request: branches: [main]`.
 `uv.lock` est désormais **versionné** (retiré de `.gitignore`) — préalable à
 l'écosystème `uv` de Dependabot, à `pip-audit`, et aux builds reproductibles.
 
-**Transitives** *(révisé après [#56](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/56) /
-[#98](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/98))* :
-les version updates ne touchent que les dépendances déclarées dans
-`pyproject.toml`. Une transitive **vulnérable** est corrigée par les
-Dependabot *security updates* (§5) ; le `pip-audit` hebdomadaire reste le
+**Transitives** *(révisé le 2026-12-27, [#313](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/313))* :
+`allow: dependency-type: all` les met à jour chaque semaine, comme les
+dépendances déclarées. Dependabot les classe en « production » : elles arrivent
+dans `prod-patch` ou `prod-minor`. Les majors restent en PR individuelles, comme
+une montée du seul quatrième composant (`1.9.0.6 → 1.9.0.8`), qu'aucun groupe ne
+retient. Avant,
+seules les Dependabot *security updates* (§5) les corrigeaient, donc rien ne
+bougeait si GitHub n'émettait pas d'alerte. Le `pip-audit` hebdomadaire reste le
 filet de détection, notamment quand le correctif est bloqué par la contrainte
-d'un parent (Dependabot ne met pas à jour une transitive si cela exige de
-monter le parent). Pas de `lockFileMaintenance` : les transitives non
-vulnérables ne sont pas suivies.
+d'un parent (Dependabot ne met pas à jour une transitive si cela exige de monter
+le parent).
 
 ## 5. Sécurité
 
@@ -323,7 +328,8 @@ effort neuf) : OpenSSF Scorecard, épinglage SHA généralisé, provenance SLSA
 - **Révisé par l'activation des Dependabot *security updates*** (2026-10-05) :
   elles étaient laissées désactivées comme « doublon avec §4 ». Ce doublon
   n'existe que pour les dépendances directes : les version updates ignorent
-  les transitives, et `pip-audit` détecte sans corriger. Cas observé : urllib3
+  les transitives *(remplacé le 2026-12-27, voir ci-dessous)*, et `pip-audit`
+  détecte sans corriger. Cas observé : urllib3
   2.7.0, transitive vulnérable ([#98](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/98)),
   sans PR Dependabot alors que le correctif 2.8.0 était publié depuis le
   2026-09-15. Les security updates réutilisent `labels`, `commit-message` et
@@ -364,7 +370,7 @@ effort neuf) : OpenSSF Scorecard, épinglage SHA généralisé, provenance SLSA
   job `auto-merge` affichait un succès alors que l'étape d'activation était
   sautée. Les montées patch et minor des transitives sont désormais
   auto-mergées. Les version updates ignorent les transitives, donc ces PR sont
-  toujours des security updates. Justification : une vulnérabilité corrigée
+  toujours des security updates *(remplacé le 2026-12-27, voir ci-dessous)*. Justification : une vulnérabilité corrigée
   qui attend une revue reste ouverte, et `uv.lock` n'est pas inclus dans le
   wheel. Le bump ne touche donc que l'environnement de CI/dev, celui que les
   checks requis valident. Risque accepté : les security updates ignorent le
@@ -378,6 +384,18 @@ effort neuf) : OpenSSF Scorecard, épinglage SHA généralisé, provenance SLSA
   workflow déduit alors le type de montée du titre « from X to Y » (deux
   premiers composants de version) ; un titre non reconnu reste en revue
   humaine, et un major déduit aussi.
+- **Révisé par les version updates des transitives** (2026-12-27,
+  [#313](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/313)) :
+  les PR sur une transitive ne sont plus seulement des security updates. Les
+  version updates respectent le `cooldown`. Leurs patchs et minors sont
+  auto-mergés aussi : `uv.lock` ne change pas ce qu'installe un utilisateur, et
+  une montée transitive n'agit que sur l'environnement de CI et de dev, que les
+  checks requis valident. L'auto-merge lisait le type de dépendance et la montée
+  les plus élevés de toute la PR : dans l'ancien groupe `prod-minor-patch`, un
+  patch de prod réuni à une minor transitive aurait été bloqué, alors que chacun
+  est éligible. Il lit maintenant `updated-dependencies-json` et juge chaque
+  dépendance. Le type de montée n'est déduit du titre que pour une PR d'une
+  seule dépendance ; une liste vide ou un type inconnu bloque la PR.
 - **Révisé par l'alignement de `docs/rulesets/main.json`** (2026-12-27,
   [#312](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/312)) :
   le fichier reprend le ruleset actif, dont
