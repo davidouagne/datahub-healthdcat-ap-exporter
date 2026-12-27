@@ -23,6 +23,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags compris : version lue par hatch-vcs
 
       - name: Installer uv
         uses: astral-sh/setup-uv@v7
@@ -47,6 +49,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags compris : version lue par hatch-vcs
 
       - name: Installer uv
         uses: astral-sh/setup-uv@v7
@@ -80,6 +84,8 @@ jobs:
           - { resolution: lowest, python-version: "3.11" }
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags compris : version lue par hatch-vcs
 
       - name: Installer uv
         uses: astral-sh/setup-uv@v7
@@ -121,6 +127,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags compris : version lue par hatch-vcs
 
       - name: Installer uv
         uses: astral-sh/setup-uv@v7

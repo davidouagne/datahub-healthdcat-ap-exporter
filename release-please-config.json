@@ -4,7 +4,7 @@
   "signoff": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
   "packages": {
     ".": {
-      "release-type": "python",
+      "release-type": "simple",
       "package-name": "dh-healthdcat",
       "include-component-in-tag": false,
       "bump-minor-pre-major": true,
