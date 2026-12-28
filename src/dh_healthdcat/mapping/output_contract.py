@@ -38,6 +38,7 @@ class Property:
     node_class: URIRef | None = None
     types: tuple[str, ...] = ()  # `text`, `@fr`, `xsd:date`…
     maximum: int | None = None
+    justification: str | None = None
 
     def accepts(self, value: Node, graph: Graph) -> bool:
         if self.kind == "literal":
@@ -52,8 +53,16 @@ class Property:
         return " ou ".join(self.types) or self.kind
 
 
-# Classe → propriété → ce qu'elle peut porter.
-Contract = dict[Node, dict[Node, Property]]
+@dataclass(frozen=True, slots=True)
+class DescribedClass:
+    """Propriétés permises pour une classe. `justification`, comme celle de `Property` : pourquoi
+    émettre ce qu'aucune règle de la Release 8 ne nomme."""
+
+    properties: dict[Node, Property]
+    justification: str | None = None
+
+
+Contract = dict[Node, DescribedClass]
 
 
 # --- Contrôle d'un graphe ----------------------------------------------------
@@ -81,7 +90,8 @@ def _deviations(graph: Graph, node: Node) -> Iterator[str]:
 
     for predicate in set(graph.predicates(node)) - {RDF.type}:
         # Un nœud à plusieurs classes a droit à ce que permet chacune.
-        allowed = [CONTRACT[c][predicate] for c in classes if predicate in CONTRACT.get(c, {})]
+        described = [CONTRACT[c].properties for c in classes if c in CONTRACT]
+        allowed = [properties[predicate] for properties in described if predicate in properties]
         prefix = f"{about}, {_short(predicate)}"
         if not allowed:
             yield f"{prefix} : propriété hors du contrat"
@@ -132,15 +142,19 @@ def parse_contract(raw: Any) -> Contract:  # noqa: ANN401 — contenu YAML, cont
     if not isinstance(raw, dict):
         raise OutputContractError("contrat de sortie : une description par classe attendue")
     contract: Contract = {}
-    for class_name, properties in raw.items():
-        if not isinstance(properties, dict):
+    for class_name, description in raw.items():
+        if not isinstance(description, dict):
             raise OutputContractError(f"{class_name} : propriétés attendues, ou {{}}")
-        contract[_expand(class_name)] = {
-            _expand(name): _parse_property(f"{class_name}, {name}", description)
-            for name, description in properties.items()
-        }
-    for rdf_class, properties in contract.items():
-        for name, expected in properties.items():
+        contract[_expand(class_name)] = DescribedClass(
+            {
+                _expand(name): _parse_property(f"{class_name}, {name}", value)
+                for name, value in description.items()
+                if name != "justification"
+            },
+            _parse_justification(class_name, description),
+        )
+    for rdf_class, described in contract.items():
+        for name, expected in described.properties.items():
             if expected.node_class is not None and expected.node_class not in contract:
                 raise OutputContractError(
                     f"{_short(rdf_class)}, {_short(name)} : la classe "
@@ -156,10 +170,10 @@ def _parse_property(where: str, description: Any) -> Property:  # noqa: ANN401
     detail = _DETAIL[kind]
     required = {"kind"} | ({detail} if detail else set())
     keys = set(description)
-    if not required <= keys <= required | {"max"}:
+    if not required <= keys <= required | {"max", "justification"}:
         raise OutputContractError(
-            f"{where} : clés {', '.join(sorted(required))} et max attendues, "
-            f"reçu {', '.join(sorted(map(str, keys)))}"
+            f"{where} : clés {', '.join(sorted(required))} attendues, max et justification "
+            f"permises, reçu {', '.join(sorted(map(str, keys)))}"
         )
     maximum = description.get("max")
     if maximum is not None and (type(maximum) is not int or maximum < 1):
@@ -177,7 +191,17 @@ def _parse_property(where: str, description: Any) -> Property:  # noqa: ANN401
         node_class=_expand(description["class"]) if kind == "node" else None,
         types=types,
         maximum=maximum,
+        justification=_parse_justification(where, description),
     )
+
+
+def _parse_justification(where: str, description: dict[Any, Any]) -> str | None:
+    if "justification" not in description:
+        return None
+    text = description["justification"]
+    if not isinstance(text, str) or not text.strip():
+        raise OutputContractError(f"{where} : justification vide")
+    return text
 
 
 def _expand(name: Any) -> URIRef:  # noqa: ANN401

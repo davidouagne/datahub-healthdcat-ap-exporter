@@ -52,7 +52,9 @@ reader/  →  mapping/  →  validate/  →  emit/
   (namespaces, vocabulaires contrôlés dans `mapping/vocab/*.yml`, `agent.py`,
   `dataset.py`, `distribution.py`). Toute propriété émise doit être décrite dans le contrat de
   sortie, `mapping/output_contract.yml` : `pipeline.py` y compare chaque graphe avant SHACL, et
-  un écart arrête la commande.
+  un écart arrête la commande. Une propriété ou une classe qu'aucune règle embarquée de la
+  Release 8 ne nomme y porte une `justification`, et une entrée qu'aucun export de référence
+  n'émet est à retirer : des tests le vérifient.
 - **`validate/`** — valide le graphe RDF produit avec les règles officielles de
   la Release 8 (`validate/release8/`, généré par `scripts/build_embedded_rules.py`).
 - **`emit/`** — sérialise le graphe vers un fichier (Turtle, JSON-LD,

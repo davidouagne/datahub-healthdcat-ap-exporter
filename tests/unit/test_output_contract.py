@@ -1,4 +1,4 @@
-"""Contrat de sortie (ADR-0008, #303) : un triplet qu'il ne décrit pas est un bug de
+"""Contrat de sortie (ADR-0008, #303, #304) : un triplet qu'il ne décrit pas est un bug de
 l'exporteur, donc une exception, jamais une anomalie adressée au steward."""
 
 from __future__ import annotations
@@ -12,11 +12,13 @@ from dh_healthdcat import pipeline
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.namespaces import DCAT, DCT, FOAF, VCARD
 from dh_healthdcat.mapping.output_contract import (
+    CONTRACT,
     OutputContractError,
     check_output,
     parse_contract,
     read_contract,
 )
+from dh_healthdcat.validate.official import PROFILES, load_rules
 from tests.fixtures.fake_datahub import (
     ASSET_URN,
     BASE_URI,
@@ -177,6 +179,8 @@ def test_node_with_several_classes_may_carry_the_properties_of_each():
         ([], "classe"),
         ({"dcat:Dataset": {"dct:title": {"kind": "literal", "type": []}}}, "type"),
         ({"dcat:Dataset": {"dct:title": {"kind": "literal", "type": "@"}}}, "@"),
+        ({"dcat:Dataset": {"dcat:theme": {"kind": "iri", "justification": " "}}}, "justification"),
+        ({"dcat:Dataset": {"justification": None}}, "justification"),
     ],
 )
 def test_badly_written_contract_is_refused(contract, reason):
@@ -232,3 +236,54 @@ def test_reference_export_respects_the_contract(path):
 @pytest.mark.parametrize("folder", ["expected", "conformance/exports"])
 def test_there_are_reference_exports(folder):
     assert list((INTEGRATION / folder).glob("*.ttl"))
+
+
+# --- Contrat justifié et sans entrée morte (#304) ----------------------------
+
+
+def _named_by_release_8() -> set:
+    """URI qu'une règle embarquée emploie comme valeur, dans un profil au moins : classe visée,
+    chemin, élément d'une liste… Une propriété qui sert seulement à annoter les fichiers de
+    règles, comme `rdfs:comment`, n'y est pas nommée."""
+
+    return {value for profile in PROFILES.values() for value in load_rules(profile).objects()}
+
+
+def _justifications() -> dict[tuple, str | None]:
+    """(classe,) ou (classe, propriété) → sa justification."""
+
+    entries: dict[tuple, str | None] = {}
+    for rdf_class, described in CONTRACT.items():
+        entries[(rdf_class,)] = described.justification
+        for name, expected in described.properties.items():
+            entries[(rdf_class, name)] = expected.justification
+    return entries
+
+
+def test_entry_that_release_8_does_not_name_is_justified():
+    named = _named_by_release_8()
+
+    missing = [e for e, why in _justifications().items() if e[-1] not in named and not why]
+
+    assert missing == []
+
+
+def test_entry_that_release_8_names_has_no_justification():
+    """Devenue inutile, par exemple après une mise à jour des règles : à retirer."""
+
+    named = _named_by_release_8()
+
+    useless = [e for e, why in _justifications().items() if e[-1] in named and why]
+
+    assert useless == []
+
+
+def test_every_entry_is_emitted_by_a_reference_export():
+    emitted: set[tuple] = set()
+    for export in EXPORTS:
+        graph = Graph().parse(export.values[0])
+        for node, rdf_class in graph.subject_objects(RDF.type):
+            emitted.add((rdf_class,))
+            emitted.update((rdf_class, predicate) for predicate in graph.predicates(node))
+
+    assert [entry for entry in _justifications() if entry not in emitted] == []
