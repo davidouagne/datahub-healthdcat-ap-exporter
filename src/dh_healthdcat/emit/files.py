@@ -3,12 +3,14 @@ un par jeu, échecs du disque. La CLI affiche les `FileReport` et choisit le cod
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 
 from rdflib import Graph
 
@@ -102,8 +104,38 @@ def _write_each(
         yield report
 
 
-def _write(graph: Graph, path: Path, fmt: ExportFormat, titles: tuple[str, ...]) -> FileReport:
+def _serialize(graph: Graph, fmt: ExportFormat) -> bytes:
+    """Mêmes triplets, mêmes octets (#306) : rdflib trie le Turtle, mais écrit les autres
+    formats dans un ordre qui change d'un processus Python à l'autre."""
+
     content = graph.serialize(format=fmt.rdflib_name, encoding="utf-8")
+    if fmt is ExportFormat.N_TRIPLES:
+        lines = sorted(line for line in content.split(b"\n") if line)
+        return b"".join(line + b"\n" for line in lines)
+    if fmt is ExportFormat.JSON_LD:
+        document = _sort_json_ld(json.loads(content))
+        return json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return content
+
+
+def _sort_json_ld(value: Any) -> Any:  # noqa: ANN401
+    """Trie les tableaux, sans ordre en JSON-LD, sauf ceux de `@list`."""
+
+    if isinstance(value, dict):
+        return {
+            key: [_sort_json_ld(item) for item in child] if key == "@list" else _sort_json_ld(child)
+            for key, child in value.items()
+        }
+    if isinstance(value, list):
+        return sorted(
+            (_sort_json_ld(item) for item in value),
+            key=lambda item: json.dumps(item, sort_keys=True),
+        )
+    return value
+
+
+def _write(graph: Graph, path: Path, fmt: ExportFormat, titles: tuple[str, ...]) -> FileReport:
+    content = _serialize(graph, fmt)
     error = None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)

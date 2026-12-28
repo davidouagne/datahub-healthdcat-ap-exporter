@@ -4,6 +4,9 @@ export sans DataHub."""
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 
 import pytest
 from datahub.metadata import schema_classes as dh
@@ -346,3 +349,32 @@ def test_a_text_without_utf8_form_is_kept(tmp_path, ctx, no_datahub):
 
     assert "texte sans forme UTF-8" in original.stderr
     assert replay.stderr == original.stderr
+
+
+_REPLAY = """
+import sys
+from dh_healthdcat.cli import app
+app(["export-file", *sys.argv[1:]])
+"""
+
+
+@pytest.mark.parametrize("fmt", ["turtle", "json-ld", "n-triples"])
+def test_the_replay_is_identical_in_another_process(tmp_path, snapshot, fmt):
+    """D'un processus à l'autre, Python change l'ordre de parcours des ensembles, donc celui
+    des triplets que rend rdflib."""
+
+    contents = []
+    for seed in ("1", "2"):
+        output = tmp_path / f"rejeu-{seed}"
+        subprocess.run(
+            [
+                *(sys.executable, "-c", _REPLAY, "--base-uri", BASE_URI, "--format", fmt),
+                *("--from-snapshot", str(snapshot), "--output", str(output)),
+            ],
+            env={**os.environ, "PYTHONHASHSEED": seed},
+            capture_output=True,
+            check=False,  # code 1 : la sélection contient des jeux exclus
+        )
+        contents.append(output.read_bytes())
+
+    assert contents[0] == contents[1]
