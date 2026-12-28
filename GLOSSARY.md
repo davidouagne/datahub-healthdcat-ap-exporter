@@ -41,6 +41,11 @@ venir n'en fait partie qu'après vérification. La version de la bibliothèque c
 pas un engagement.
 _Avoid_: version de DataHub (ambigu serveur/client), version acryl-datahub
 
+**Instantané**:
+Le fichier JSON qui garde tout ce qu'un export a lu dans DataHub, pour le refaire sans DataHub
+(ADR-0008). Il ne contient ni connexion, ni URI de base.
+_Avoid_: dump, cache, sauvegarde, snapshot (hors noms d'options et de code)
+
 ### Côté HealthDCAT-AP / RDF
 
 **Modèle pivot**:

@@ -167,7 +167,7 @@ déclare pas (ajouté le 2026-12-28, #343).
 | ID | Exigence | Critère d'acceptation |
 |----|----------|------------------------|
 | REQ-401 | Les URN trouvées par la recherche sont triées. L'ordre de `--urn` est conservé | Given deux recherches qui rendent les mêmes URN dans un ordre différent, Then les fichiers et l'ordre d'envoi sont identiques |
-| REQ-402 | `export-file --save-snapshot <fichier>` écrit en JSON trié tout ce qui a été lu : URN choisies, aspects, dernier `datasetProfile`, définitions de SP, version du serveur. L'URI de base n'en fait pas partie | Le fichier contient un numéro de format, et aucun secret de connexion |
+| REQ-402 | `export-file --save-snapshot <fichier>` écrit en JSON trié tout ce qui a été lu : URN choisies, aspects, taille du dernier `datasetProfile` (le reste contient des valeurs réelles, #306), définitions de SP, version du serveur. L'URI de base n'en fait pas partie | Le fichier contient un numéro de format, et aucun secret de connexion |
 | REQ-403 | `export-file --from-snapshot <fichier>` rejoue l'export sans réseau | Given un instantané, When il est rejoué deux fois, Then les fichiers sont identiques à l'octet près, et identiques à l'export d'origine si l'URI de base est la même |
 | REQ-404 | Un instantané d'un format inconnu est refusé | Code de sortie 2, avec le format attendu |
 | REQ-405 | `--from-snapshot` refuse `--urn`, `--domain`, `--tag` et `--exclude-tag` : l'instantané contient déjà la sélection. L'URI de base reste à fournir | Given `--from-snapshot` et `--urn`, Then code de sortie 2, sans fichier écrit |

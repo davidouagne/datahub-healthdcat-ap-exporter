@@ -74,7 +74,9 @@ qui sort est voulu ».
    jeu. `string` et `rich_text` sont équivalents.
 
 4. **L'instantané est la seule entrée de la traduction.** Les aspects lus sont écrits en JSON
-   trié, avec la liste triée des URN. Rejouer un instantané donne le même fichier à l'octet près.
+   trié, avec les URN dans l'ordre de l'export : triées, ou celui de `--urn`. Rejouer un instantané
+   donne le même fichier à l'octet près. Du profil d'un asset, seule la taille est gardée : le reste,
+   que l'export ne lit pas, contient des valeurs réelles des données (décision du 2026-12-28, #306).
 
 5. **Contrat de sortie.** `output_contract.yml` liste, par classe RDF, les propriétés émises,
    leur cardinalité et la nature de leur valeur. Tout triplet hors de cette liste est un **bug de
