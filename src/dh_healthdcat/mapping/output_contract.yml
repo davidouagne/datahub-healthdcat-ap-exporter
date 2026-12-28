@@ -105,7 +105,8 @@ vcard:Kind:
     max: 1
     justification: >-
       Nom du contact. L'ontologie vCard en demande au moins un par vcard:Kind
-      (https://www.w3.org/2006/vcard/ns). Écart : un contact saisi sans nom est émis sans.
+      (https://www.w3.org/2006/vcard/ns). Écart : un contact saisi sans nom est émis sans,
+      avec un avertissement.
   vcard:hasEmail: { kind: iri, max: 1 }
   vcard:hasURL: { kind: iri, max: 1 }
 

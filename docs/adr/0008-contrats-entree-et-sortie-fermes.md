@@ -50,6 +50,9 @@ qui sort est voulu ».
    inversées, ou plusieurs valeurs pour une SP `SINGLE`, sont tous ignorés. Sur un champ exigé, la
    valeur ignorée laisse le champ absent, donc le jeu est exclu.
 
+   Un nom de contact absent donne aussi un WARNING (décision du 2026-12-28, #344) : la Release 8 ne le
+   liste pas, mais l'ontologie vCard, qui définit le terme, en demande un (ADR-0007).
+
    La **même valeur répétée** dans une SP `SINGLE` est gardée, mais tracée par un WARNING (décision
    du 2026-12-27) : aucune saisie en trop ne passe en silence.
 

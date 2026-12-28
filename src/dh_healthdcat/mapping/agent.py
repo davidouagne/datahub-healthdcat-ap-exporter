@@ -172,7 +172,8 @@ def add_contact_point(
     report: MappingReport,
 ) -> URIRef | None:
     """dcat:contactPoint → vcard:Kind, avec hasEmail, hasURL ou les deux, en IRI.
-    Sans aucun des deux, il est omis (None), sauf s'il est exigé."""
+    Sans aucun des deux, il est omis (None), sauf s'il est exigé. Sans nom, il est émis avec
+    un WARNING : la Release 8 ne le demande pas, mais vCard oui (#344)."""
 
     if not (cp.email or cp.url):
         if not report.requires("dcat:contactPoint"):
@@ -189,6 +190,10 @@ def add_contact_point(
     graph.add((node, RDF.type, VCARD.Kind))
     if cp.name:
         graph.add((node, VCARD.fn, Literal(cp.name)))
+    else:
+        report.warn(
+            "vcard:fn", _name_field("contactPoint"), "manquant, l'ontologie vCard demande un nom"
+        )
     if cp.email:
         graph.add((node, VCARD.hasEmail, URIRef(f"mailto:{cp.email}")))
     if cp.url:
