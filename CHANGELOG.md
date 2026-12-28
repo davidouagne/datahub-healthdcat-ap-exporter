@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.10.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.9.0...v0.10.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* `csvw:primaryKey` n'est plus sur `csvw:Table`. La lire sur le `csvw:Schema` que cite `csvw:tableSchema`.
+
+### Features
+
+* déduire dcat:mediaType du format et retirer le commentaire de période ([4b3e039](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/4b3e03985626c209e33f4ca4191d87b92bf8fba2)), refs [#345](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/345)
+* émettre la clé primaire sur le schéma de la table ([c9665f9](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/c9665f9bdae905474bc6513f6a3738d502ce8257))
+* enregistrer un instantané et rejouer un export sans DataHub ([974f7f8](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/974f7f84e07d0b853bfe04c16b223c89da2fb660)), refs [#306](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/306)
+* garder l'état de poussée en local ou sur S3 ([1fd2f03](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/1fd2f033015f8604dbb53d0cef04bcbf82cf6739)), refs [#307](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/307)
+* garder le Turtle envoyé au HDH à côté de l'état de poussée ([5b48b29](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/5b48b29d3e813203843f0f684d024fdd5e25f64d)), refs [#308](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/308)
+* refuser tout triplet hors du contrat de sortie ([1159568](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/11595685396fa2e14a14e376be8b1516162c76d4)), refs [#303](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/303)
+* signaler un contact sans nom ([adf10bf](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/adf10bffa394d9a22f26e593490d89c4d1c16d84)), refs [#344](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/344)
+* vérifier ce que le HDH a conservé avec verify-hdh ([36f7f98](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/36f7f986ea9ed041f5cbbd2f5f3e6af2b01f3f54)), refs [#309](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/309)
+
+
+### Bug Fixes
+
+* écrire le JSON-LD et le N-Triples dans un ordre stable ([9abd1aa](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/9abd1aaa68c44c9f8a5d7e461500b55410482b9c)), refs [#306](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/306)
+* signaler les valeurs qui se perdaient sans trace ([a96e94f](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/a96e94fb2f9777da95650e7de473b7a2221bc1fc)), refs [#302](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/302)
+
 ## [0.9.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.8.1...v0.9.0) (2026-12-27)
 
 
