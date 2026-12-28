@@ -25,6 +25,19 @@ Deux choix antérieurs expliquent ces refus :
    publications de l'UE, DPV). Le code du HDH n'est plus une référence ; il renseigne
    seulement sur ce que le Catalogue sait lire.
 
+   *Précisé le 2026-12-28 :*
+   - **Où la lire** : le dépôt public de la Commission,
+     [`healthdataeu/healthdcat-ap`](https://code.europa.eu/healthdataeu/healthdcat-ap), dossier
+     `public/releases/release-8/` (spécification, règles, exemples). Le site `data.health.europa.eu`
+     en est la publication. Le dépôt n'a pas de tag : une release peut y être modifiée sur place,
+     d'où les empreintes de `tests/integration/conformance/manifest.yml`.
+   - **Ce que la Release 8 ne définit pas** (la clé primaire d'une table, le nom d'un contact) suit
+     la spécification qui définit le terme : ontologies du W3C (DCAT, CSVW, vCard) ou FOAF. Le code
+     du HDH ne justifie jamais un choix : il sert à mesurer l'écart entre les spécifications et son
+     catalogue.
+   - **Transformer plutôt que supprimer** : une information présente dans DataHub et dans ces
+     spécifications est exportée, avec un exemple.
+
 2. **Un vocabulaire vendu se corrige ici** quand la documentation officielle le contredit.
    Chaque correction est consignée dans `docs/research/hdh-healthdcat-ap-gaps.md`, avec sa
    source et sa date. Une resynchronisation avec le HDH ne doit pas l'écraser.
