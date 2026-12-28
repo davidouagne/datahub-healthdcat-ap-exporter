@@ -15,6 +15,7 @@ plutôt que `uuid4` aléatoire.
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 
 from rdflib import URIRef
@@ -26,9 +27,12 @@ _SEED_NAMESPACE = uuid.UUID("f26a1c9e-6e3b-4a63-9e33-9c1a9f4a9c8a")
 def stable_id(*parts: str) -> str:
     """UUID déterministe à partir d'une ou plusieurs chaînes (ex. URN + rôle)."""
 
-    # Un demi-codet isolé n'a pas de forme UTF-8, et `uuid5` lèverait (#302).
-    seed = "|".join(parts).encode("utf-8", "backslashreplace").decode("utf-8")
-    return str(uuid.uuid5(_SEED_NAMESPACE, seed))
+    # `uuid.uuid5`, sauf qu'il lève sur un demi-codet isolé, sans forme UTF-8 (#302).
+    # `surrogatepass` lui en donne une qu'aucun texte valide n'a : deux graines distinctes
+    # ne se confondent pas (#303).
+    seed = "|".join(parts).encode("utf-8", "surrogatepass")
+    digest = hashlib.sha1(_SEED_NAMESPACE.bytes + seed, usedforsecurity=False).digest()
+    return str(uuid.UUID(bytes=digest[:16], version=5))
 
 
 def node_uri(kind: str, *seed_parts: str) -> URIRef:

@@ -1,0 +1,139 @@
+# Contrat de sortie (ADR-0008) : tout ce que l'exporteur peut émettre, et rien d'autre.
+# Un triplet absent d'ici arrête la commande. Ajouter une propriété au mapping demande donc
+# de la décrire ici.
+#
+# classe RDF → propriété → description :
+#   kind  : iri (URI citée), node (ressource décrite dans le même graphe) ou literal
+#   class : classe du node
+#   type  : pour un literal, un ou plusieurs de `text` (sans type ni langue), `@langue`,
+#           ou un type comme `xsd:date`
+#   max   : nombre maximal de valeurs ; sans maximum s'il est absent
+#
+# Les minimums sont contrôlés par SHACL, pas ici. Une classe sans propriété (`{}`) est
+# seulement déclarée : sur une ressource citée, ou en second type du jeu (`dcat:Resource`).
+
+dcat:Dataset:
+  dct:identifier: { kind: literal, type: "xsd:anyURI", max: 1 }
+  dct:title: { kind: literal, type: "@fr", max: 1 }
+  dct:description: { kind: literal, type: "@fr", max: 1 }
+  dct:alternative: { kind: literal, type: text, max: 1 }
+  dcat:keyword: { kind: literal, type: text }
+  dcat:theme: { kind: iri }
+  dct:type: { kind: iri, max: 1 }
+  dct:accessRights: { kind: iri, max: 1 }
+  dcatap:applicableLegislation: { kind: iri }
+  dct:language: { kind: iri }
+  dct:publisher: { kind: node, class: "foaf:Agent", max: 1 }
+  dct:creator: { kind: node, class: "foaf:Agent", max: 1 }
+  healthdcatap:hdab: { kind: node, class: "foaf:Agent", max: 1 }
+  dcat:contactPoint: { kind: node, class: "vcard:Kind", max: 1 }
+  dct:provenance: { kind: node, class: "dct:ProvenanceStatement", max: 1 }
+  dpv:hasPurpose: { kind: node, class: "dpv:Purpose", max: 1 }
+  healthdcatap:healthCategory: { kind: iri }
+  healthdcatap:healthTheme: { kind: iri }
+  dct:spatial: { kind: iri }
+  dct:issued: { kind: literal, type: "xsd:date", max: 1 }
+  dct:modified: { kind: literal, type: "xsd:dateTime", max: 1 }
+  dct:accrualPeriodicity: { kind: iri, max: 1 }
+  dct:license: { kind: iri, max: 1 }
+  dct:isReferencedBy: { kind: iri }
+  dct:conformsTo: { kind: iri }
+  dcat:landingPage: { kind: iri, max: 1 }
+  foaf:page: { kind: iri }
+  dct:relation: { kind: iri, max: 1 }
+  dct:temporal: { kind: node, class: "dct:PeriodOfTime", max: 1 }
+  healthdcatap:retentionPeriod: { kind: node, class: "dct:PeriodOfTime", max: 1 }
+  healthdcatap:numberOfRecords: { kind: literal, type: "xsd:nonNegativeInteger", max: 1 }
+  healthdcatap:numberOfUniqueIndividuals: { kind: literal, type: "xsd:nonNegativeInteger", max: 1 }
+  healthdcatap:minTypicalAge: { kind: literal, type: "xsd:nonNegativeInteger", max: 1 }
+  healthdcatap:maxTypicalAge: { kind: literal, type: "xsd:nonNegativeInteger", max: 1 }
+  healthdcatap:populationCoverage: { kind: literal, type: "@fr", max: 1 }
+  healthdcatap:hasCodingSystem: { kind: iri }
+  healthdcatap:hasCodeValues: { kind: literal, type: text }
+  dpv:hasLegalBasis: { kind: iri }
+  dpv:hasPersonalData: { kind: iri }
+  healthdcatap:hasStructuredData: { kind: literal, type: "xsd:boolean", max: 1 }
+  dcat:distribution: { kind: node, class: "dcat:Distribution" }
+  adms:sample: { kind: node, class: "dcat:Distribution" }
+  healthdcatap:hasVariables: { kind: node, class: "csvw:TableGroup", max: 1 }
+
+dcat:Resource: {}
+
+dcat:Distribution:
+  dct:title: { kind: literal, type: text, max: 1 }
+  dct:description: { kind: literal, type: "@fr", max: 1 }
+  dcat:accessURL: { kind: iri, max: 1 }
+  dcat:downloadURL: { kind: iri, max: 1 }
+  dcat:mediaType: { kind: iri, max: 1 }
+  adms:status: { kind: iri, max: 1 }
+  dct:format: { kind: iri, max: 1 }
+  dct:license: { kind: iri, max: 1 }
+  dcatap:applicableLegislation: { kind: iri }
+  dct:issued: { kind: literal, type: "xsd:dateTime", max: 1 }
+  dct:modified: { kind: literal, type: "xsd:dateTime", max: 1 }
+  dcat:byteSize: { kind: literal, type: "xsd:nonNegativeInteger", max: 1 }
+  dct:rights: { kind: node, class: "dct:RightsStatement", max: 1 }
+
+foaf:Agent:
+  foaf:name: { kind: literal, type: text, max: 1 }
+  cv:contactPoint: { kind: node, class: "cv:ContactPoint", max: 1 }
+  dct:type: { kind: iri, max: 1 }
+  foaf:homepage: { kind: iri, max: 1 }
+  foaf:mbox: { kind: iri, max: 1 }
+  dct:description: { kind: literal, type: "@fr", max: 1 }
+
+cv:ContactPoint:
+  cv:email: { kind: literal, type: text, max: 1 }
+  cv:contactPage: { kind: iri, max: 1 }
+
+vcard:Kind:
+  vcard:fn: { kind: literal, type: text, max: 1 }
+  vcard:hasEmail: { kind: iri, max: 1 }
+  vcard:hasURL: { kind: iri, max: 1 }
+
+dct:PeriodOfTime:
+  dcat:startDate: { kind: literal, type: "xsd:date", max: 1 }
+  dcat:endDate: { kind: literal, type: "xsd:date", max: 1 }
+  rdfs:comment: { kind: literal, type: "@fr", max: 1 }
+
+dct:ProvenanceStatement:
+  rdfs:label: { kind: literal, type: "@fr", max: 1 }
+
+dct:RightsStatement:
+  rdfs:label: { kind: literal, type: "@fr", max: 1 }
+
+dpv:Purpose:
+  dct:description: { kind: literal, type: "@fr", max: 1 }
+
+skos:Concept:
+  skos:prefLabel: { kind: literal, type: "@fr", max: 1 }
+
+csvw:TableGroup:
+  dct:title: { kind: literal, type: "@fr", max: 1 }
+  csvw:table: { kind: node, class: "csvw:Table" }
+
+csvw:Table:
+  dct:title: { kind: literal, type: text, max: 1 }
+  csvw:url: { kind: iri, max: 1 }
+  csvw:primaryKey: { kind: literal, type: text }
+  csvw:column: { kind: node, class: "csvw:Column" }
+
+csvw:Column:
+  csvw:name: { kind: literal, type: text, max: 1 }
+  csvw:title: { kind: literal, type: text, max: 1 }
+  csvw:datatype: { kind: literal, type: text, max: 1 }
+  # Sans langue quand le titre de la colonne tient lieu de description.
+  dct:description: { kind: literal, type: ["@fr", text], max: 1 }
+
+# Classes déclarées sur des ressources citées (mapping/cited.py).
+dct:Frequency: {}
+dct:LicenseDocument: {}
+dct:LinguisticSystem: {}
+dct:Location: {}
+dct:MediaType: {}
+dct:MediaTypeOrExtent: {}
+dct:Standard: {}
+dpv:LegalBasis: {}
+dpv:PersonalData: {}
+foaf:Document: {}
+ont:LegalResource: {}

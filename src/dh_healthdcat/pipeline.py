@@ -1,5 +1,5 @@
-"""Pipeline unifié : lecture -> mapping -> rapport d'issues -> validation
-SHACL -> décision. Seam unique traversé par `export-file`, `push-hdh` et les
+"""Pipeline unifié : lecture -> mapping -> rapport d'issues -> contrat de sortie ->
+validation SHACL -> décision. Seam unique traversé par `export-file`, `push-hdh` et les
 tests (docs/specs/feature-export-pipeline.md) — `cli.py` ne fait plus que
 traduire les outcomes produits ici en présentation terminal.
 
@@ -21,6 +21,10 @@ qui distingue `export-file` (`--strict/--no-strict`) de `push-hdh` (toujours
 `strict=True`, jamais de `--no-strict` — ne pas envoyer de données invalides
 au HDH est une propriété de sûreté, pas une préférence configurable).
 
+Un graphe hors du contrat de sortie (`mapping/output_contract.py`) lève une
+`OutputContractError`, qui arrête la commande : c'est un bug de l'exporteur, pas une
+anomalie à corriger dans DataHub (ADR-0008).
+
 Chaque étape rend ses anomalies : lecture (`HealthDataset.reading_issues`), assets
 partagés, mapping, écriture. `prepare()` les réunit dans l'outcome, dans cet
 ordre, et décide."""
@@ -36,6 +40,7 @@ from rdflib import Graph, Literal, URIRef
 from dh_healthdcat.emit.hdh_client import HdhClientError, HdhTarget
 from dh_healthdcat.emit.state import PushState, PushStateError
 from dh_healthdcat.mapping.dataset import map_dataset
+from dh_healthdcat.mapping.output_contract import check_output
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
 from dh_healthdcat.reader.dataproduct import read_data_product
 from dh_healthdcat.reader.graph import ReadContext
@@ -99,6 +104,7 @@ def prepare(
 
         mapped = map_dataset(dataset)
         graph = mapped.graph
+        check_output(graph, urn)  # lève : un écart est un bug de l'exporteur
         shacl = validate_graph(graph)
         issues = (
             *dataset.reading_issues,

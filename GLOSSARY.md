@@ -70,6 +70,11 @@ Ce que l'exporteur accepte de lire dans DataHub, et l'issue de chaque valeur : �
 avec un avertissement, ou refusée, ce qui exclut le jeu (ADR-0008). Aucune ne disparaît en silence.
 _Avoid_: validation d'entrée, schéma
 
+**Contrat de sortie**:
+La liste des classes et propriétés RDF que l'exporteur peut émettre, avec la nature et le nombre
+de leurs valeurs (ADR-0008). Un écart est un bug de l'exporteur : il arrête la commande.
+_Avoid_: shape, profil, validation embarquée
+
 **Validation embarquée**:
 Le contrôle SHACL fait par l'exporteur avant tout envoi et par `dh-healthdcat validate`,
 sans réseau ni Docker, avec les règles du validateur officiel. Elle doit relever les mêmes

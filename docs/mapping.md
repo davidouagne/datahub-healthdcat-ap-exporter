@@ -26,6 +26,11 @@ dans chacun, avec un WARNING :
 - partage avec un DataProduct hors sélection : d'après l'aspect asset
   `dataProducts` (serveur 1.8+, absent en 1.7 : rien n'est signalé), #189.
 
+**Contrat de sortie** (ADR-0008, #303). `mapping/output_contract.yml` liste, par classe RDF, chaque
+propriété que l'exporteur peut émettre : nombre maximal, nature, type ou langue. Un écart est un bug de
+l'exporteur : la commande s'arrête et le message nomme la classe, la propriété et le DataProduct.
+Ce n'est pas une saisie à corriger dans DataHub, mais un défaut à signaler au projet.
+
 ## Espaces de noms (`mapping/namespaces.py`)
 
 Alignés sur `queries.yaml:prefixes_ttl` côté HDH. `DCT` est un alias de
