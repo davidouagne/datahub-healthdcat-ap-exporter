@@ -13,6 +13,8 @@ appel réseau :
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from dh_healthdcat.config import (
@@ -20,10 +22,12 @@ from dh_healthdcat.config import (
     Config,
     ConfigError,
     Profile,
+    S3Location,
     find_config_file,
     load_config,
     normalize_url,
     resolve_base_uri,
+    resolve_state_location,
     resolve_target,
 )
 
@@ -504,3 +508,85 @@ class TestResolveBaseUri:
         )
 
         assert load_config(path).profiles["prod"].base_uri == "https://data.exemple.fr"
+
+
+class TestStateLocation:
+    """Emplacement de l'état de poussée (#307, REQ-501/502)."""
+
+    def _config(self, tmp_path, body: str) -> Config:
+        path = tmp_path / "config.yml"
+        path.write_text(f"profiles:\n  prod:\n{body}", encoding="utf-8")
+        return load_config(path)
+
+    def _resolve(self, config: Config | None, cli_state_file: str | None = None):
+        return resolve_state_location(
+            config=config, env={}, cli_state_file=cli_state_file, cli_profile=None
+        )
+
+    def test_default_is_the_local_file(self):
+        assert self._resolve(None) == Path(".dh-healthdcat-state.json")
+
+    def test_s3_url_of_the_option_uses_the_endpoint_of_the_profile(self, tmp_path):
+        config = self._config(tmp_path, "    s3_endpoint_url: https://s3.exemple.fr/\n")
+
+        assert self._resolve(config, "s3://etats/a/b/") == S3Location(
+            bucket="etats", prefix="a/b", endpoint_url="https://s3.exemple.fr"
+        )
+
+    def test_home_shortcut_is_expanded_in_the_profile(self, tmp_path):
+        config = self._config(tmp_path, "    state_file: ~/etat.json\n")
+
+        assert self._resolve(config) == Path.home() / "etat.json"
+
+    @pytest.mark.parametrize(
+        "location", ["", "s3://", "s3:///cle", "s3:/etats/a", "gs://etats/a", "s3://etats/a?b=c"]
+    )
+    def test_unusable_location_is_refused(self, location):
+        with pytest.raises(ConfigError, match="--state-file"):
+            self._resolve(None, location)
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "aws_access_key_id: SECRET",
+            "AWS_SECRET_ACCESS_KEY: SECRET",
+            "aws-session-token: SECRET",
+            "s3_secret_key: SECRET",
+            "s3: {access_key: SECRET}",
+            "secretAccessKey: SECRET",
+            "aws_secret: SECRET",
+            "state_file: s3://CLE:abc/SECRET@etats/a",  # un secret AWS peut contenir `/`
+            "state_file: s3://CLE:SECRET@etats/a",
+            "s3_endpoint_url: https://CLE:SECRET@s3.exemple.fr",
+        ],
+    )
+    def test_file_with_s3_credentials_is_refused_without_showing_them(self, tmp_path, line):
+        with pytest.raises(ConfigError, match="AWS_ACCESS_KEY_ID") as error:
+            self._config(tmp_path, f"    {line}\n")
+
+        assert "SECRET" not in str(error.value).replace("AWS_SECRET_ACCESS_KEY", "")
+        assert str(tmp_path / "config.yml") in str(error.value)
+
+    def test_s3_credentials_outside_a_profile_are_refused(self, tmp_path):
+        path = tmp_path / "config.yml"
+        path.write_text("aws_access_key_id: SECRET\nprofiles: {}\n", encoding="utf-8")
+
+        with pytest.raises(ConfigError, match="AWS_ACCESS_KEY_ID"):
+            load_config(path)
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "state_file: 3",
+            "state_file:",  # vide : sans doute un oubli, pas un choix du fichier local
+            "s3_endpoint_url:",
+            "s3_endpoint_url: s3.exemple.fr",
+            "state_file: s3://etats/a?cle=SECRET",
+            "s3_endpoint_url: https://s3.exemple.fr/?cle=SECRET",
+        ],
+    )
+    def test_malformed_value_names_the_profile(self, tmp_path, line):
+        with pytest.raises(ConfigError, match="prod") as error:
+            self._config(tmp_path, f"    {line}\n")
+
+        assert "SECRET" not in str(error.value)

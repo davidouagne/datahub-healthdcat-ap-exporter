@@ -5,14 +5,15 @@ Sépare strictement l'I/O (`find_config_file`, `load_config`) de la décision
 (`resolve_target`) : c'est ce qui rend la précédence
 `--hdh-url` > `$HDH_URL` > profil testable sans réseau, sans fichier, sans
 `monkeypatch` sur `os.environ` (REQ-007) — même contrainte que le reste du
-dépôt (CONTRIBUTING.md:24-28). `resolve_target` reçoit `config` et `env` déjà
+dépôt (CONTRIBUTING.md, « Lancer les tests »). `resolve_target` reçoit `config` et `env` déjà
 construits ; c'est `cli.py` qui fait le pont vers le système de fichiers et
 `os.environ` réels."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+import re
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
@@ -22,8 +23,18 @@ from dh_healthdcat.reader.values import is_absolute_iri
 
 DEFAULT_API_KEY_ENV = "HDH_API_KEY"
 CONFIG_FILENAME = ".dh-healthdcat.yml"
+DEFAULT_STATE_PATH = Path(".dh-healthdcat-state.json")
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
+
+# Clés d'un identifiant S3, une fois mises en minuscules sans séparateur (REQ-502).
+_S3_CREDENTIAL_KEY = re.compile(
+    r"(aws|s3)?(accesskey(id)?|secret(access)?key|(session|security)token)|(aws|s3)secret"
+)
+_S3_CREDENTIALS_HINT = (
+    "n'est pas autorisé dans un fichier de configuration versionnable — définissez les variables "
+    "d'environnement AWS_ACCESS_KEY_ID et AWS_SECRET_ACCESS_KEY à la place."
+)
 
 
 class ConfigError(Exception):
@@ -34,11 +45,22 @@ class ConfigError(Exception):
 
 
 @dataclass(frozen=True, slots=True)
+class S3Location:
+    """Dossier `s3://bucket/prefix`, sur AWS ou à l'adresse `endpoint_url`."""
+
+    bucket: str
+    prefix: str  # sans `/` aux extrémités ; vide pour la racine du bucket
+    endpoint_url: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Profile:
     name: str
     url: str | None = None
     api_key_env: str | None = None
     base_uri: str | None = None
+    state_file: Path | S3Location | None = None
+    s3_endpoint_url: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +114,56 @@ def normalize_base_uri(raw: object) -> str:
     return value.rstrip("/")
 
 
+def _parse_state_location(raw: object) -> Path | S3Location:
+    """Chemin local ou `s3://bucket/prefixe`. `ValueError` sinon ; le message ne reprend pas
+    une URL, où un identifiant a pu être glissé."""
+
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError(f"doit être un chemin ou une URL s3://bucket/prefixe (reçu {raw!r}).")
+    value = raw.strip()
+    scheme, separator, rest = value.partition("://")
+    if not separator:
+        if value.lower().startswith("s3:"):
+            raise ValueError(f"doit commencer par s3:// (reçu {raw!r}).")
+        return Path(value)
+    if "@" in rest:  # avant tout découpage : un secret AWS peut contenir `/`
+        raise ValueError(f"contient un identifiant, ce qui {_S3_CREDENTIALS_HINT}")
+    bucket, _, prefix = rest.partition("/")
+    if scheme.lower() != "s3" or not bucket or re.search(r"[?#\s]", rest):
+        raise ValueError(
+            "doit être un chemin ou une URL s3://bucket/prefixe, sans espace, ni `?`, ni `#`."
+        )
+    return S3Location(bucket=bucket, prefix=prefix.strip("/"))
+
+
+def _parse_s3_endpoint(raw: object) -> str:
+    """Adresse http(s) d'un S3 hors AWS. `ValueError` sinon."""
+
+    if isinstance(raw, str) and "@" in raw:
+        raise ValueError(f"contient un identifiant, ce qui {_S3_CREDENTIALS_HINT}")
+    if isinstance(raw, str) and re.search(r"[?#]", raw):  # sans la reprendre : voir ci-dessus
+        raise ValueError("ne doit contenir ni `?` ni `#`.")
+    return normalize_base_uri(raw)
+
+
+def _keys(node: object) -> Iterator[str]:
+    """Toutes les clés d'un document YAML, à toute profondeur."""
+
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield str(key)
+            yield from _keys(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _keys(value)
+
+
+def _refuse_s3_credentials(raw: object, path: Path) -> None:
+    for key in _keys(raw):
+        if _S3_CREDENTIAL_KEY.fullmatch(re.sub(r"[-_ ]", "", key.lower())):
+            raise ConfigError(f"`{key}` ({path}) {_S3_CREDENTIALS_HINT}")
+
+
 def find_config_file(
     *, explicit: Path | None, env: Mapping[str, str], cwd: Path, home: Path
 ) -> Path | None:
@@ -126,6 +198,54 @@ def find_config_file(
     return None
 
 
+def _load_profile(name: str, raw_body: object, path: Path) -> Profile:
+    body = raw_body or {}
+    if not isinstance(body, dict):
+        raise ConfigError(f"Profil {name!r} invalide ({path}) : attendu un mapping")
+    if "api_key" in body:
+        raise ConfigError(
+            f"Profil {name!r} ({path}) : `api_key` en clair n'est pas autorisé dans un fichier "
+            "de configuration versionnable — déclarez `api_key_env` (nom de variable "
+            "d'environnement) à la place."
+        )
+    url = body.get("url")
+    api_key_env = body.get("api_key_env")
+    base_uri = body.get("base_uri")
+    if url is not None and not isinstance(url, str):
+        raise ConfigError(f"Profil {name!r} ({path}) : `url` doit être une chaîne (reçu {url!r}).")
+    if api_key_env is not None and not isinstance(api_key_env, str):
+        raise ConfigError(
+            f"Profil {name!r} ({path}) : `api_key_env` doit être une chaîne (reçu {api_key_env!r})."
+        )
+    if base_uri is not None:
+        try:
+            base_uri = normalize_base_uri(base_uri)
+        except ValueError as exc:
+            raise ConfigError(f"Profil {name!r} ({path}) : `base_uri` {exc}") from None
+    state_file = body.get("state_file")
+    if "state_file" in body:  # présent mais vide : refusé, plutôt que pris pour le défaut
+        try:
+            state_file = _parse_state_location(state_file)
+        except ValueError as exc:
+            raise ConfigError(f"Profil {name!r} ({path}) : `state_file` {exc}") from None
+        if isinstance(state_file, Path):  # aucun shell n'a développé `~`
+            state_file = state_file.expanduser()
+    s3_endpoint_url = body.get("s3_endpoint_url")
+    if "s3_endpoint_url" in body:
+        try:
+            s3_endpoint_url = _parse_s3_endpoint(s3_endpoint_url)
+        except ValueError as exc:
+            raise ConfigError(f"Profil {name!r} ({path}) : `s3_endpoint_url` {exc}") from None
+    return Profile(
+        name=name,
+        url=url,
+        api_key_env=api_key_env,
+        base_uri=base_uri,
+        state_file=state_file,
+        s3_endpoint_url=s3_endpoint_url,
+    )
+
+
 def load_config(path: Path) -> Config:
     """Charge et valide le fichier YAML de configuration. Avec
     `resolve_target`, seule fonction du module à faire de l'I/O."""
@@ -141,41 +261,15 @@ def load_config(path: Path) -> Config:
             f"Fichier de configuration invalide ({path}) : attendu un mapping en racine"
         )
 
+    _refuse_s3_credentials(raw, path)
+
     raw_profiles = raw.get("profiles") or {}
     if not isinstance(raw_profiles, dict):
         raise ConfigError(
             f"Fichier de configuration invalide ({path}) : `profiles` doit être un mapping"
         )
 
-    profiles: dict[str, Profile] = {}
-    for name, raw_body in raw_profiles.items():
-        body = raw_body or {}
-        if not isinstance(body, dict):
-            raise ConfigError(f"Profil {name!r} invalide ({path}) : attendu un mapping")
-        if "api_key" in body:
-            raise ConfigError(
-                f"Profil {name!r} ({path}) : `api_key` en clair n'est pas autorisé dans un fichier "
-                "de configuration versionnable — déclarez `api_key_env` (nom de variable "
-                "d'environnement) à la place."
-            )
-        url = body.get("url")
-        api_key_env = body.get("api_key_env")
-        base_uri = body.get("base_uri")
-        if url is not None and not isinstance(url, str):
-            raise ConfigError(
-                f"Profil {name!r} ({path}) : `url` doit être une chaîne (reçu {url!r})."
-            )
-        if api_key_env is not None and not isinstance(api_key_env, str):
-            raise ConfigError(
-                f"Profil {name!r} ({path}) : `api_key_env` doit être une chaîne "
-                f"(reçu {api_key_env!r})."
-            )
-        if base_uri is not None:
-            try:
-                base_uri = normalize_base_uri(base_uri)
-            except ValueError as exc:
-                raise ConfigError(f"Profil {name!r} ({path}) : `base_uri` {exc}") from None
-        profiles[name] = Profile(name=name, url=url, api_key_env=api_key_env, base_uri=base_uri)
+    profiles = {name: _load_profile(name, body, path) for name, body in raw_profiles.items()}
 
     default_profile = raw.get("default_profile")
     if default_profile is not None and default_profile not in profiles:
@@ -235,6 +329,29 @@ def resolve_base_uri(
         "Aucune URI de base : passez --base-uri https://votre-domaine.example, ou déclarez "
         f"`base_uri` dans {where} (voir README, « Configuration de l'instance »)."
     )
+
+
+def resolve_state_location(
+    *,
+    config: Config | None,
+    env: Mapping[str, str],
+    cli_state_file: str | None,
+    cli_profile: str | None,
+) -> Path | S3Location:
+    """Emplacement de l'état de poussée (#307) : `--state-file` > `state_file` du profil
+    sélectionné > fichier local par défaut. L'adresse d'un S3 hors AWS vient toujours du
+    profil. Fonction pure, comme `resolve_target`."""
+
+    profile = select_profile(config=config, env=env, cli_profile=cli_profile)
+    location = profile.state_file if profile else None
+    if cli_state_file is not None:
+        try:
+            location = _parse_state_location(cli_state_file)
+        except ValueError as exc:
+            raise ConfigError(f"--state-file {exc}") from None
+    if isinstance(location, S3Location) and profile is not None:
+        return replace(location, endpoint_url=profile.s3_endpoint_url)
+    return location or DEFAULT_STATE_PATH
 
 
 def resolve_target(

@@ -23,7 +23,8 @@ uv run pytest
 ```
 
 Aucun test ne nécessite d'instance [DataHub](https://datahubproject.io/) ou [Catalogue de métadonnées de la Plateforme des Données de Santé](https://catalogue-metadonnees.health-data-hub.fr/) réelle : le `reader` est
-testé contre un double (`tests/fixtures/fake_datahub.py`), le `mapping` et la
+testé contre un double (`tests/fixtures/fake_datahub.py`), S3 contre un petit serveur local
+(`tests/fixtures/fake_s3.py`), le `mapping` et la
 validation SHACL contre des graphes construits à la main. Toute contribution
 touchant à la lecture DataHub ou au mapping RDF doit rester testable hors
 ligne de la même façon. Seul le contrôle Docker d'une version DataHub, hors
@@ -60,8 +61,9 @@ reader/  →  mapping/  →  validate/  →  emit/
 - **`emit/`** — sérialise le graphe vers un fichier (Turtle, JSON-LD,
   N-Triples), pousse vers `/ingest/datasets` du HDH (`hdh_client.py`), et
   porte l'état de poussée durable (`state.py::PushState`), cloisonné par
-  instance.
-- **`config.py`** — résout l'instance de destination de `push-hdh` (URL, clé)
+  instance, en local ou sur S3 (`storage.py`).
+- **`config.py`** — résout l'instance de destination de `push-hdh` (URL, clé), l'URI de base
+  et l'emplacement de l'état de poussée
   par profils nommés déclarés dans `.dh-healthdcat.yml`. Séparé en deux :
   chargement (I/O sur le fichier YAML) et résolution (fonction pure,
   `resolve_target`, sans accès à `os.environ` — l'environnement lui est
@@ -127,12 +129,13 @@ Une release ne sort que si le paquet publié change pour ses utilisateurs
 | `docs`, `deps`, `build`, `ci`, `chore`, `refactor`, `style`, `test` | non | non |
 | tout type avec `!` ou un pied `BREAKING CHANGE:` | oui | oui |
 
-**Dépendances** : changer une contrainte dans les `dependencies` de `pyproject.toml`
+**Dépendances** : changer une contrainte dans les `dependencies` de `pyproject.toml`, ou dans
+un extra (`[project.optional-dependencies]`, comme `s3`),
 change ce qu'installe un utilisateur, donc le paquet. C'est un commit `feat`
 (par exemple une nouvelle version de DataHub supportée) ou `fix` (par exemple un
 plancher corrigé), jamais `deps` ni `build`. Un changement de `uv.lock` seul ou
 du groupe `dev` n'est ni l'un ni l'autre : il ne change pas ce qu'installe un
-utilisateur. Une PR Dependabot qui modifie les `dependencies` n'est pas
+utilisateur. Une PR Dependabot qui modifie les `dependencies` ou un extra n'est pas
 auto-mergée, même pour un patch : réécrire son commit en `feat` ou `fix` avant de
 la merger.
 

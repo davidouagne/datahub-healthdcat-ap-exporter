@@ -106,7 +106,7 @@ jobs:
           uv pip install --resolution lowest-direct -e . --group dev
 
       - name: Versions résolues
-        run: uv pip list | grep -E -i '^(acryl-datahub|rdflib|pyshacl|httpx|typer|click|pyyaml) '
+        run: uv pip list | grep -E -i '^(acryl-datahub|rdflib|pyshacl|httpx|typer|click|pyyaml|boto3) '
 
       - name: pytest + couverture
         run: uv run --no-sync pytest --cov=dh_healthdcat --cov-report=xml --cov-fail-under=90

@@ -233,7 +233,7 @@ def test_unwritable_state_after_a_creation_gives_the_id_and_stops(tmp_path):
     assert isinstance(outcome, Unrecorded)
     assert (outcome.urn, outcome.action) == (DATAPRODUCT_URN, PushAction.CREATED)
     assert outcome.hdh_id.startswith("hdh-")
-    assert str(state.path) in outcome.error
+    assert str(state.storage) in outcome.error
     assert outcome.not_sent == (OTHER_URN,)
     assert len(target.created) == 1
 

@@ -27,6 +27,11 @@ dependencies = [
     "packaging>=23.0",
 ]
 
+[project.optional-dependencies]
+# État de poussée sur S3 (#307). 1.36 : première version où les sommes de contrôle, que
+# des S3 hors AWS refusent, se règlent par `Config`.
+s3 = ["boto3>=1.36,<2.0"]
+
 [project.scripts]
 dh-healthdcat = "dh_healthdcat.cli:app"
 
@@ -45,6 +50,8 @@ dev = [
     "types-PyYAML>=6.0",
     # Tests sur entrées générées (#302).
     "hypothesis>=6.150,<7.0",
+    # Extra `s3` : les tests l'exercent. Même contrainte que l'extra.
+    "boto3>=1.36,<2.0",
 ]
 
 [tool.hatch.version]

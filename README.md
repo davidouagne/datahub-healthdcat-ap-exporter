@@ -65,6 +65,12 @@ Parcours d'un nouvel adoptant, de l'installation au premier export. Chaque étap
 pip install dh-healthdcat
 ```
 
+Pour garder l'état de poussée sur S3 (voir « État de poussée sur S3 ») :
+
+```bash
+pip install 'dh-healthdcat[s3]'
+```
+
 Pour contribuer (installation éditable, outils de développement) :
 
 ```bash
@@ -176,7 +182,9 @@ dh-healthdcat push-hdh --hdh-url https://catalogue.health-data-hub.fr
 
 Idempotent : une correspondance URN DataHub → id HDH est conservée (`.dh-healthdcat-state.json` par défaut) pour mettre à jour un jeu déjà poussé plutôt que d'en créer un doublon. Aucune requête réseau n'est émise pour un jeu qui ne passe pas la validation SHACL.
 
-L'état est écrit sur disque immédiatement après chaque jeu poussé avec succès (écriture atomique), pas seulement à la fin du lot : une poussée interrompue (Ctrl-C, coupure réseau) reprend sans dupliquer les jeux déjà envoyés. Exception : si une création échoue sans que l'on sache si le HDH a créé le jeu (délai dépassé, connexion coupée, erreur 5xx, réponse illisible), `push-hdh` signale le jeu en échec et demande de vérifier dans le Catalogue s'il a été créé, avant de relancer. Si l'état ne peut pas être écrit (disque plein, fichier verrouillé), l'envoi s'arrête ; après une création, il affiche l'id attribué par le HDH, à ajouter à la main dans le fichier (dans un ancien fichier `{urn: id}`, ajouter seulement la ligne `"urn": "id"`). Un fichier d'état illisible est refusé avant tout envoi. L'état est cloisonné par instance (par URL normalisée) : pousser vers deux instances avec le même `--state-file` ne mélange jamais leurs ids.
+L'état est écrit immédiatement après chaque jeu poussé avec succès (écriture atomique), pas seulement à la fin du lot : une poussée interrompue (Ctrl-C, coupure réseau) reprend sans dupliquer les jeux déjà envoyés. Exception : si une création échoue sans que l'on sache si le HDH a créé le jeu (délai dépassé, connexion coupée, erreur 5xx, réponse illisible), `push-hdh` signale le jeu en échec et demande de vérifier dans le Catalogue s'il a été créé, avant de relancer. Si l'état ne peut pas être écrit (disque plein, fichier verrouillé), l'envoi s'arrête ; après une création, il affiche l'id attribué par le HDH, à ajouter à la main dans le fichier (dans un ancien fichier `{urn: id}`, ajouter seulement la ligne `"urn": "id"`). Un fichier d'état illisible est refusé avant tout envoi. L'état est cloisonné par instance (par URL normalisée) : pousser vers deux instances avec le même `--state-file` ne mélange jamais leurs ids.
+
+**Ne lancez qu'un `push-hdh` à la fois par instance**, et par état s'il est partagé entre instances : l'état n'a pas de verrou. Deux envois simultanés peuvent créer un jeu en double, ou perdre un id que l'autre vient d'enregistrer.
 
 #### Configuration de l'instance (profils)
 
@@ -211,10 +219,39 @@ Résolution par champ, chacun indépendamment, du plus prioritaire au moins prio
 | Fichier de config | `--config` `>` `$HDH_CONFIG` `>` `./.dh-healthdcat.yml` `>` `~/.dh-healthdcat.yml` (premier trouvé, pas de fusion) |
 | Variable de clé API | `--api-key-env` `>` `api_key_env` du profil `>` `HDH_API_KEY` |
 | URI de base | `--base-uri` `>` `base_uri` du profil sélectionné — **obligatoire**, sans valeur par défaut |
+| État de poussée | `--state-file` `>` `state_file` du profil sélectionné `>` `.dh-healthdcat-state.json` dans le répertoire courant |
+| Adresse d'un S3 hors AWS | `s3_endpoint_url` du profil sélectionné |
 
 L'**URI de base** est l'espace de noms HTTP de l'adoptant : l'exporteur y forge `dct:identifier` (`<base>/dataset/<id>`). `export-file` et `push-hdh` la lisent dans le profil (`--config`/`--profile` valent aussi pour `export-file`) ou via `--base-uri`. Sans l'une ni l'autre, la commande s'arrête avant tout appel réseau (code de sortie 2). De même si l'URI contient une espace, un `?` ou un `#`.
 
 Sans fichier de configuration, `push-hdh --hdh-url … --base-uri …` (clé dans `$HDH_API_KEY`) fonctionne comme avant.
+
+#### État de poussée sur S3
+
+Dans un conteneur sans disque durable, un état local disparaît avec le conteneur, et l'envoi suivant recrée tous les jeux en double. Gardez-le alors sur S3 :
+
+```yaml
+profiles:
+  prod:
+    url: https://catalogue.health-data-hub.fr
+    base_uri: https://example.org
+    state_file: s3://mon-bucket/dh-healthdcat/prod   # dossier, pas fichier
+    s3_endpoint_url: https://s3.example.org          # seulement hors AWS
+```
+
+```bash
+pip install 'dh-healthdcat[s3]'
+export AWS_ACCESS_KEY_ID=...
+export AWS_SECRET_ACCESS_KEY=...
+export AWS_REGION=eu-west-3        # si votre S3 en demande une
+dh-healthdcat push-hdh --profile prod
+```
+
+- **Emplacement** : l'URL désigne un dossier, où l'état s'appelle `.dh-healthdcat-state.json`. `--state-file s3://…` l'emporte sur le profil ; l'adresse d'un S3 hors AWS vient toujours du profil, jamais de `AWS_ENDPOINT_URL`.
+- **Identifiants** : lus uniquement dans `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` et, pour des identifiants temporaires, `AWS_SESSION_TOKEN`. Ni `~/.aws/credentials`, ni le rôle de la machine ne servent. Un fichier de configuration qui contient un identifiant S3 est refusé (code de sortie 2).
+- **Droits** : `s3:GetObject` et `s3:PutObject` sur ce fichier, et `s3:ListBucket` sur le bucket. Sans ce dernier, S3 répond « accès refusé » pour un état qui n'existe pas encore, et le premier envoi s'arrête.
+- **Absent ou inaccessible** : un état absent est un état vide. Un accès refusé, un bucket inconnu, un S3 injoignable ou un contenu illisible arrêtent la commande avant tout envoi.
+- **Passer du local à S3** : copiez d'abord votre fichier d'état dans ce dossier, sous le nom `.dh-healthdcat-state.json`. Sinon, tous les jeux sont recréés.
 
 ## Structure du dépôt
 

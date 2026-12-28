@@ -4,13 +4,13 @@ docs/specs/feature-catalogue-instance-config.md, REQ-008/009. L'alternative
 "écrite dans DataHub via structured property" (P1-4, --write-back) n'est pas
 ce module — voir cli.py.
 
-`PushState` possède son chemin et sa politique de persistance : `record()`
-écrit sur disque immédiatement, en écriture atomique (fichier temporaire puis
-`os.replace`), plutôt que de laisser l'appelant décider quand sauvegarder.
+`PushState` possède son stockage, local ou S3 (emit/storage.py, #307), et sa
+politique de persistance : `record()` écrit immédiatement, en remplaçant le
+fichier en une fois, plutôt que de laisser l'appelant décider quand sauvegarder.
 Une poussée interrompue en cours de lot ne perd donc que le jeu en cours, pas
 les ids déjà attribués (spec-feature-export-pipeline.md, stories 8/12/18).
 
-Le document en mémoire (et sur disque) porte tous les compartiments
+Le document en mémoire (et dans le fichier) porte tous les compartiments
 (`{"version": 2, "instances": {url normalisée: {urn: id}}}`), pas seulement
 celui de l'instance courante : `record()` ne réécrit que son propre
 compartiment, jamais celui d'une autre instance qui partagerait le même
@@ -20,24 +20,28 @@ n'est sûr qu'en l'absence d'écriture concurrente entre `open()` et
 
 Tout échec est une `PushStateError` (#280) : un fichier inutilisable est refusé
 à l'ouverture, sans être modifié, plutôt que pris pour un état vide, qui ferait
-recréer tous les jeux."""
+recréer tous les jeux. Un S3 inaccessible à l'ouverture est une
+`PushStateAccessError`."""
 
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import Callable
-from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-DEFAULT_STATE_PATH = Path(".dh-healthdcat-state.json")
+from dh_healthdcat.emit.storage import LocalFile, Storage, StorageError
+
 _FORMAT_VERSION = 2
 
 
 class PushStateError(Exception):
     """Fichier d'état inutilisable à l'ouverture, ou impossible à écrire (#280)."""
+
+
+class PushStateAccessError(PushStateError):
+    """État sur S3 impossible à lire, sans que l'on sache s'il existe (#307)."""
 
 
 def _is_ids(value: object) -> bool:
@@ -63,7 +67,7 @@ def _format_problem(raw: object) -> str | None:
 
 @dataclass(slots=True)
 class PushState:
-    path: Path
+    storage: Storage
     instance: str
     _document: dict[str, Any] = field(
         default_factory=lambda: {"version": _FORMAT_VERSION, "instances": {}}
@@ -72,7 +76,7 @@ class PushState:
     @classmethod
     def open(
         cls,
-        path: Path = DEFAULT_STATE_PATH,
+        location: Path | Storage,
         *,
         instance: str,
         on_warning: Callable[[str], None] | None = None,
@@ -80,19 +84,23 @@ class PushState:
         """`instance` doit être l'URL normalisée par
         `dh_healthdcat.config.normalize_url` — c'est elle qui cloisonne les
         ids d'une instance à l'autre. `PushStateError` si le fichier existe mais
-        n'est pas utilisable."""
+        n'est pas utilisable, `PushStateAccessError` si S3 ne permet pas de le savoir."""
 
+        storage = LocalFile(location) if isinstance(location, Path) else location
         try:  # utf-8-sig : accepte la marque BOM d'un fichier corrigé à la main
-            raw = json.loads(path.read_text(encoding="utf-8-sig"))
-        except FileNotFoundError:
-            return cls(path=path, instance=instance)
+            content = storage.read()
+            if content is None:
+                return cls(storage=storage, instance=instance)
+            raw = json.loads(content.decode("utf-8-sig"))
+        except StorageError as exc:
+            raise PushStateAccessError(f"état de poussée {storage} inaccessible ({exc})") from exc
         except (OSError, ValueError) as exc:  # ValueError : JSON ou UTF-8 invalide
-            raise PushStateError(f"état de poussée {path} illisible ({exc})") from exc
+            raise PushStateError(f"état de poussée {storage} illisible ({exc})") from exc
         if (problem := _format_problem(raw)) is not None:
-            raise PushStateError(f"état de poussée {path} inutilisable : {problem}")
+            raise PushStateError(f"état de poussée {storage} inutilisable : {problem}")
 
         if "version" in raw:
-            return cls(path=path, instance=instance, _document=raw)
+            return cls(storage=storage, instance=instance, _document=raw)
 
         # Format historique plat {urn: id} (REQ-009) : repris en mémoire sous
         # l'instance courante, sans aucune écriture ici — le fichier reste
@@ -104,14 +112,14 @@ class PushState:
                 f"{instance!r} ({len(raw)} id(s))."
             )
         document = {"version": _FORMAT_VERSION, "instances": {instance: dict(raw)}}
-        return cls(path=path, instance=instance, _document=document)
+        return cls(storage=storage, instance=instance, _document=document)
 
     def hdh_id_for(self, dataset_urn: str) -> str | None:
         bucket: dict[str, str] = self._document["instances"].get(self.instance, {})
         return bucket.get(dataset_urn)
 
     def record(self, dataset_urn: str, hdh_id: str) -> None:
-        """Enregistre l'id et persiste immédiatement sur disque — uniquement
+        """Enregistre l'id et persiste immédiatement — uniquement
         le compartiment de l'instance courante ; les autres compartiments déjà
         chargés en mémoire depuis `open()` sont réécrits tels quels.
         `PushStateError` si l'écriture échoue : le fichier garde son contenu."""
@@ -119,17 +127,10 @@ class PushState:
         bucket = self._document["instances"].setdefault(self.instance, {})
         bucket[dataset_urn] = hdh_id
 
-        tmp_path = self.path.with_name(self.path.name + ".tmp")
+        text = json.dumps(self._document, indent=2, sort_keys=True, ensure_ascii=False)
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with tmp_path.open("w", encoding="utf-8") as fh:
-                json.dump(self._document, fh, indent=2, sort_keys=True, ensure_ascii=False)
-                fh.flush()
-                os.fsync(fh.fileno())
-            os.replace(tmp_path, self.path)
-        except (OSError, ValueError) as exc:  # ValueError : id impossible à encoder
-            with suppress(OSError):
-                tmp_path.unlink(missing_ok=True)
+            self.storage.write(text.encode("utf-8"))
+        except (OSError, ValueError, StorageError) as exc:  # ValueError : id impossible à encoder
             raise PushStateError(
-                f"état de poussée {self.path} impossible à écrire ({exc})"
+                f"état de poussée {self.storage} impossible à écrire ({exc})"
             ) from exc
