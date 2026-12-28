@@ -183,14 +183,15 @@ Mode **manifeste** (`release-please-config.json` +
   lit dans `uv.lock`, qui ne change pas ce qu'installe un utilisateur.
   - Un breaking change (`!` ou pied `BREAKING CHANGE:`) déclenche toujours une
     release et figure au changelog, même avec un type masqué.
-  - Changer une contrainte des `dependencies` de `pyproject.toml` change le
-    paquet : c'est un commit `feat` ou `fix`. Le groupe `dev` et `uv.lock` seul
+  - Changer une contrainte des `dependencies` de `pyproject.toml`, ou d'un extra
+    (`[project.optional-dependencies]`, *ajouté le 2026-12-28 avec l'extra `s3`,
+    #307*), change le paquet : c'est un commit `feat` ou `fix`. Le groupe `dev` et `uv.lock` seul
     ne le changent pas.
   - Relever le plancher à chaque montée (`versioning-strategy: increase`) reste
     écarté : il imposerait le dernier client DataHub, qui doit suivre la version
     du serveur de l'utilisateur.
   - Dependabot garde le préfixe `deps` pour la prod (§4), type désormais masqué.
-    S'il modifie les `dependencies`, sa PR n'est pas auto-mergée, même pour un
+    S'il modifie les `dependencies` ou un extra, sa PR n'est pas auto-mergée, même pour un
     patch (§4), et son commit est à réécrire en `fix` ou `feat` avant le merge.
     Seul `rdflib`, épinglé par `==`, est concerné par un patch aujourd'hui.
   - Release exceptionnelle, sans type visible : pied de commit `Release-As:`
@@ -260,7 +261,8 @@ pour les transitives (`dependency-type: indirect`). *(Révisé le 2026-12-27, #3
 chaque dépendance d'une PR groupée est jugée, et une seule non éligible bloque
 la PR. *(Ajouté le 2026-12-27, [#321](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/321))* :
 une PR qui modifie `[project].dependencies` attend une revue, quelle que soit la
-montée, car elle change le paquet (§2). Le workflow compare la liste entre le
+montée, car elle change le paquet (§2). *(Étendu le 2026-12-28, #307)* : de même pour
+un extra (`[project.optional-dependencies]`). Le workflow compare la liste entre le
 point de départ de la branche et la PR, lue par l'API sans extraire le code ; si
 la lecture échoue, la PR n'est pas auto-mergée. Quand une PR n'est pas ou plus
 éligible, un auto-merge activé par un passage précédent est désactivé, car

@@ -14,7 +14,7 @@ updates:
       - dependency-type: "all"
     # `deps` pour la prod (transitives comprises), `build` pour le dev : deux
     # types masqués, qui ne déclenchent pas de release (ADR-0003 §2). Si une PR
-    # modifie les `dependencies` de `pyproject.toml`, réécrire son commit en
+    # modifie les `dependencies` ou un extra de `pyproject.toml`, réécrire son commit en
     # `feat` ou `fix`. Pas de scope : le type distingue déjà prod et dev.
     commit-message:
       prefix: "deps"
