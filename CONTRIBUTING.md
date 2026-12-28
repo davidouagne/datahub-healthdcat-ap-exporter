@@ -62,8 +62,12 @@ reader/  →  mapping/  →  validate/  →  emit/
   N-Triples), pousse vers `/ingest/datasets` du HDH (`hdh_client.py`), et
   porte l'état de poussée durable (`state.py::PushState`), cloisonné par
   instance, en local ou sur S3 (`storage.py`), et le Turtle de chaque jeu envoyé, gardé à
-  côté (`sent_turtle.py`).
-- **`config.py`** — résout l'instance de destination de `push-hdh` (URL, clé), l'URI de base
+  côté (`sent_turtle.py`). `hdh_comparison.py` compare ce Turtle à celui que rend le HDH ;
+  les changements déjà recensés sont dans `hdh_known_changes.yml`, lu par `hdh_known_changes.py`, et un test vérifie que chacun
+  apparaît dans une relecture réelle (`tests/fixtures/hdh_relectures/`).
+- **`verification.py`** — `verify-hdh` : relit chaque jeu de l'état de poussée, sans DataHub, et
+  produit un outcome par jeu (`Compared`/`Unverifiable`/`CheckFailed`).
+- **`config.py`** — résout l'instance du HDH pour `push-hdh` et `verify-hdh` (URL, clé), l'URI de base
   et l'emplacement de l'état de poussée
   par profils nommés déclarés dans `.dh-healthdcat.yml`. Séparé en deux :
   chargement (I/O sur le fichier YAML) et résolution (fonction pure,

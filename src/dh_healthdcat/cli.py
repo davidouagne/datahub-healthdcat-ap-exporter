@@ -1,4 +1,5 @@
-"""CLI `dh-healthdcat` — export-file (Lot 2), validate et push-hdh (Lot 3).
+"""CLI `dh-healthdcat` — export-file (Lot 2), validate et push-hdh (Lot 3),
+verify-hdh (#309).
 
 Ne prend plus aucune décision d'inclusion/exclusion : `pipeline.py` orchestre
 lecture -> mapping -> validation SHACL -> décision et produit une séquence
@@ -25,7 +26,9 @@ from dh_healthdcat.selection import TagMode, select_data_product_urns
 from dh_healthdcat.validate.shacl import ShaclResult, validate_graph
 
 if TYPE_CHECKING:
+    from dh_healthdcat import verification
     from dh_healthdcat.config import Config, Resolved, S3Location
+    from dh_healthdcat.emit.hdh_comparison import Difference
     from dh_healthdcat.emit.state import PushState
 
 app = typer.Typer(add_completion=False, help="Exporteur DataHub -> HealthDCAT-AP")
@@ -414,7 +417,11 @@ def _resolve_state_location_or_exit(
         raise typer.Exit(code=2) from exc
 
 
-def _open_state_or_exit(location: Path | S3Location, *, instance: str) -> PushState:
+def _open_state_or_exit(
+    location: Path | S3Location, *, instance: str, sending: bool = True
+) -> PushState:
+    """`sending` : la commande envoie des jeux, qu'un état perdu ferait créer en double."""
+
     import os
 
     from dh_healthdcat.emit import state as state_module
@@ -426,21 +433,20 @@ def _open_state_or_exit(location: Path | S3Location, *, instance: str) -> PushSt
             instance=instance,
             on_warning=lambda m: typer.secho(m, fg=typer.colors.YELLOW, err=True),
         )
-    except state_module.PushStateAccessError as exc:
-        typer.secho(
-            f"Aucun jeu envoyé : {exc}. Sans cet état, les jeux déjà envoyés seraient "
-            "créés en double.",
-            fg=typer.colors.RED,
-            err=True,
-        )
-        raise typer.Exit(code=1) from exc
     except state_module.PushStateError as exc:
-        typer.secho(
-            f"Aucun jeu envoyé : {exc}. Corrigez ce fichier ou restaurez-en une copie : "
-            "sans lui, les jeux déjà envoyés seraient créés en double.",
-            fg=typer.colors.RED,
-            err=True,
-        )
+        if not sending:
+            message = f"Aucun jeu vérifié : {exc}."
+        elif isinstance(exc, state_module.PushStateAccessError):
+            message = (
+                f"Aucun jeu envoyé : {exc}. Sans cet état, les jeux déjà envoyés seraient "
+                "créés en double."
+            )
+        else:
+            message = (
+                f"Aucun jeu envoyé : {exc}. Corrigez ce fichier ou restaurez-en une copie : "
+                "sans lui, les jeux déjà envoyés seraient créés en double."
+            )
+        typer.secho(message, fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
 
 
@@ -637,6 +643,107 @@ def push_hdh(
         any_failure |= not _echo_push_outcome(outcome, instance=resolved.url)
 
     if any_failure:
+        raise typer.Exit(code=1)
+
+
+def _echo_known_changes(changes: tuple[Difference, ...]) -> None:
+    """Une ligne par propriété : un jeu à cent distributions perd cent fois la même."""
+
+    by_property: dict[tuple[str, str], list[Difference]] = {}
+    for change in changes:
+        by_property.setdefault((change.kind, change.path), []).append(change)
+    for first, *others in by_property.values():
+        more = f" (et {len(others)} autre(s))" if others else ""
+        typer.echo(f"  connu : {first}{more} — {first.reason}")
+
+
+def _echo_verification(outcome: verification.Outcome) -> bool:
+    """Affiche le résultat d'un jeu ; False si c'est un échec ou un écart."""
+
+    from dh_healthdcat import verification
+
+    if isinstance(outcome, verification.Unverifiable):
+        typer.secho(
+            f"avertissement: {outcome.urn} ({outcome.hdh_id}) : non vérifiable, aucun Turtle "
+            "envoyé conservé. Le prochain push-hdh en gardera un.",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
+        return True
+    if isinstance(outcome, verification.CheckFailed):
+        typer.secho(
+            f"ÉCHEC {outcome.urn} ({outcome.hdh_id}) : {outcome.error}",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        return False
+
+    unknown = outcome.unknown
+    verdict = f"{len(unknown)} écart(s) avec le" if unknown else "conforme au"
+    typer.echo(
+        f'"{outcome.title or outcome.urn}" ({outcome.hdh_id}) : {verdict} Turtle envoyé, '
+        f"{len(outcome.known)} changement(s) connu(s) du HDH"
+    )
+    for difference in unknown:
+        typer.secho(f"  ÉCART : {difference}", fg=typer.colors.RED, err=True)
+    _echo_known_changes(outcome.known)
+    return not unknown
+
+
+@app.command("verify-hdh")
+def verify_hdh(
+    hdh_url: str | None = typer.Option(
+        None,
+        "--hdh-url",
+        help="Base URL du catalogue (prioritaire sur $HDH_URL et le profil sélectionné)",
+    ),
+    profile: str | None = typer.Option(
+        None, "--profile", help="Profil du fichier de configuration (mêmes règles que push-hdh)"
+    ),
+    config: Path | None = typer.Option(
+        None,
+        "--config",
+        help=(
+            "Fichier de configuration "
+            "(sinon $HDH_CONFIG, ./.dh-healthdcat.yml, ~/.dh-healthdcat.yml)"
+        ),
+    ),
+    state_file: str | None = typer.Option(
+        None,
+        "--state-file",
+        help="État de poussée de push-hdh : fichier local, ou dossier s3://bucket/prefixe",
+    ),
+) -> None:
+    """Compare ce que le HDH a conservé au Turtle envoyé par push-hdh.
+
+    N'écrit rien et ne lit pas DataHub. Code de sortie 1 si un jeu a un écart qui n'est pas
+    un changement connu du HDH, ou ne peut pas être lu."""
+
+    import os
+
+    from dh_healthdcat import verification
+    from dh_healthdcat.emit.hdh_client import HdhClient
+
+    resolved = _resolve_target_or_exit(
+        cli_url=hdh_url, cli_profile=profile, cli_config=config, cli_api_key_env=None
+    )
+    location = _resolve_state_location_or_exit(
+        cli_state_file=state_file, cli_profile=profile, cli_config=config
+    )
+    state = _open_state_or_exit(location, instance=resolved.url, sending=False)
+    if not state.known_ids():
+        # Pas un succès : l'URL ou l'emplacement de l'état est sans doute faux.
+        typer.secho(
+            f"Aucun jeu à vérifier : l'état de poussée {state.storage} n'en a aucun pour "
+            f"{resolved.url}.",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+    client = HdhClient(base_url=resolved.url, api_key=os.environ.get(resolved.api_key_env, ""))
+    results = [_echo_verification(outcome) for outcome in verification.verify(state, client)]
+    if not all(results):
         raise typer.Exit(code=1)
 
 

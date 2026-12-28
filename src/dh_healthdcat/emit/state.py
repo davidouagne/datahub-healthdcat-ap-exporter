@@ -118,6 +118,11 @@ class PushState:
         bucket: dict[str, str] = self._document["instances"].get(self.instance, {})
         return bucket.get(dataset_urn)
 
+    def known_ids(self) -> dict[str, str]:
+        """`{urn: id HDH}` de l'instance courante, trié par URN."""
+
+        return dict(sorted(self._document["instances"].get(self.instance, {}).items()))
+
     def record(self, dataset_urn: str, hdh_id: str) -> None:
         """Enregistre l'id et persiste immédiatement — uniquement
         le compartiment de l'instance courante ; les autres compartiments déjà

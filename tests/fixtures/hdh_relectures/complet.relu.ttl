@@ -1,0 +1,134 @@
+PREFIX adms: <http://www.w3.org/ns/adms#>
+PREFIX csvw: <http://www.w3.org/ns/csvw#>
+PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX dcatap: <http://data.europa.eu/r5r/>
+PREFIX dct: <http://purl.org/dc/terms/>
+PREFIX dpv: <https://w3id.org/dpv#>
+PREFIX eli: <http://data.europa.eu/eli/>
+PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+PREFIX hdh: <http://notre_prefix_hdh/>
+PREFIX healthdcatap: <http://healthdataportal.eu/ns/health#>
+PREFIX locn: <http://www.w3.org/ns/locn#>
+PREFIX oa: <https://www.w3.org/ns/oa#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX vcard: <http://www.w3.org/2006/vcard/ns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+PREFIX dpvpd: <https://w3id.org/dpv/dpv-pd#>
+PREFIX ont: <http://data.europa.eu/eli/ontology#>
+PREFIX technical: <http://technical.fdp/>
+PREFIX dqv: <http://www.w3.org/ns/dqv#>
+PREFIX cv: <http://data.europa.eu/m8g/>
+
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> a dcat:Dataset .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> a dcat:Resource .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:accessRights <http://publications.europa.eu/resource/authority/access-right/NON_PUBLIC> .
+<http://publications.europa.eu/resource/authority/access-right/NON_PUBLIC> a dct:RightsStatement .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:title "Jeu complet"@fr .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:alternative "JC"@en .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:description "Toutes les propriétés du modèle pivot sont renseignées."@fr .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dcat:keyword "exemple"@en .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:language <http://publications.europa.eu/resource/authority/language/FRA> .
+<http://publications.europa.eu/resource/authority/language/FRA> a dct:LinguisticSystem .
+<http://publications.europa.eu/resource/authority/data-theme/HEAL> skos:prefLabel "NA"@en .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dcat:theme <http://publications.europa.eu/resource/authority/data-theme/HEAL> .
+<http://publications.europa.eu/resource/authority/data-theme/HEAL> a skos:Concept .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:provenance <provenance:cc5ee57b-7a44-4aeb-8718-7bf3f15f559c> .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dpv:hasPurpose <purpose:a9328dea-415d-439c-8289-d805e50c05fb> .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> healthdcatap:populationCoverage "Adultes hospitalisés" .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:spatial <http://publications.europa.eu/resource/authority/country/FRA> .
+<http://publications.europa.eu/resource/authority/country/FRA> a dct:Location .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:temporal <periodOfTime:26827084-0b12-4062-a6ab-325a8d6471ff> .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> healthdcatap:minTypicalAge "18"^^xsd:nonNegativeInteger .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> healthdcatap:maxTypicalAge "99"^^xsd:nonNegativeInteger .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> healthdcatap:numberOfUniqueIndividuals "100"^^xsd:nonNegativeInteger .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> healthdcatap:numberOfRecords "1000"^^xsd:nonNegativeInteger .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:identifier "http://localhost:5174/datasets/a2d1010b-e81b-4c7d-9e39-c46d5ad16f59"^^xsd:anyURI .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:isReferencedBy <https://doi.org/10.1234/abcd> .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:type <http://publications.europa.eu/resource/authority/dataset-type/PERSONAL_DATA> .
+<http://publications.europa.eu/resource/authority/dataset-type/PERSONAL_DATA> skos:prefLabel "NA"@en .
+<http://publications.europa.eu/resource/authority/dataset-type/PERSONAL_DATA> a skos:Concept .
+<http://publications.europa.eu/resource/authority/dataset-type/PERSONAL_DATA> skos:inScheme <http://publications.europa.eu/resource/authority/dataset-type> .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dcatap:applicableLegislation <https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> .
+<https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> a ont:LegalResource .
+<http://publications.europa.eu/resource/authority/health-category> a skos:ConceptScheme .
+<http://publications.europa.eu/resource/authority/health-category> dct:title "Health categories"@en .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> healthdcatap:healthCategory <https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/HRAD> .
+<https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/HRAD> a skos:Concept .
+<https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/HRAD> skos:inScheme <http://publications.europa.eu/resource/authority/health-category> .
+<https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/HRAD> skos:prefLabel "NA"@en .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> healthdcatap:healthTheme <https://hdeu-dcat.data.health.europa.eu/resource/authority/health-theme/HEALTH_SYSTEMS> .
+<https://hdeu-dcat.data.health.europa.eu/resource/authority/health-theme/HEALTH_SYSTEMS> a skos:Concept .
+<https://hdeu-dcat.data.health.europa.eu/resource/authority/health-theme/HEALTH_SYSTEMS> skos:prefLabel "NA"@en .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> healthdcatap:hasCodingSystem <https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/SNOMED-CT> .
+<https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/SNOMED-CT> a dct:Standard .
+<https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/SNOMED-CT> dct:identifier <https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/SNOMED-CT> .
+<https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/SNOMED-CT> dct:title "https://hdeu-dcat.data.health.europa.eu/resource/authority/coding-system/SNOMED-CT" .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:issued "2024-01-15T00:00:00.000Z"^^xsd:dateTime .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:modified "2026-12-28T00:00:00.000Z"^^xsd:dateTime .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:accrualPeriodicity <http://publications.europa.eu/resource/authority/frequency/DAILY> .
+<http://publications.europa.eu/resource/authority/frequency/DAILY> a dct:Frequency .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> healthdcatap:retentionPeriod <retentionPeriod:53150e24-0d9e-42d5-93c8-b6f17e6738b7> .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:publisher <publisher:5dbaf28a-2985-4f5c-8db3-32628d7ac95f> .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dct:creator <creator:eeaa6be4-aefa-416a-9bd7-91bd4550b1ae> .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dcat:contactPoint <contact:604883c7-377b-4baa-9bf6-5a2fe1e5e258> .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> healthdcatap:hdab <hdab:a60e81a6-4109-4120-820e-da7b3f1f9e74> .
+<provenance:cc5ee57b-7a44-4aeb-8718-7bf3f15f559c> a dct:ProvenanceStatement .
+<provenance:cc5ee57b-7a44-4aeb-8718-7bf3f15f559c> rdfs:label "Dossier patient informatisé"@fr .
+<purpose:a9328dea-415d-439c-8289-d805e50c05fb> a dpv:Purpose .
+<purpose:a9328dea-415d-439c-8289-d805e50c05fb> dct:description "Recherche"@fr .
+<periodOfTime:26827084-0b12-4062-a6ab-325a8d6471ff> a dct:PeriodOfTime .
+<periodOfTime:26827084-0b12-4062-a6ab-325a8d6471ff> dcat:startDate "2015-01-01"^^xsd:date .
+<periodOfTime:26827084-0b12-4062-a6ab-325a8d6471ff> dcat:endDate "2023-12-31"^^xsd:date .
+<retentionPeriod:53150e24-0d9e-42d5-93c8-b6f17e6738b7> a dct:PeriodOfTime .
+<retentionPeriod:53150e24-0d9e-42d5-93c8-b6f17e6738b7> dcat:startDate "2024-01-01"^^xsd:date .
+<retentionPeriod:53150e24-0d9e-42d5-93c8-b6f17e6738b7> dcat:endDate "2034-01-01"^^xsd:date .
+<publisher:5dbaf28a-2985-4f5c-8db3-32628d7ac95f> a foaf:Agent .
+<publisher:5dbaf28a-2985-4f5c-8db3-32628d7ac95f> foaf:name "Établissement exemple" .
+<publisher:5dbaf28a-2985-4f5c-8db3-32628d7ac95f> cv:contactPoint <cvContact:6be772e6-a13f-4a58-8c91-4a153dc84dfd> .
+<cvContact:6be772e6-a13f-4a58-8c91-4a153dc84dfd> a cv:ContactPoint .
+<creator:eeaa6be4-aefa-416a-9bd7-91bd4550b1ae> a foaf:Agent .
+<creator:eeaa6be4-aefa-416a-9bd7-91bd4550b1ae> foaf:name "Équipe exemple" .
+<creator:eeaa6be4-aefa-416a-9bd7-91bd4550b1ae> foaf:homepage <https://equipe.example.org/> .
+<creator:eeaa6be4-aefa-416a-9bd7-91bd4550b1ae> foaf:mbox <mailto:equipe@example.org> .
+<creator:eeaa6be4-aefa-416a-9bd7-91bd4550b1ae> cv:contactPoint <cvContact:f8c8cef0-da3a-416f-a0fd-05f6491c8a84> .
+<cvContact:f8c8cef0-da3a-416f-a0fd-05f6491c8a84> a cv:ContactPoint .
+<cvContact:f8c8cef0-da3a-416f-a0fd-05f6491c8a84> cv:email "equipe@example.org" .
+<cvContact:f8c8cef0-da3a-416f-a0fd-05f6491c8a84> cv:contactPage <https://equipe.example.org/> .
+<contact:604883c7-377b-4baa-9bf6-5a2fe1e5e258> a vcard:Kind .
+<contact:604883c7-377b-4baa-9bf6-5a2fe1e5e258> a vcard:Organization .
+<contact:604883c7-377b-4baa-9bf6-5a2fe1e5e258> vcard:fn "Contact" .
+<contact:604883c7-377b-4baa-9bf6-5a2fe1e5e258> vcard:hasEmail <mailto:aide@example.org> .
+<contact:604883c7-377b-4baa-9bf6-5a2fe1e5e258> vcard:hasURL <https://aide.example.org/> .
+<hdab:a60e81a6-4109-4120-820e-da7b3f1f9e74> a foaf:Agent .
+<hdab:a60e81a6-4109-4120-820e-da7b3f1f9e74> a foaf:Organization .
+<hdab:a60e81a6-4109-4120-820e-da7b3f1f9e74> foaf:name "Organisme exemple" .
+<hdab:a60e81a6-4109-4120-820e-da7b3f1f9e74> cv:contactPoint <cvContact:1ecbd958-290c-450f-9fb7-db5f26351ff4> .
+<cvContact:1ecbd958-290c-450f-9fb7-db5f26351ff4> a cv:ContactPoint .
+<distribution:725f0ba7-48b7-4f68-9905-2f1ef2c5279b> a dcat:Distribution .
+<distribution:725f0ba7-48b7-4f68-9905-2f1ef2c5279b> dct:isPartOf <dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> .
+<distribution:725f0ba7-48b7-4f68-9905-2f1ef2c5279b> dct:title "patients.csv"@en .
+<distribution:725f0ba7-48b7-4f68-9905-2f1ef2c5279b> dct:description "Fichier CSV"@fr .
+<distribution:725f0ba7-48b7-4f68-9905-2f1ef2c5279b> dcatap:applicableLegislation <https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> .
+<https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> a ont:LegalResource .
+<distribution:725f0ba7-48b7-4f68-9905-2f1ef2c5279b> dcat:byteSize "123456"^^xsd:nonNegativeInteger .
+<distribution:725f0ba7-48b7-4f68-9905-2f1ef2c5279b> dct:format <http://publications.europa.eu/resource/authority/file-type/CSV> .
+<http://publications.europa.eu/resource/authority/file-type/CSV> a dct:MediaTypeOrExtent .
+<distribution:725f0ba7-48b7-4f68-9905-2f1ef2c5279b> adms:status <http://publications.europa.eu/resource/authority/distribution-status/COMPLETED> .
+<distribution:725f0ba7-48b7-4f68-9905-2f1ef2c5279b> dcat:accessURL <https://data.example.org/patients> .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> dcat:distribution <distribution:725f0ba7-48b7-4f68-9905-2f1ef2c5279b> .
+<sample:db546006-635b-425b-9f08-5cf5289e4032> a dcat:Distribution .
+<sample:db546006-635b-425b-9f08-5cf5289e4032> dct:isPartOf <dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> .
+<sample:db546006-635b-425b-9f08-5cf5289e4032> dct:title "patients_echantillon.csv"@en .
+<sample:db546006-635b-425b-9f08-5cf5289e4032> dct:description "Fichier CSV"@fr .
+<sample:db546006-635b-425b-9f08-5cf5289e4032> dcatap:applicableLegislation <https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> .
+<https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> a ont:LegalResource .
+<sample:db546006-635b-425b-9f08-5cf5289e4032> dcat:byteSize "123456"^^xsd:nonNegativeInteger .
+<sample:db546006-635b-425b-9f08-5cf5289e4032> dct:format <http://publications.europa.eu/resource/authority/file-type/CSV> .
+<http://publications.europa.eu/resource/authority/file-type/CSV> a dct:MediaTypeOrExtent .
+<sample:db546006-635b-425b-9f08-5cf5289e4032> adms:status <http://publications.europa.eu/resource/authority/distribution-status/COMPLETED> .
+<sample:db546006-635b-425b-9f08-5cf5289e4032> dcat:accessURL <https://data.example.org/patients_echantillon> .
+<sample:db546006-635b-425b-9f08-5cf5289e4032> dcat:downloadURL <https://data.example.org/patients_echantillon.csv> .
+<dataset:9d9f5836-8506-4004-a5f3-dfa2c8edb00a> adms:sample <sample:db546006-635b-425b-9f08-5cf5289e4032> .

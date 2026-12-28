@@ -9,6 +9,7 @@ Contrat confirmé par lecture de `api/app/ingest/routes.py` et
 | POST | /ingest/datasets | text/turtle | {"id": uuid} |
 | PUT | /ingest/datasets/origin?originalId={id} | text/turtle | {"id": id} |
 | DELETE | /ingest/datasets/{id} | — | {"status": "deleted", "id": id} |
+| GET | /turtle/{id} | — | Turtle, dans une chaîne JSON (sans authentification) |
 
 Auth : en-tête `X-API-Key`, rôle Keycloak `data-provider` requis. Erreurs :
 400 corps vide, 403 rôle absent ou jeu appartenant à un autre fournisseur,
@@ -27,6 +28,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any, Protocol
+from urllib.parse import quote
 
 import httpx
 
@@ -165,6 +167,26 @@ class HdhClient:
             )
         )
         self._raise_for_status(response)
+
+    def read_turtle(self, dataset_id: str) -> str:
+        """Le jeu tel que le HDH l'a conservé. Le HDH ne demande pas de clé ici ; elle est
+        envoyée si elle est connue, au cas où une instance l'exigerait."""
+
+        response = self._send(
+            lambda: httpx.get(
+                f"{self.base_url}/turtle/{quote(dataset_id, safe='')}",
+                headers={"X-API-Key": self.api_key} if self.api_key else {},
+                timeout=self.timeout,
+            )
+        )
+        self._raise_for_status(response)
+        try:
+            turtle = response.json()
+        except ValueError:
+            turtle = None
+        if not isinstance(turtle, str):
+            raise _unreadable(response, "Turtle dans une chaîne JSON attendu")
+        return turtle
 
     @staticmethod
     def _raise_for_status(response: httpx.Response) -> None:

@@ -15,7 +15,7 @@ from dh_healthdcat.emit.storage import Storage, StorageError
 
 
 class SentTurtleError(Exception):
-    """Turtle conservé impossible à écrire ou à supprimer."""
+    """Turtle conservé impossible à lire, à écrire ou à supprimer."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +33,16 @@ class SentTurtles:
             storage.write(turtle.encode("utf-8"))
         except (OSError, StorageError) as exc:
             raise SentTurtleError(f"{storage} impossible à écrire ({exc})") from exc
+
+    def read(self, dataset_urn: str) -> str | None:
+        """Le Turtle gardé, ou None s'il n'y en a pas. `SentTurtleError` s'il est illisible."""
+
+        storage = self._storage(dataset_urn)
+        try:
+            content = storage.read()
+            return None if content is None else content.decode("utf-8")
+        except (OSError, StorageError, UnicodeDecodeError) as exc:
+            raise SentTurtleError(f"Turtle envoyé {storage} illisible ({exc})") from exc
 
     def discard(self, dataset_urn: str) -> None:
         """Supprime le Turtle gardé, s'il y en a un. À faire avant un envoi : raté, il
