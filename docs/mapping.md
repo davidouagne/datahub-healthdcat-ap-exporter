@@ -9,7 +9,7 @@ le code réel, vérifié par les règles officielles de HealthDCAT-AP Release 8
 **DataProduct → `dcat:Dataset`.** La Plateforme des données de santé (PDS, ex-HDH) a
 confirmé cette correspondance en décembre 2026. Les Datasets DataHub membres deviennent
 `dcat:distribution` (par défaut) ou `adms:sample` (s'ils portent le tag
-`dcat:sample`). Leur `schemaMetadata` devient `csvw:Table`/`csvw:Column`.
+`dcat:sample`). Leur `schemaMetadata` devient `csvw:Table`, `csvw:Schema` et `csvw:Column`.
 Si le DataProduct déclare au moins un **output port** (`outputPort` de
 l'association), seuls les ports deviennent des `dcat:distribution` ; les autres
 assets sont ignorés, sauf les échantillons tagués `dcat:sample` (ADR-0006).
@@ -133,9 +133,10 @@ Chaque propriété RDF vient d'un seul champ DataHub. S'il est vide ou invalide,
 absente : aucune autre source ne le remplace. Ne sont donc pas lus : l'`externalUrl` d'un
 asset, la dépréciation DataHub, l'extension du nom technique et les termes de glossaire.
 
-Trois cas ne sont pas des doubles sources : le titre et les descriptions saisis dans
+Quatre cas ne sont pas des doubles sources : le titre et les descriptions saisis dans
 l'interface priment sur ceux de l'ingestion ; un asset sans titre prend son nom technique ;
-une colonne sans description prend son titre.
+une colonne sans description prend son titre ; la clé primaire saisie dans DataHub sert quand la
+source n'en déclare pas (#343).
 
 ### Note — SP définie autrement sur le serveur (ADR-0008, #300)
 
@@ -232,6 +233,7 @@ incomplets).
 | `dct:title` / `dct:description` | | | valeur saisie dans l'interface (`editableDatasetProperties.name`/`.description`), sinon celle de l'ingestion (`datasetProperties.name`/`.description`) ; à défaut, le titre est le nom technique (#285) |
 | `adms:status` | | | `healthdcatap.distributionStatus` → `DistributionStatus` |
 | `csvw:Table` → `csvw:column` | | | `schemaMetadata.fields` ; `csvw:name` = `fieldPath` brut ; `csvw:title` = chemin lisible (`adresse.ville` pour une colonne imbriquée) ; `dct:description` = description saisie dans l'interface (`editableSchemaMetadata`), sinon celle de l'ingestion (`schemaMetadata`). Obligatoire en Release 8 : à défaut, le titre de la colonne, avec un WARNING par table (#222, #241). Colonne en double : la première est gardée ; description saisie pour une colonne absente du schéma : ignorée ; un WARNING dans les deux cas (#302) |
+| `csvw:Table` → `csvw:tableSchema` → `csvw:Schema` | | | schéma de la table, défini par [CSVW](https://www.w3.org/ns/csvw) (W3C) et non par la Release 8 : `csvw:column`, les mêmes colonnes que la table, et `csvw:primaryKey`, le `csvw:name` de chaque colonne de la clé primaire. Clé de la source : `schemaMetadata.primaryKeys` et colonnes `isPartOfKey`, réunis ; sinon seulement, clé saisie dans DataHub (`editablePrimaryKeys`), comme dans l'interface. Clé saisie en plus de celle de la source, ou chemin qui ne désigne pas une seule colonne → WARNING, ignoré (#343) |
 
 ## Vocabulaires (`mapping/vocab/`)
 

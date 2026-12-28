@@ -50,6 +50,10 @@ qui sort est voulu ».
    inversées, ou plusieurs valeurs pour une SP `SINGLE`, sont tous ignorés. Sur un champ exigé, la
    valeur ignorée laisse le champ absent, donc le jeu est exclu.
 
+   La **clé primaire** d'une table suit la règle de l'interface DataHub (décision du 2026-12-28,
+   #343) : la clé de la source, et la clé saisie seulement si la source n'en déclare pas. DataHub ne
+   prévoit cette saisie que pour ce cas ; les deux ensemble donnent un WARNING.
+
    Un nom de contact absent donne aussi un WARNING (décision du 2026-12-28, #344) : la Release 8 ne le
    liste pas, mais l'ontologie vCard, qui définit le terme, en demande un (ADR-0007).
 

@@ -96,6 +96,10 @@
             "recursive": false,
             "isPartOfKey": false
           }
+        ],
+        "primaryKeys": [
+          "id",
+          "birthDate"
         ]
       }
     }

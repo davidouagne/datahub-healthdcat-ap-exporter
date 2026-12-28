@@ -12,7 +12,7 @@ L'outil s'adresse à tout **adoptant** : un entrepôt ou un producteur de donné
 
 ## Principe
 
-Un **DataProduct** DataHub devient un `dcat:Dataset` HealthDCAT-AP. Ses assets (Datasets DataHub) deviennent des `dcat:distribution` — ou des `adms:sample` s'ils portent le tag `dcat:sample`. Si le DataProduct déclare des output ports, seuls ces ports deviennent des distributions. Le schéma de chaque asset (`schemaMetadata`) devient une `csvw:Table`/`csvw:Column`.
+Un **DataProduct** DataHub devient un `dcat:Dataset` HealthDCAT-AP. Ses assets (Datasets DataHub) deviennent des `dcat:distribution` — ou des `adms:sample` s'ils portent le tag `dcat:sample`. Si le DataProduct déclare des output ports, seuls ces ports deviennent des distributions. Le schéma de chaque asset (`schemaMetadata`) devient une `csvw:Table`, `csvw:Schema` et `csvw:Column`.
 
 Le mapping complet, avec ses justifications et les corrections apportées en cours d'implémentation (vérifiées avec les règles SHACL officielles de HealthDCAT-AP), est documenté dans [`docs/mapping.md`](docs/mapping.md).
 

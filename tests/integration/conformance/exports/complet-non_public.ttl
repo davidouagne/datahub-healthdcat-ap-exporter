@@ -60,42 +60,6 @@
     dpv:hasPersonalData dpvpd:Age ;
     dpv:hasPurpose <purpose:acfd3fee-b7ab-5f9e-acff-9561f79510d2> .
 
-<column:01b46220-fde0-5300-947c-ae4e659899b1> a csvw:Column ;
-    dct:description "sexe" ;
-    csvw:datatype "string" ;
-    csvw:name "sexe" ;
-    csvw:title "sexe" .
-
-<column:0f912067-04d0-5843-8896-ae1c53f079a6> a csvw:Column ;
-    dct:description "sexe" ;
-    csvw:datatype "string" ;
-    csvw:name "sexe" ;
-    csvw:title "sexe" .
-
-<column:1c5643db-2a86-5443-9b14-52a733cc605e> a csvw:Column ;
-    dct:description "Identifiant"@fr ;
-    csvw:datatype "string" ;
-    csvw:name "id" ;
-    csvw:title "id" .
-
-<column:509a4b34-7425-5386-86b8-47dd74a86887> a csvw:Column ;
-    dct:description "Identifiant"@fr ;
-    csvw:datatype "string" ;
-    csvw:name "id" ;
-    csvw:title "id" .
-
-<column:734ba037-63d7-5bea-b126-044fb8480559> a csvw:Column ;
-    dct:description "Ville de résidence"@fr ;
-    csvw:datatype "string" ;
-    csvw:name "[version=2.0].[type=struct].[type=struct].adresse.[type=string].ville" ;
-    csvw:title "adresse.ville" .
-
-<column:b1aa8fc3-8065-5744-b98c-bf83b7010782> a csvw:Column ;
-    dct:description "Ville de résidence"@fr ;
-    csvw:datatype "string" ;
-    csvw:name "[version=2.0].[type=struct].[type=struct].adresse.[type=string].ville" ;
-    csvw:title "adresse.ville" .
-
 <contact:acfd3fee-b7ab-5f9e-acff-9561f79510d2> a vcard:Kind ;
     vcard:fn "Contact" ;
     vcard:hasEmail <mailto:aide@example.org> ;
@@ -199,12 +163,24 @@ dpvpd:Age a dpv:PersonalData .
     dcat:downloadURL <https://data.example.org/patients_echantillon.csv> ;
     dcat:mediaType <http://www.iana.org/assignments/media-types/text/csv> .
 
+<schema:a97cc055-e01d-5bb0-877b-387b928642c0> a csvw:Schema ;
+    csvw:column <column:01b46220-fde0-5300-947c-ae4e659899b1>,
+        <column:1c5643db-2a86-5443-9b14-52a733cc605e>,
+        <column:734ba037-63d7-5bea-b126-044fb8480559> ;
+    csvw:primaryKey "id" .
+
+<schema:d71d8243-0925-5c44-8db4-b57a3784f5fc> a csvw:Schema ;
+    csvw:column <column:0f912067-04d0-5843-8896-ae1c53f079a6>,
+        <column:509a4b34-7425-5386-86b8-47dd74a86887>,
+        <column:b1aa8fc3-8065-5744-b98c-bf83b7010782> ;
+    csvw:primaryKey "id" .
+
 <table:3ecf0cb9-01c0-5587-b9ee-e36e9c557680> a csvw:Table ;
     dct:title "patients" ;
     csvw:column <column:01b46220-fde0-5300-947c-ae4e659899b1>,
         <column:1c5643db-2a86-5443-9b14-52a733cc605e>,
         <column:734ba037-63d7-5bea-b126-044fb8480559> ;
-    csvw:primaryKey "id" ;
+    csvw:tableSchema <schema:a97cc055-e01d-5bb0-877b-387b928642c0> ;
     csvw:url <https://data.example.org/patients> .
 
 <table:812486a9-ea42-5d0e-87cb-4fc90898c304> a csvw:Table ;
@@ -212,13 +188,49 @@ dpvpd:Age a dpv:PersonalData .
     csvw:column <column:0f912067-04d0-5843-8896-ae1c53f079a6>,
         <column:509a4b34-7425-5386-86b8-47dd74a86887>,
         <column:b1aa8fc3-8065-5744-b98c-bf83b7010782> ;
-    csvw:primaryKey "id" ;
+    csvw:tableSchema <schema:d71d8243-0925-5c44-8db4-b57a3784f5fc> ;
     csvw:url <https://data.example.org/patients_echantillon> .
 
 <tablegroup:3bf8adeb-315f-5781-8d9b-a0420c966412> a csvw:TableGroup ;
     dct:title "Jeu complet"@fr ;
     csvw:table <table:3ecf0cb9-01c0-5587-b9ee-e36e9c557680>,
         <table:812486a9-ea42-5d0e-87cb-4fc90898c304> .
+
+<column:01b46220-fde0-5300-947c-ae4e659899b1> a csvw:Column ;
+    dct:description "sexe" ;
+    csvw:datatype "string" ;
+    csvw:name "sexe" ;
+    csvw:title "sexe" .
+
+<column:0f912067-04d0-5843-8896-ae1c53f079a6> a csvw:Column ;
+    dct:description "sexe" ;
+    csvw:datatype "string" ;
+    csvw:name "sexe" ;
+    csvw:title "sexe" .
+
+<column:1c5643db-2a86-5443-9b14-52a733cc605e> a csvw:Column ;
+    dct:description "Identifiant"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "id" ;
+    csvw:title "id" .
+
+<column:509a4b34-7425-5386-86b8-47dd74a86887> a csvw:Column ;
+    dct:description "Identifiant"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "id" ;
+    csvw:title "id" .
+
+<column:734ba037-63d7-5bea-b126-044fb8480559> a csvw:Column ;
+    dct:description "Ville de résidence"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "[version=2.0].[type=struct].[type=struct].adresse.[type=string].ville" ;
+    csvw:title "adresse.ville" .
+
+<column:b1aa8fc3-8065-5744-b98c-bf83b7010782> a csvw:Column ;
+    dct:description "Ville de résidence"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "[version=2.0].[type=struct].[type=struct].adresse.[type=string].ville" ;
+    csvw:title "adresse.ville" .
 
 <http://publications.europa.eu/resource/authority/file-type/CSV> a dct:MediaTypeOrExtent .
 

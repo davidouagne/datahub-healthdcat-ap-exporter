@@ -124,7 +124,8 @@ Raisons du choix :
 
 Ne sont pas des doubles sources, et restent inchangés : le titre et les descriptions saisis dans
 l'interface DataHub, qui priment sur ceux de l'ingestion ; le nom technique d'un asset sans titre ;
-le titre d'une colonne sans description.
+le titre d'une colonne sans description ; la clé primaire saisie dans DataHub, quand la source n'en
+déclare pas (ajouté le 2026-12-28, #343).
 
 ### Lot 1 — Contrat d'entrée : valeurs (P0)
 
@@ -314,7 +315,8 @@ confirmée par le test depuis #304, qui y a ajouté `foaf:mbox` et `rdfs:comment
 | `dpv:Purpose` | `dct:description` littéral `@fr` |
 | `skos:Concept` | `skos:prefLabel` littéral `@fr` |
 | `csvw:TableGroup` | `dct:title` littéral `@fr` ; `csvw:table` (n) nœud |
-| `csvw:Table` | `dct:title` littéral ; `csvw:url` IRI ; `csvw:primaryKey` † (n) littéral ; `csvw:column` (n) nœud |
+| `csvw:Table` | `dct:title` littéral ; `csvw:url` IRI ; `csvw:column` (n) nœud ; `csvw:tableSchema` † nœud `csvw:Schema` (#343) |
+| `csvw:Schema` † | `csvw:column` (n) nœud ; `csvw:primaryKey` † (n) littéral (#343) |
 | `csvw:Column` | `csvw:name`, `csvw:title`, `csvw:datatype` littéral ; `dct:description` littéral, `@fr` ou sans langue |
 
 **Classes citées, sans propriété** (`mapping/cited.py`) : `ont:LegalResource`, `dct:Frequency`,
@@ -328,4 +330,4 @@ Hors SP, le contrat d'entrée couvre ces champs. Une valeur invalide y suit D2 e
 | Entité | Champs |
 |---|---|
 | DataProduct | `dataProductProperties` : `name`, `description`, `externalUrl`, `assets[]` (`destinationUrn`, `outputPort`), `parentDataProduct` ; `globalTags` ; `institutionalMemory.elements[].url` ; `status.removed` (nouveau, lu aussi sur le parent) |
-| Dataset | `datasetProperties` : `name`, `description`, `created.time`, `lastModified.time` ; `editableDatasetProperties` : `name`, `description` ; `schemaMetadata.fields[]` : `fieldPath`, `description`, `nativeDataType`, `isPartOfKey` ; `editableSchemaMetadata.editableSchemaFieldInfo[]` : `fieldPath`, `description` ; `globalTags` ; `dataProducts` ; `datasetProfile.sizeInBytes` ; `status.removed` (nouveau) |
+| Dataset | `datasetProperties` : `name`, `description`, `created.time`, `lastModified.time` ; `editableDatasetProperties` : `name`, `description` ; `schemaMetadata.primaryKeys`, `editablePrimaryKeys.primaryKeys` (#343) ; `schemaMetadata.fields[]` : `fieldPath`, `description`, `nativeDataType`, `isPartOfKey` ; `editableSchemaMetadata.editableSchemaFieldInfo[]` : `fieldPath`, `description` ; `globalTags` ; `dataProducts` ; `datasetProfile.sizeInBytes` ; `status.removed` (nouveau) |

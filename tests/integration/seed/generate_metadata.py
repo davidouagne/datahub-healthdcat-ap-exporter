@@ -60,7 +60,11 @@ def _sps(**values: str | float | list[str | float]) -> StructuredPropertiesClass
 
 
 def _dataset(
-    urn: str, name: str, description: str, extra_fields: tuple[SchemaFieldClass, ...] = ()
+    urn: str,
+    name: str,
+    description: str,
+    extra_fields: tuple[SchemaFieldClass, ...] = (),
+    primary_keys: list[str] | None = None,
 ) -> list[MetadataChangeProposalWrapper]:
     return [
         MetadataChangeProposalWrapper(
@@ -98,6 +102,7 @@ def _dataset(
                     ),
                     *extra_fields,
                 ],
+                primaryKeys=primary_keys,
             ),
         ),
     ]
@@ -121,6 +126,8 @@ def build() -> list[MetadataChangeProposalWrapper]:
                     nativeDataType="string",
                 ),
             ),
+            # Clé composée, déclarée sur le schéma ; `id` l'est aussi sur sa colonne (#343).
+            primary_keys=["id", "birthDate"],
         ),
         MetadataChangeProposalWrapper(
             entityUrn=ASSET_URN,

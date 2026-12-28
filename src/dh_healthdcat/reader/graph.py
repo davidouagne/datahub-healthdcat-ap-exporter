@@ -170,6 +170,8 @@ ASPECTS_READ: dict[str, tuple[str, ...]] = {
         "editableDatasetProperties",
         "schemaMetadata",
         "editableSchemaMetadata",
+        # Client 1.7.0.20+ ; un nom inconnu du serveur est ignoré, comme `dataProducts`.
+        "editablePrimaryKeys",
         "globalTags",
         "status",
         "structuredProperties",
@@ -199,6 +201,15 @@ def data_products_of(entity: SemitypedEntity) -> tuple[str, ...]:
     aspect = entity.get("dataProducts")
     associations = getattr(aspect, "dataProducts", None) or ()
     return tuple(a.destinationUrn for a in associations)
+
+
+def edited_primary_key(entity: SemitypedEntity) -> tuple[str, ...]:
+    """Clé primaire saisie dans DataHub pour un asset dont la source n'en déclare pas (#343).
+
+    Adaptation de version (ADR-0004 §4) : le client 1.7.0 (borne basse de la plage), jusqu'à
+    la 1.7.0.19, ne connaît pas l'aspect `editablePrimaryKeys` et l'écarte. `()` alors."""
+
+    return tuple(getattr(entity.get("editablePrimaryKeys"), "primaryKeys", None) or ())
 
 
 # Annotations d'un `fieldPath` v2 : `[version=2.0]`, `[key=True]`, `[type=…]`.

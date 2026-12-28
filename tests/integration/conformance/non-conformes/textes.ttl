@@ -166,6 +166,50 @@ dpvpd:Age a dpv:PersonalData .
     csvw:table <table:a0884f5d-344a-5884-8edc-bb6bdbc7e97a>,
         <table:c60a6960-b1d2-54db-a58a-e63a6ff48e90> .
 
+<contactPoint:4a0a61c8-87dc-5513-8db2-ae876b14dabe> a cv:ContactPoint ;
+    cv:contactPage <https://hdab.example.org> ;
+    cv:email "hdab@example.org" .
+
+<contactPoint:9691abad-d020-5485-9ddd-62c65a84d09c> a cv:ContactPoint ;
+    cv:contactPage <https://example.org> ;
+    cv:email "contact@example.org" .
+
+<http://publications.europa.eu/resource/authority/access-right/RESTRICTED> a dct:RightsStatement .
+
+<rights:a0884f5d-344a-5884-8edc-bb6bdbc7e97a> a dct:RightsStatement ;
+    rdfs:label "https://example.org/licence"@fr .
+
+<rights:c60a6960-b1d2-54db-a58a-e63a6ff48e90> a dct:RightsStatement ;
+    rdfs:label "https://example.org/licence"@fr .
+
+<schema:64624848-9a9e-5f20-9a6e-b6686c68a279> a csvw:Schema ;
+    csvw:column <column:2186aa6d-e769-577b-80ea-fe662ca9041f>,
+        <column:e002ecbe-640a-5c95-8e4f-cc2c0175a5e9>,
+        <column:e5acf195-8b4d-5446-9396-630b3aaf4dfa> ;
+    csvw:primaryKey "id" .
+
+<schema:e713436b-28ad-500b-977c-884efa0c5810> a csvw:Schema ;
+    csvw:column <column:01ffecf2-f658-5c9f-b781-7847ffda5132>,
+        <column:17314a2f-d546-5e6f-bdcf-b821b14b870f>,
+        <column:47dee076-031f-5382-a81a-c5092faae60d> ;
+    csvw:primaryKey "id" .
+
+<table:a0884f5d-344a-5884-8edc-bb6bdbc7e97a> a csvw:Table ;
+    dct:title "patients_echantillon" ;
+    csvw:column <column:2186aa6d-e769-577b-80ea-fe662ca9041f>,
+        <column:e002ecbe-640a-5c95-8e4f-cc2c0175a5e9>,
+        <column:e5acf195-8b4d-5446-9396-630b3aaf4dfa> ;
+    csvw:tableSchema <schema:64624848-9a9e-5f20-9a6e-b6686c68a279> ;
+    csvw:url <https://data.example.org/patients_echantillon> .
+
+<table:c60a6960-b1d2-54db-a58a-e63a6ff48e90> a csvw:Table ;
+    dct:title "patients" ;
+    csvw:column <column:01ffecf2-f658-5c9f-b781-7847ffda5132>,
+        <column:17314a2f-d546-5e6f-bdcf-b821b14b870f>,
+        <column:47dee076-031f-5382-a81a-c5092faae60d> ;
+    csvw:tableSchema <schema:e713436b-28ad-500b-977c-884efa0c5810> ;
+    csvw:url <https://data.example.org/patients> .
+
 <column:01ffecf2-f658-5c9f-b781-7847ffda5132> a csvw:Column ;
     dct:description "sexe" ;
     csvw:datatype "string" ;
@@ -201,38 +245,6 @@ dpvpd:Age a dpv:PersonalData .
     csvw:datatype "string" ;
     csvw:name "sexe" ;
     csvw:title "sexe" .
-
-<contactPoint:4a0a61c8-87dc-5513-8db2-ae876b14dabe> a cv:ContactPoint ;
-    cv:contactPage <https://hdab.example.org> ;
-    cv:email "hdab@example.org" .
-
-<contactPoint:9691abad-d020-5485-9ddd-62c65a84d09c> a cv:ContactPoint ;
-    cv:contactPage <https://example.org> ;
-    cv:email "contact@example.org" .
-
-<http://publications.europa.eu/resource/authority/access-right/RESTRICTED> a dct:RightsStatement .
-
-<rights:a0884f5d-344a-5884-8edc-bb6bdbc7e97a> a dct:RightsStatement ;
-    rdfs:label "https://example.org/licence"@fr .
-
-<rights:c60a6960-b1d2-54db-a58a-e63a6ff48e90> a dct:RightsStatement ;
-    rdfs:label "https://example.org/licence"@fr .
-
-<table:a0884f5d-344a-5884-8edc-bb6bdbc7e97a> a csvw:Table ;
-    dct:title "patients_echantillon" ;
-    csvw:column <column:2186aa6d-e769-577b-80ea-fe662ca9041f>,
-        <column:e002ecbe-640a-5c95-8e4f-cc2c0175a5e9>,
-        <column:e5acf195-8b4d-5446-9396-630b3aaf4dfa> ;
-    csvw:primaryKey "id" ;
-    csvw:url <https://data.example.org/patients_echantillon> .
-
-<table:c60a6960-b1d2-54db-a58a-e63a6ff48e90> a csvw:Table ;
-    dct:title "patients" ;
-    csvw:column <column:01ffecf2-f658-5c9f-b781-7847ffda5132>,
-        <column:17314a2f-d546-5e6f-bdcf-b821b14b870f>,
-        <column:47dee076-031f-5382-a81a-c5092faae60d> ;
-    csvw:primaryKey "id" ;
-    csvw:url <https://data.example.org/patients> .
 
 <http://publications.europa.eu/resource/authority/file-type/CSV> a dct:MediaTypeOrExtent .
 
