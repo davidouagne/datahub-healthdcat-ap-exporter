@@ -8,8 +8,11 @@
 #   type  : pour un literal, un ou plusieurs de `text` (sans type ni langue), `@langue`,
 #           ou un type comme `xsd:date`
 #   max   : nombre maximal de valeurs ; sans maximum s'il est absent
+#   justification : pourquoi émettre une propriété, ou une classe, qu'aucune règle embarquée de la
+#           Release 8 ne nomme, pour quelque classe que ce soit. Exigée dans ce cas, et
+#           seulement dans ce cas
 #
-# Les minimums sont contrôlés par SHACL, pas ici. Une classe sans propriété (`{}`) est
+# Les minimums sont contrôlés par SHACL, pas ici. Une classe sans propriété est
 # seulement déclarée : sur une ressource citée, ou en second type du jeu (`dcat:Resource`).
 
 dcat:Dataset:
@@ -57,7 +60,9 @@ dcat:Dataset:
   adms:sample: { kind: node, class: "dcat:Distribution" }
   healthdcatap:hasVariables: { kind: node, class: "csvw:TableGroup", max: 1 }
 
-dcat:Resource: {}
+dcat:Resource:
+  justification: >-
+    Classe parente de dcat:Dataset (DCAT 3, § 5.1). Le Catalogue HDH la déclare aussi sur ses jeux.
 
 dcat:Distribution:
   dct:title: { kind: literal, type: text, max: 1 }
@@ -79,7 +84,12 @@ foaf:Agent:
   cv:contactPoint: { kind: node, class: "cv:ContactPoint", max: 1 }
   dct:type: { kind: iri, max: 1 }
   foaf:homepage: { kind: iri, max: 1 }
-  foaf:mbox: { kind: iri, max: 1 }
+  foaf:mbox:
+    kind: iri
+    max: 1
+    justification: >-
+      Email du creator. La Release 8 n'en dit rien, contrairement à celui du publisher et du HDAB
+      (cv:email). FOAF définit cette propriété pour un foaf:Agent, et le Catalogue HDH la lit.
   dct:description: { kind: literal, type: "@fr", max: 1 }
 
 cv:ContactPoint:
@@ -87,14 +97,24 @@ cv:ContactPoint:
   cv:contactPage: { kind: iri, max: 1 }
 
 vcard:Kind:
-  vcard:fn: { kind: literal, type: text, max: 1 }
+  vcard:fn:
+    kind: literal
+    type: text
+    max: 1
+    justification: >-
+      Nom du contact. L'ontologie vCard l'attend de tout vcard:Kind, et le Catalogue HDH la lit.
   vcard:hasEmail: { kind: iri, max: 1 }
   vcard:hasURL: { kind: iri, max: 1 }
 
 dct:PeriodOfTime:
   dcat:startDate: { kind: literal, type: "xsd:date", max: 1 }
   dcat:endDate: { kind: literal, type: "xsd:date", max: 1 }
-  rdfs:comment: { kind: literal, type: "@fr", max: 1 }
+  rdfs:comment:
+    kind: literal
+    type: "@fr"
+    max: 1
+    justification: >-
+      Précision en texte sur la période. Aucun champ DataHub ne la remplit aujourd'hui.
 
 dct:ProvenanceStatement:
   rdfs:label: { kind: literal, type: "@fr", max: 1 }
@@ -115,7 +135,12 @@ csvw:TableGroup:
 csvw:Table:
   dct:title: { kind: literal, type: text, max: 1 }
   csvw:url: { kind: iri, max: 1 }
-  csvw:primaryKey: { kind: literal, type: text }
+  csvw:primaryKey:
+    kind: literal
+    type: text
+    justification: >-
+      Colonnes de la clé primaire, d'après `isPartOfKey` dans DataHub. CSVW définit cette propriété,
+      mais la place sur le schéma de la table.
   csvw:column: { kind: node, class: "csvw:Column" }
 
 csvw:Column:
