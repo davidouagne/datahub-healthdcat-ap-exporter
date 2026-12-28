@@ -88,16 +88,48 @@ def test_format_is_never_deduced_from_the_technical_name(extension):
     ] == [(Severity.WARNING, "manquant")]
 
 
-def test_contact_point_without_a_name_has_no_vcard_name():
+def _about_the_contact_name(outcome) -> list[tuple[Severity, str]]:
+    return [
+        (i.severity, i.dataset_urn)
+        for i in outcome.issues
+        if i.datahub_field == "healthdcatap.contactPointName"
+    ]
+
+
+@pytest.mark.parametrize("access_rights", ["PUBLIC", "NON_PUBLIC"])
+@pytest.mark.parametrize("name", [(), ("  ",)])
+@pytest.mark.parametrize("missing", ["contactPointEmail", "contactPointUrl"])
+def test_contact_point_without_a_name_is_exported_with_a_warning(access_rights, name, missing):
+    """Un email ou une URL suffit à la Release 8, mais vCard demande un nom (#344)."""
+
     ctx = build_context()
-    ctx.graph.data_product().set_sp("contactPointName")
+    data_product = ctx.graph.data_product()
+    data_product.set_sp("accessRights", access_rights)
+    data_product.set_sp("contactPointName", *name)
+    data_product.set_sp(missing)
 
     outcome = _prepare(ctx)
 
     assert isinstance(outcome, Prepared)
     [contact] = outcome.graph.objects(None, DCAT.contactPoint)
-    assert outcome.graph.value(contact, VCARD.hasEmail) == URIRef("mailto:eds-coord@aphp.fr")
     assert outcome.graph.value(contact, VCARD.fn) is None
+    assert _about_the_contact_name(outcome) == [(Severity.WARNING, DATAPRODUCT_URN)]
+
+
+def test_named_contact_point_gives_no_warning():
+    assert _about_the_contact_name(_prepare(build_context())) == []
+
+
+def test_omitted_contact_point_does_not_ask_for_its_name():
+    """Sans email ni URL, son propre avertissement dit déjà quoi remplir."""
+
+    ctx = build_context()
+    data_product = ctx.graph.data_product()
+    data_product.set_sp("accessRights", "PUBLIC")
+    for name in ("contactPointName", "contactPointEmail", "contactPointUrl"):
+        data_product.set_sp(name)
+
+    assert _about_the_contact_name(_prepare(ctx)) == []
 
 
 def test_glossary_terms_never_replace_the_tags():

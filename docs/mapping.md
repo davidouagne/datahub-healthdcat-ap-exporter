@@ -62,7 +62,7 @@ recommande d'autres champs, dont l'absence n'est pas encore signalée (#224).
 | `dcatap:applicableLegislation` | M | `healthdcatap.applicableLegislation` → `ApplicableRegulations`, ou URI absolue émise telle quelle ; autre valeur → WARNING, ignorée (#293) | |
 | `dct:publisher` | R | `healthdcatap.publisher{Name,Homepage,Email,Type,Note}` : `foaf:name`, `cv:contactPoint` (voir note), `dct:type` → `PublisherType` et `dct:description`, facultatifs | agents.py |
 | `dct:creator` | | `healthdcatap.creator{Name,Homepage,Email}` | agents.py |
-| `dcat:contactPoint` | NP, R | `healthdcatap.contactPoint{Name,Email,Url}` : un email ou une URL suffit ; sans nom, `vcard:fn` est absent | agents.py |
+| `dcat:contactPoint` | NP, R | `healthdcatap.contactPoint{Name,Email,Url}` : un email ou une URL suffit ; sans nom, `vcard:fn` est absent, avec un WARNING : la Release 8 ne le liste pas, mais l'[ontologie vCard](https://www.w3.org/2006/vcard/ns) en demande un (#344) | agents.py |
 | `healthdcatap:hdab` | M, =1 | `healthdcatap.hdab{Name,Homepage,Email}` : `foaf:name`, `cv:contactPoint` (voir note) | agents.py |
 | `dct:provenance` | NP | `healthdcatap.provenance` | |
 | `dpv:hasPurpose` | R | `healthdcatap.purpose` | |
