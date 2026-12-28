@@ -7,7 +7,7 @@ le tag `dcat:sample` (globalTags) — voir `docs/mapping.md`,
 
 from __future__ import annotations
 
-from collections.abc import Container
+from collections.abc import Collection, Container, Mapping
 
 from dh_healthdcat.model import Column, Distribution, IssueReport, Table
 from dh_healthdcat.reader import urns
@@ -17,6 +17,7 @@ from dh_healthdcat.reader.graph import (
     SchemaField,
     SemitypedEntity,
     data_products_of,
+    edited_primary_key,
     readable_field_path,
 )
 from dh_healthdcat.reader.props import SpReader
@@ -80,18 +81,77 @@ def _read_table(entity: SemitypedEntity, title: str, report: IssueReport) -> Tab
             f"colonne en double, seule la première est exportée ({', '.join(repeated)})",
         )
     edited = _edited_descriptions(entity, fields, report)
+    key = _primary_key(entity, fields, report)
     if not fields:
         return None
-    return Table(title=title, columns=tuple(_map_column(f, edited) for f in fields.values()))
+    return Table(title=title, columns=tuple(_map_column(f, edited, key) for f in fields.values()))
 
 
-def _map_column(field: SchemaField, edited: dict[str, str | None]) -> Column:
+def _primary_key(
+    entity: SemitypedEntity, fields: Mapping[str, SchemaField], report: IssueReport
+) -> set[str]:
+    """`fieldPath` des colonnes de la clé primaire, comme l'interface DataHub (#343) : la clé
+    de la source, déclarée sur le schéma, sur les colonnes ou les deux ; la clé saisie
+    seulement si la source n'en déclare pas."""
+
+    schema = entity.get("schemaMetadata")
+    declared = list(filter(text_or_none, (schema.primaryKeys if schema else None) or ()))
+    # Colonnes en double comprises : elles désignent la même colonne exportée.
+    on_columns = {f.fieldPath for f in (schema.fields if schema else ()) if f.isPartOfKey}
+    edited = list(filter(text_or_none, edited_primary_key(entity)))
+
+    if not (declared or on_columns):
+        return _key_columns(edited, fields, report, "editablePrimaryKeys.primaryKeys")
+    if edited:
+        report.warn(
+            "csvw:primaryKey",
+            "editablePrimaryKeys.primaryKeys",
+            "clé saisie ignorée, la source en déclare une "
+            f"({', '.join(sorted(map(repr, edited)))})",
+        )
+    return on_columns | _key_columns(
+        declared, fields, report, "schemaMetadata.primaryKeys", known=on_columns
+    )
+
+
+def _key_columns(
+    paths: list[str],
+    fields: Mapping[str, SchemaField],
+    report: IssueReport,
+    datahub_field: str,
+    known: Collection[str] = (),
+) -> set[str]:
+    """Colonnes que désignent ces chemins, exacts ou sous leur forme lisible. Un chemin qui
+    n'en désigne pas une seule est ignoré, avec un WARNING, sauf si des colonnes portent déjà
+    la clé (`known`) sous cette forme."""
+
+    key: set[str] = set()
+    ignored: list[str] = []
+    for path in dict.fromkeys(paths):
+        readable = readable_field_path(path)
+        matches = (
+            [path] if path in fields else [p for p in fields if readable_field_path(p) == readable]
+        )
+        if len(matches) == 1:
+            key.add(matches[0])
+        elif not any(match in known for match in matches):
+            ignored.append(repr(path))
+    if ignored:
+        report.warn(
+            "csvw:primaryKey",
+            datahub_field,
+            f"une colonne du schéma attendue, valeur ignorée ({', '.join(ignored)})",
+        )
+    return key
+
+
+def _map_column(field: SchemaField, edited: dict[str, str | None], key: set[str]) -> Column:
     return Column(
         name=field.fieldPath,
         title=readable_field_path(field.fieldPath),
         description=edited.get(field.fieldPath) or text_or_none(field.description),
         datatype=text_or_none(field.nativeDataType) or "string",
-        is_primary_key=bool(field.isPartOfKey),
+        is_primary_key=field.fieldPath in key,
     )
 
 

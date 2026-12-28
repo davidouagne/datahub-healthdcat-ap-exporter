@@ -139,13 +139,26 @@ csvw:TableGroup:
 csvw:Table:
   dct:title: { kind: literal, type: text, max: 1 }
   csvw:url: { kind: iri, max: 1 }
+  csvw:tableSchema:
+    kind: node
+    class: "csvw:Schema"
+    max: 1
+    justification: >-
+      Schéma de la table, défini par CSVW (https://www.w3.org/ns/csvw). La Release 8 ne prévoit
+      que ses colonnes, directement sur la table.
+  csvw:column: { kind: node, class: "csvw:Column" }
+
+csvw:Schema:
+  justification: >-
+    Classe de CSVW qui porte les colonnes et la clé primaire d'une table
+    (https://www.w3.org/ns/csvw).
+  csvw:column: { kind: node, class: "csvw:Column" }
   csvw:primaryKey:
     kind: literal
     type: text
     justification: >-
-      Colonnes de la clé primaire, d'après `isPartOfKey` dans DataHub. Écart : CSVW définit cette
-      propriété pour csvw:Schema et csvw:Row (https://www.w3.org/ns/csvw), pas pour csvw:Table.
-  csvw:column: { kind: node, class: "csvw:Column" }
+      Noms (csvw:name) des colonnes de la clé primaire. CSVW définit cette propriété pour
+      csvw:Schema (https://www.w3.org/ns/csvw) ; DataHub connaît la clé.
 
 csvw:Column:
   csvw:name: { kind: literal, type: text, max: 1 }

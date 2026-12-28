@@ -154,6 +154,9 @@ def _add_table(
     `dcat:Dataset` : `mapping/dataset.py` regroupe le nœud renvoyé ici sous un
     `csvw:TableGroup` porté par `healthdcatap:hasVariables`.
 
+    Les colonnes sont décrites deux fois, par les mêmes nœuds : sur la table, où la Release 8
+    les exige, et sur son `csvw:Schema`, où CSVW (W3C) les place avec la clé primaire (#343).
+
     La description d'une colonne est obligatoire en Release 8 : à défaut, son titre
     en tient lieu, avec un seul WARNING par table (#222). Le titre est lisible mais
     peut se répéter ; l'IRI du nœud, `csvw:name` et `csvw:primaryKey` viennent donc
@@ -165,13 +168,16 @@ def _add_table(
     if distribution.access_url:
         graph.add((table_node, CSVW.url, URIRef(distribution.access_url)))
 
-    primary_keys = [c.name for c in table.columns if c.is_primary_key]
-    for pk_name in primary_keys:
-        graph.add((table_node, CSVW.primaryKey, Literal(pk_name)))
+    schema_node = node_uri("schema", str(table_node))
+    graph.add((table_node, CSVW.tableSchema, schema_node))
+    graph.add((schema_node, RDF.type, CSVW.Schema))
 
     for column in table.columns:
         column_node = node_uri("column", str(table_node), column.name)
         graph.add((table_node, CSVW.column, column_node))
+        graph.add((schema_node, CSVW.column, column_node))
+        if column.is_primary_key:
+            graph.add((schema_node, CSVW.primaryKey, Literal(column.name)))
         graph.add((column_node, RDF.type, CSVW.Column))
         graph.add((column_node, CSVW.name, Literal(column.name)))
         title = column.title or column.name

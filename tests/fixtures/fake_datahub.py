@@ -19,6 +19,7 @@ Pas de réseau, pas d'instance DataHub : conforme à P0-1/G3 (le mapping doit
 from __future__ import annotations
 
 import copy
+from collections.abc import Mapping
 from importlib.metadata import version
 from types import SimpleNamespace
 from typing import Any
@@ -427,11 +428,16 @@ class FakeAsset(_FakeEntity):
         self,
         ingested: dict[str, str | None],
         edited: list[tuple[str, str | None]] | None = None,
+        *,
+        keys: Mapping[str, bool] | None = None,
     ) -> None:
         """Colonnes et leur description : celle de l'ingestion, puis celles saisies dans
-        l'interface (None : aspect absent)."""
+        l'interface (None : aspect absent). `keys` : colonnes qui font partie de la clé."""
 
-        self._put(_schema(*(_column(path, text) for path, text in ingested.items())))
+        is_key = keys or {}
+        self._put(
+            _schema(*(_column(p, text, key=is_key.get(p, False)) for p, text in ingested.items()))
+        )
         if edited is not None:
             self.set_edited_columns(edited)
 
@@ -447,10 +453,25 @@ class FakeAsset(_FakeEntity):
             )
         )
 
-    def add_column(self, path: str, description: str | None = "Ajoutée") -> None:
+    def set_primary_key(self, *paths: str) -> None:
+        """Clé primaire déclarée par la source, au niveau du schéma."""
+
+        _set(self._aspects["schemaMetadata"], primaryKeys=list(paths))
+
+    def set_edited_primary_key(self, *paths: str) -> None:
+        """Clé primaire saisie dans DataHub, faute de clé déclarée par la source."""
+
+        if _CLIENT_1_7:  # classe absente avant le client 1.7.0.20
+            self._aspects["editablePrimaryKeys"] = SimpleNamespace(primaryKeys=list(paths))
+        else:
+            self._put(dh.EditablePrimaryKeysClass(primaryKeys=list(paths)))
+
+    def add_column(
+        self, path: str, description: str | None = "Ajoutée", *, key: bool = False
+    ) -> None:
         """Ajoute une colonne, même si ce chemin existe déjà."""
 
-        self._aspects["schemaMetadata"].fields.append(_column(path, description))
+        self._aspects["schemaMetadata"].fields.append(_column(path, description, key=key))
 
     def add_membership(self, dataproduct_urn: str) -> None:
         """L'aspect `dataProducts` de l'asset cite aussi ce DataProduct."""

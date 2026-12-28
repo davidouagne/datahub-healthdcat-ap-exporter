@@ -55,36 +55,6 @@
         dpvpd:Identifying ;
     dpv:hasPurpose <purpose:5fdc253d-a384-5f9f-aa59-abc9fc9eabe3> .
 
-<column:19c95e7f-8752-5b99-a675-4e8c8969e9f7> a csvw:Column ;
-    dct:description "Date de naissance"@fr ;
-    csvw:datatype "string" ;
-    csvw:name "birthDate" ;
-    csvw:title "birthDate" .
-
-<column:8b718cc1-fdb3-541b-ad66-9d095d096c5d> a csvw:Column ;
-    dct:description "Identifiant"@fr ;
-    csvw:datatype "string" ;
-    csvw:name "id" ;
-    csvw:title "id" .
-
-<column:ceb67f31-0f78-5bd2-b36c-5c278f8dc07c> a csvw:Column ;
-    dct:description "Sexe"@fr ;
-    csvw:datatype "string" ;
-    csvw:name "gender" ;
-    csvw:title "gender" .
-
-<column:e4203440-020a-5b81-ab2b-02e551a2470c> a csvw:Column ;
-    dct:description "Sexe"@fr ;
-    csvw:datatype "string" ;
-    csvw:name "gender" ;
-    csvw:title "gender" .
-
-<column:e561c30b-3f57-5459-8975-70e81ecb3324> a csvw:Column ;
-    dct:description "Identifiant"@fr ;
-    csvw:datatype "string" ;
-    csvw:name "id" ;
-    csvw:title "id" .
-
 <contact:5fdc253d-a384-5f9f-aa59-abc9fc9eabe3> a vcard:Kind ;
     vcard:fn "Coordination EDS" ;
     vcard:hasEmail <mailto:eds-coord@example.org> ;
@@ -167,25 +137,67 @@ dpvpd:Identifying a dpv:PersonalData .
     dct:title "Patient_sample.ndjson" ;
     dcat:accessURL <https://s3.example.org/dhhc-verify/Patient_sample.ndjson> .
 
+<schema:334c7df7-f829-56fb-8391-8dfd1697cf37> a csvw:Schema ;
+    csvw:column <column:19c95e7f-8752-5b99-a675-4e8c8969e9f7>,
+        <column:ceb67f31-0f78-5bd2-b36c-5c278f8dc07c>,
+        <column:e561c30b-3f57-5459-8975-70e81ecb3324> ;
+    csvw:primaryKey "birthDate",
+        "id" .
+
+<schema:6abf94a4-4a16-5a3d-a54f-2f8e92e2b242> a csvw:Schema ;
+    csvw:column <column:8b718cc1-fdb3-541b-ad66-9d095d096c5d>,
+        <column:e4203440-020a-5b81-ab2b-02e551a2470c> ;
+    csvw:primaryKey "id" .
+
 <table:da9d9d10-1afb-56e6-9773-4d05de54b044> a csvw:Table ;
     dct:title "Patient.ndjson" ;
     csvw:column <column:19c95e7f-8752-5b99-a675-4e8c8969e9f7>,
         <column:ceb67f31-0f78-5bd2-b36c-5c278f8dc07c>,
         <column:e561c30b-3f57-5459-8975-70e81ecb3324> ;
-    csvw:primaryKey "id" ;
+    csvw:tableSchema <schema:334c7df7-f829-56fb-8391-8dfd1697cf37> ;
     csvw:url <https://s3.example.org/dhhc-verify/Patient.ndjson> .
 
 <table:f4f963c6-7ca6-51e2-9f1d-87edf57074a5> a csvw:Table ;
     dct:title "Patient_sample.ndjson" ;
     csvw:column <column:8b718cc1-fdb3-541b-ad66-9d095d096c5d>,
         <column:e4203440-020a-5b81-ab2b-02e551a2470c> ;
-    csvw:primaryKey "id" ;
+    csvw:tableSchema <schema:6abf94a4-4a16-5a3d-a54f-2f8e92e2b242> ;
     csvw:url <https://s3.example.org/dhhc-verify/Patient_sample.ndjson> .
 
 <tablegroup:0cc5c754-fcdb-537d-a43c-2ee568ba3ef9> a csvw:TableGroup ;
     dct:title "Venues et sejours des patients"@fr ;
     csvw:table <table:da9d9d10-1afb-56e6-9773-4d05de54b044>,
         <table:f4f963c6-7ca6-51e2-9f1d-87edf57074a5> .
+
+<column:19c95e7f-8752-5b99-a675-4e8c8969e9f7> a csvw:Column ;
+    dct:description "Date de naissance"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "birthDate" ;
+    csvw:title "birthDate" .
+
+<column:8b718cc1-fdb3-541b-ad66-9d095d096c5d> a csvw:Column ;
+    dct:description "Identifiant"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "id" ;
+    csvw:title "id" .
+
+<column:ceb67f31-0f78-5bd2-b36c-5c278f8dc07c> a csvw:Column ;
+    dct:description "Sexe"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "gender" ;
+    csvw:title "gender" .
+
+<column:e4203440-020a-5b81-ab2b-02e551a2470c> a csvw:Column ;
+    dct:description "Sexe"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "gender" ;
+    csvw:title "gender" .
+
+<column:e561c30b-3f57-5459-8975-70e81ecb3324> a csvw:Column ;
+    dct:description "Identifiant"@fr ;
+    csvw:datatype "string" ;
+    csvw:name "id" ;
+    csvw:title "id" .
 
 <http://publications.europa.eu/resource/authority/file-type/JSON> a dct:MediaTypeOrExtent .
 

@@ -124,6 +124,8 @@ _MILLIS = st.one_of(
     st.sampled_from([-1, -(10**18), 1_780_000_000_000_000, 10**18]),
 )
 
+PRIMARY_KEYS = st.lists(st.sampled_from(["id", "gender", "absente", " "]), max_size=3)
+
 # Champs natifs : nom de l'altération → sa valeur. `altered_context` les applique.
 NATIVE_CHANGES = st.fixed_dictionaries(
     {},
@@ -148,6 +150,8 @@ NATIVE_CHANGES = st.fixed_dictionaries(
         "edited_columns": st.lists(
             st.tuples(st.sampled_from(["id", "gender", "autre"]), NATIVE_TEXTS), max_size=3
         ),
+        "primary_key": PRIMARY_KEYS,
+        "edited_primary_key": PRIMARY_KEYS,
         "extra_assets": st.lists(
             st.sampled_from([ASSET_URN, SAMPLE_URN, "urn:li:dashboard:(looker,parcours)"]),
             max_size=2,
@@ -180,6 +184,8 @@ def altered_context(filled: Filled, changes: dict[str, Any], *, complete: bool) 
         "edited_columns": asset.set_edited_columns,
         "extra_assets": lambda urns: [data_product.add_asset(urn) for urn in urns],
         "duplicated_column": asset.add_column,
+        "primary_key": lambda paths: asset.set_primary_key(*paths),
+        "edited_primary_key": lambda paths: asset.set_edited_primary_key(*paths),
     }
     for name, value in changes.items():
         if name != "missing_aspects":
