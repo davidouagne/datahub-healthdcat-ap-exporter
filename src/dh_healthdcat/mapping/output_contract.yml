@@ -10,7 +10,8 @@
 #   max   : nombre maximal de valeurs ; sans maximum s'il est absent
 #   justification : pourquoi émettre une propriété, ou une classe, qu'aucune règle embarquée de la
 #           Release 8 ne nomme, pour quelque classe que ce soit. Exigée dans ce cas, et
-#           seulement dans ce cas
+#           seulement dans ce cas. Elle cite la spécification qui définit le terme (W3C, FOAF),
+#           jamais ce que lit le Catalogue HDH, et dit si l'exporteur s'en écarte
 #
 # Les minimums sont contrôlés par SHACL, pas ici. Une classe sans propriété est
 # seulement déclarée : sur une ressource citée, ou en second type du jeu (`dcat:Resource`).
@@ -62,7 +63,7 @@ dcat:Dataset:
 
 dcat:Resource:
   justification: >-
-    Classe parente de dcat:Dataset (DCAT 3, § 5.1). Le Catalogue HDH la déclare aussi sur ses jeux.
+    Classe parente de dcat:Dataset (DCAT 3, https://www.w3.org/ns/dcat).
 
 dcat:Distribution:
   dct:title: { kind: literal, type: text, max: 1 }
@@ -89,7 +90,8 @@ foaf:Agent:
     max: 1
     justification: >-
       Email du creator. La Release 8 n'en dit rien, contrairement à celui du publisher et du HDAB
-      (cv:email). FOAF définit cette propriété pour un foaf:Agent, et le Catalogue HDH la lit.
+      (cv:email). DCAT 3 recommande un foaf:Agent pour le creator, et FOAF définit foaf:mbox
+      pour cette classe (http://xmlns.com/foaf/spec/#term_mbox).
   dct:description: { kind: literal, type: "@fr", max: 1 }
 
 cv:ContactPoint:
@@ -102,7 +104,8 @@ vcard:Kind:
     type: text
     max: 1
     justification: >-
-      Nom du contact. L'ontologie vCard l'attend de tout vcard:Kind, et le Catalogue HDH la lit.
+      Nom du contact. L'ontologie vCard en demande au moins un par vcard:Kind
+      (https://www.w3.org/2006/vcard/ns). Écart : un contact saisi sans nom est émis sans.
   vcard:hasEmail: { kind: iri, max: 1 }
   vcard:hasURL: { kind: iri, max: 1 }
 
@@ -139,8 +142,8 @@ csvw:Table:
     kind: literal
     type: text
     justification: >-
-      Colonnes de la clé primaire, d'après `isPartOfKey` dans DataHub. CSVW définit cette propriété,
-      mais la place sur le schéma de la table.
+      Colonnes de la clé primaire, d'après `isPartOfKey` dans DataHub. Écart : CSVW définit cette
+      propriété pour csvw:Schema et csvw:Row (https://www.w3.org/ns/csvw), pas pour csvw:Table.
   csvw:column: { kind: node, class: "csvw:Column" }
 
 csvw:Column:
