@@ -178,8 +178,8 @@ L'instantané peut contenir des noms et des emails de contact. La documentation 
 
 | ID | Exigence | Critère d'acceptation |
 |----|----------|------------------------|
-| REQ-501 | L'état de poussée se garde en local ou sur S3. L'emplacement est un chemin ou une URL `s3://bucket/prefixe`, donné en option ou dans le profil. Le local reste le défaut | Given un état sur S3, When `push-hdh` est relancé depuis un autre conteneur, Then les jeux sont mis à jour, aucun n'est créé en double |
-| REQ-502 | L'adresse d'un S3 hors AWS se règle dans le profil. Les identifiants viennent uniquement des variables d'environnement AWS | Given un identifiant S3 dans le fichier de configuration, Then le fichier est refusé, comme pour `api_key` |
+| REQ-501 | L'état de poussée se garde en local ou sur S3. L'emplacement est un chemin ou une URL `s3://bucket/prefixe`, donné en option (`--state-file`) ou dans le profil (`state_file`). Le local reste le défaut | Given un état sur S3, When `push-hdh` est relancé depuis un autre conteneur, Then les jeux sont mis à jour, aucun n'est créé en double |
+| REQ-502 | L'adresse d'un S3 hors AWS se règle dans le profil (`s3_endpoint_url`). Les identifiants viennent uniquement des variables d'environnement AWS | Given un identifiant S3 dans le fichier de configuration, Then le fichier est refusé, comme pour `api_key` |
 | REQ-503 | La bibliothèque S3 est une dépendance optionnelle, `dh-healthdcat[s3]` | Given une URL `s3://` sans cette dépendance, Then un message dit quoi installer, avant tout envoi |
 | REQ-504 | Les garanties actuelles valent aussi sur S3 : état illisible refusé avant tout envoi, id enregistré après chaque jeu, arrêt si un id ne peut pas l'être | Given un accès refusé à l'état, Then aucun jeu n'est envoyé : ce n'est pas un état vide |
 | REQ-505 | `push-hdh` garde à côté de l'état le Turtle de chaque jeu envoyé, par instance et par jeu | L'ancien Turtle est supprimé avant l'envoi ; s'il ne peut pas l'être, ce jeu n'est pas envoyé et les autres continuent. Un Turtle impossible à écrire après l'envoi donne un WARNING, et l'envoi continue. `--dry-run` ne touche à rien |

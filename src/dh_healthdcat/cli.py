@@ -25,7 +25,7 @@ from dh_healthdcat.selection import TagMode, select_data_product_urns
 from dh_healthdcat.validate.shacl import ShaclResult, validate_graph
 
 if TYPE_CHECKING:
-    from dh_healthdcat.config import Config, Resolved
+    from dh_healthdcat.config import Config, Resolved, S3Location
     from dh_healthdcat.emit.state import PushState
 
 app = typer.Typer(add_completion=False, help="Exporteur DataHub -> HealthDCAT-AP")
@@ -392,15 +392,48 @@ def validate(
     raise typer.Exit(code=1)
 
 
-def _open_state_or_exit(state_file: Path | None, *, instance: str) -> PushState:
+def _resolve_state_location_or_exit(
+    *, cli_state_file: str | None, cli_profile: str | None, cli_config: Path | None
+) -> Path | S3Location:
+    """Emplacement de l'état (`--state-file` > profil > fichier local) ; invalide : erreur
+    de configuration, code 2."""
+
+    import os
+
+    from dh_healthdcat import config as config_module
+
+    try:
+        return config_module.resolve_state_location(
+            config=_load_config(cli_config),
+            env=os.environ,
+            cli_state_file=cli_state_file,
+            cli_profile=cli_profile,
+        )
+    except config_module.ConfigError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from exc
+
+
+def _open_state_or_exit(location: Path | S3Location, *, instance: str) -> PushState:
+    import os
+
     from dh_healthdcat.emit import state as state_module
+    from dh_healthdcat.emit.storage import state_storage
 
     try:
         return state_module.PushState.open(
-            state_file or state_module.DEFAULT_STATE_PATH,
+            state_storage(location, env=os.environ),
             instance=instance,
             on_warning=lambda m: typer.secho(m, fg=typer.colors.YELLOW, err=True),
         )
+    except state_module.PushStateAccessError as exc:
+        typer.secho(
+            f"Aucun jeu envoyé : {exc}. Sans cet état, les jeux déjà envoyés seraient "
+            "créés en double.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1) from exc
     except state_module.PushStateError as exc:
         typer.secho(
             f"Aucun jeu envoyé : {exc}. Corrigez ce fichier ou restaurez-en une copie : "
@@ -514,10 +547,13 @@ def push_hdh(
         "--base-uri",
         help="URI de base de l'adoptant (dct:identifier) ; sinon celle du profil",
     ),
-    state_file: Path | None = typer.Option(
+    state_file: str | None = typer.Option(
         None,
         "--state-file",
-        help="Fichier de correspondance URN->id HDH (défaut : .dh-healthdcat-state.json)",
+        help=(
+            "Correspondance URN->id HDH : fichier local, ou dossier s3://bucket/prefixe "
+            "(sinon state_file du profil, sinon .dh-healthdcat-state.json)"
+        ),
     ),
     dry_run: bool = typer.Option(
         False,
@@ -545,6 +581,9 @@ def push_hdh(
     )
     resolved_base_uri = _resolve_base_uri_or_exit(
         cli_base_uri=base_uri, cli_profile=profile, cli_config=config
+    )
+    state_location = _resolve_state_location_or_exit(
+        cli_state_file=state_file, cli_profile=profile, cli_config=config
     )
 
     resolved_key = api_key or os.environ.get(resolved.api_key_env)
@@ -577,7 +616,7 @@ def push_hdh(
         ctx, urn=urn, domain=domain, tag=tag, tag_mode=tag_mode, exclude_tag=exclude_tag
     )
 
-    state = _open_state_or_exit(state_file, instance=resolved.url)
+    state = _open_state_or_exit(state_location, instance=resolved.url)
     any_failure = False
 
     for outcome in pipeline.push(
