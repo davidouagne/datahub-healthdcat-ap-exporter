@@ -172,7 +172,7 @@ def test_address_of_the_aws_environment_is_not_used(monkeypatch, s3):
     monkeypatch.setenv("AWS_ENDPOINT_URL_S3", s3.url)
     storage = state_storage(S3Location("etats", "prod"), env=os.environ)
 
-    assert storage._client.meta.endpoint_url.endswith("amazonaws.com")
+    assert storage._client.meta.endpoint_url == "https://s3.amazonaws.com"
 
 
 # --- Rien n'est envoyé sans un état lisible (REQ-503, REQ-504) ---------------
