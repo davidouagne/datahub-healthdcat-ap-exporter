@@ -61,7 +61,8 @@ reader/  →  mapping/  →  validate/  →  emit/
 - **`emit/`** — sérialise le graphe vers un fichier (Turtle, JSON-LD,
   N-Triples), pousse vers `/ingest/datasets` du HDH (`hdh_client.py`), et
   porte l'état de poussée durable (`state.py::PushState`), cloisonné par
-  instance, en local ou sur S3 (`storage.py`).
+  instance, en local ou sur S3 (`storage.py`), et le Turtle de chaque jeu envoyé, gardé à
+  côté (`sent_turtle.py`).
 - **`config.py`** — résout l'instance de destination de `push-hdh` (URL, clé), l'URI de base
   et l'emplacement de l'état de poussée
   par profils nommés déclarés dans `.dh-healthdcat.yml`. Séparé en deux :

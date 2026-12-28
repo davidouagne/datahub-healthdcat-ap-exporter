@@ -444,6 +444,16 @@ def _open_state_or_exit(location: Path | S3Location, *, instance: str) -> PushSt
         raise typer.Exit(code=1) from exc
 
 
+def _echo_turtle_error(outcome: pipeline.Pushed | pipeline.Unrecorded) -> None:
+    if outcome.turtle_error is not None:
+        typer.secho(
+            f'avertissement: "{outcome.dataset.title}" : Turtle envoyé non conservé, '
+            f"{outcome.turtle_error}",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
+
+
 def _echo_push_outcome(outcome: pipeline.PushOutcome, *, instance: str) -> bool:
     """Affiche le résultat d'un jeu ; False si c'est un échec."""
 
@@ -481,11 +491,13 @@ def _echo_push_outcome(outcome: pipeline.PushOutcome, *, instance: str) -> bool:
 
     if isinstance(outcome, pipeline.Unrecorded):
         _echo_unrecorded(outcome, instance=instance)
+        _echo_turtle_error(outcome)
         return False
 
     # pipeline.Pushed — story 10 : indiquer création vs mise à jour.
     action_label = "créé" if outcome.action is pipeline.PushAction.CREATED else "mis à jour"
     typer.echo(f'"{dataset.title}" -> {outcome.hdh_id} ({action_label})')
+    _echo_turtle_error(outcome)
     return True
 
 

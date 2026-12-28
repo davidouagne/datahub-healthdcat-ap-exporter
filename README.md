@@ -186,6 +186,17 @@ L'état est écrit immédiatement après chaque jeu poussé avec succès (écrit
 
 **Ne lancez qu'un `push-hdh` à la fois par instance**, et par état s'il est partagé entre instances : l'état n'a pas de verrou. Deux envois simultanés peuvent créer un jeu en double, ou perdre un id que l'autre vient d'enregistrer.
 
+#### Turtle envoyé
+
+`push-hdh` garde le Turtle de chaque jeu envoyé, pour pouvoir comparer ce que le HDH a conservé à ce qu'il a reçu. Les fichiers sont à côté de l'état de poussée, en local ou sur S3, dans un dossier qui porte son nom suivi de `.turtle` (`.dh-healthdcat-state.json.turtle/` par défaut) : un par instance et par jeu.
+
+> **Données personnelles** : ces fichiers peuvent contenir des noms et des emails de contact. Limitez l'accès à ce dossier, et ne le versionnez pas dans Git. Sur un bucket S3 avec gestion des versions, les anciens Turtle y restent comme versions antérieures.
+
+- **Remplacé à chaque envoi** : l'ancien Turtle est supprimé avant l'envoi, le nouveau écrit après. Un envoi raté n'en laisse donc aucun.
+- **Ancien Turtle impossible à supprimer** : ce jeu n'est pas envoyé, les autres continuent (code de sortie 1).
+- **Nouveau Turtle impossible à écrire** : un avertissement le dit, et l'envoi continue.
+- `--dry-run` n'écrit et ne supprime rien.
+
 #### Configuration de l'instance (profils)
 
 Plutôt que de retaper `--hdh-url` à chaque appel, déclarer une fois ses instances dans `.dh-healthdcat.yml` (répertoire courant ou `~`, committable — **aucun secret n'y figure**) :
@@ -249,9 +260,9 @@ dh-healthdcat push-hdh --profile prod
 
 - **Emplacement** : l'URL désigne un dossier, où l'état s'appelle `.dh-healthdcat-state.json`. `--state-file s3://…` l'emporte sur le profil ; l'adresse d'un S3 hors AWS vient toujours du profil, jamais de `AWS_ENDPOINT_URL`.
 - **Identifiants** : lus uniquement dans `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` et, pour des identifiants temporaires, `AWS_SESSION_TOKEN`. Ni `~/.aws/credentials`, ni le rôle de la machine ne servent. Un fichier de configuration qui contient un identifiant S3 est refusé (code de sortie 2).
-- **Droits** : `s3:GetObject` et `s3:PutObject` sur ce fichier, et `s3:ListBucket` sur le bucket. Sans ce dernier, S3 répond « accès refusé » pour un état qui n'existe pas encore, et le premier envoi s'arrête.
+- **Droits** : `s3:GetObject` et `s3:PutObject` sur ce fichier, `s3:PutObject` et `s3:DeleteObject` sur le dossier `.dh-healthdcat-state.json.turtle/`, et `s3:ListBucket` sur le bucket. Sans `s3:DeleteObject`, aucun jeu n'est envoyé. Sans `s3:ListBucket`, S3 répond « accès refusé » pour un état qui n'existe pas encore, et le premier envoi s'arrête.
 - **Absent ou inaccessible** : un état absent est un état vide. Un accès refusé, un bucket inconnu, un S3 injoignable ou un contenu illisible arrêtent la commande avant tout envoi.
-- **Passer du local à S3** : copiez d'abord votre fichier d'état dans ce dossier, sous le nom `.dh-healthdcat-state.json`. Sinon, tous les jeux sont recréés.
+- **Passer du local à S3** : copiez d'abord votre fichier d'état dans ce dossier, sous le nom `.dh-healthdcat-state.json`. Sinon, tous les jeux sont recréés. Copiez aussi le dossier des Turtle envoyés, sous le nom `.dh-healthdcat-state.json.turtle/`, puis supprimez-le du disque.
 
 ## Structure du dépôt
 
@@ -265,7 +276,7 @@ src/dh_healthdcat/
   config.py                # résolution de l'instance du Catalogue de métadonnées (profils)
   reader/                  # DataHub → modèle pivot
   mapping/                 # modèle pivot → triples RDF, vocabulaires contrôlés
-  emit/                    # sérialisation fichier, client API HDH, état de poussée durable
+  emit/                    # sérialisation fichier, client API HDH, état de poussée durable, Turtle envoyés
   validate/                # validation SHACL, règles officielles de la Release 8 (release8/, généré)
 tests/                     # tests unitaires, fixtures sans dépendance réseau
 docs/mapping.md            # documentation vivante du mapping
