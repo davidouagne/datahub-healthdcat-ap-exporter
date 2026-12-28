@@ -38,6 +38,7 @@ from enum import StrEnum
 from rdflib import Graph, Literal, URIRef
 
 from dh_healthdcat.emit.hdh_client import HdhClientError, HdhTarget
+from dh_healthdcat.emit.sent_turtle import SentTurtleError, SentTurtles
 from dh_healthdcat.emit.state import PushState, PushStateError
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.output_contract import check_output
@@ -242,13 +243,15 @@ class PushAction(StrEnum):
 @dataclass(frozen=True, slots=True)
 class Pushed:
     """Jeu effectivement créé ou mis à jour au HDH ; l'id est déjà persisté
-    dans `PushState` au moment où cet outcome est émis."""
+    dans `PushState` au moment où cet outcome est émis. `turtle_error` : pourquoi le
+    Turtle envoyé n'a pas pu être gardé (#308), ce qui n'est pas un échec."""
 
     urn: str
     dataset: HealthDataset
     issues: tuple[ValidationIssue, ...]
     action: PushAction
     hdh_id: str
+    turtle_error: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -267,7 +270,8 @@ class Planned:
 @dataclass(frozen=True, slots=True)
 class PushFailed:
     """Échec HDH (statut d'erreur, transport ou réponse illisible) sur ce jeu
-    précis ; les jeux suivants du lot ne sont pas affectés (story 13)."""
+    précis, ou ancien Turtle impossible à supprimer avant l'envoi (#308) ; les
+    jeux suivants du lot ne sont pas affectés (story 13)."""
 
     urn: str
     dataset: HealthDataset
@@ -287,6 +291,7 @@ class Unrecorded:
     hdh_id: str
     error: str
     not_sent: tuple[str, ...]
+    turtle_error: str | None = None  # comme dans `Pushed`
 
 
 PushOutcome = Pushed | Planned | PushFailed | Unrecorded | Unreadable | Rejected
@@ -306,10 +311,14 @@ def push(
     invalide : consomme `prepare(strict=True)`, politique fixée à un seul
     endroit (`push-hdh` n'expose pas de `--no-strict`, story 9).
 
+    Le Turtle envoyé est gardé à côté de l'état (#308) : l'ancien est supprimé avant
+    l'envoi, le nouveau écrit après l'id.
+
     S'arrête au premier id impossible à enregistrer (`Unrecorded`) : continuer
     créerait d'autres jeux dont l'id serait perdu (#280)."""
 
     ordered_urns = list(urns)
+    sent_turtles = SentTurtles(state.storage, instance=state.instance)
     outcomes = prepare(ctx, ordered_urns, base_uri=base_uri, strict=True)
     for position, outcome in enumerate(outcomes, start=1):  # un outcome par URN, dans l'ordre
         if not isinstance(outcome, Prepared):
@@ -332,6 +341,17 @@ def push(
             continue
 
         try:
+            sent_turtles.discard(outcome.urn)
+        except SentTurtleError as exc:
+            yield PushFailed(
+                urn=outcome.urn,
+                dataset=outcome.dataset,
+                issues=outcome.issues,
+                error=f"jeu non envoyé, ancien Turtle {exc}",
+            )
+            continue
+
+        try:
             if existing_id:
                 hdh_id = target.update_dataset(existing_id, turtle)
             else:
@@ -342,16 +362,27 @@ def push(
             )
             continue
 
+        # L'id d'abord : sans lui, le jeu serait créé en double.
+        state_error: str | None = None
         try:
             state.record(outcome.urn, hdh_id)
         except PushStateError as exc:
+            state_error = str(exc)
+        turtle_error: str | None = None
+        try:
+            sent_turtles.keep(outcome.urn, turtle)
+        except SentTurtleError as exc:
+            turtle_error = str(exc)
+
+        if state_error is not None:
             yield Unrecorded(
                 urn=outcome.urn,
                 dataset=outcome.dataset,
                 issues=outcome.issues,
                 action=action,
                 hdh_id=hdh_id,
-                error=str(exc),
+                error=state_error,
+                turtle_error=turtle_error,
                 not_sent=tuple(ordered_urns[position:]),
             )
             return
@@ -361,4 +392,5 @@ def push(
             issues=outcome.issues,
             action=action,
             hdh_id=hdh_id,
+            turtle_error=turtle_error,
         )

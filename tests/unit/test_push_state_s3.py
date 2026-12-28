@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
 from dh_healthdcat.config import S3Location
-from dh_healthdcat.emit.hdh_client import HdhClient
+from dh_healthdcat.emit.hdh_client import HdhClient, HdhClientError
 from dh_healthdcat.emit.storage import state_storage
 from tests.fixtures.fake_datahub import BASE_URI, DATAPRODUCT_URN, build_context
 from tests.fixtures.fake_s3 import FakeS3, fake_s3
@@ -96,7 +96,8 @@ def test_option_wins_over_the_profile(tmp_path, s3, hdh):
     result = _push(tmp_path, s3, "--state-file", "s3://etats")
 
     assert result.exit_code == 0, result.output
-    assert list(s3.objects) == ["etats/.dh-healthdcat-state.json"]
+    assert "etats/.dh-healthdcat-state.json" in s3.objects
+    assert STATE_KEY not in s3.objects
 
 
 def test_local_path_of_the_profile_is_used(tmp_path, s3, hdh):
@@ -123,6 +124,75 @@ def test_dry_run_reads_the_state_without_writing_it(tmp_path, s3, hdh):
     assert result.exit_code == 0, result.output
     assert hdh == []
     assert s3.objects == {}
+
+
+# --- Turtle envoyé, à côté de l'état (#308, REQ-505) ---------------------------
+
+
+def _turtles(s3: FakeS3) -> dict[str, bytes]:
+    return {key: content for key, content in s3.objects.items() if key.endswith(".ttl")}
+
+
+def test_sent_turtles_are_kept_next_to_the_state(tmp_path, monkeypatch, s3, hdh):
+    sent = []
+    monkeypatch.setattr(
+        HdhClient, "create_dataset", lambda self, turtle: sent.append(turtle) or f"id-{len(sent)}"
+    )
+
+    result = _push(tmp_path, s3)
+
+    assert result.exit_code == 0, result.output
+    assert sorted(_turtles(s3).values()) == sorted(turtle.encode("utf-8") for turtle in sent)
+    assert all(key.startswith("etats/catalogue/prod/") for key in s3.objects)
+
+
+def test_failed_push_leaves_no_turtle_on_s3(tmp_path, monkeypatch, s3, hdh):
+    def fail(self, original_id, turtle):
+        raise HdhClientError(500, "échec simulé")
+
+    _push(tmp_path, s3)
+    monkeypatch.setattr(HdhClient, "update_dataset", fail)
+
+    result = _push(tmp_path, s3)
+
+    assert result.exit_code == 1
+    assert _turtles(s3) == {}
+
+
+def test_dataset_is_not_sent_if_its_turtle_cannot_be_removed_from_s3(tmp_path, s3, hdh):
+    s3.refused = {"DELETE"}
+
+    result = _push(tmp_path, s3)
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert hdh == []
+    assert result.output.count("AccessDenied") == 2  # chaque jeu est essayé
+    assert "non envoyé" in result.output
+
+
+@pytest.mark.parametrize("code", ["NoSuchKey", "404"])
+def test_s3_that_refuses_to_remove_an_absent_turtle_does_not_block(tmp_path, s3, hdh, code):
+    """AWS répond 204 ; d'autres S3 répondent 404, parfois sans code d'erreur."""
+
+    s3.absent_delete_code = code
+
+    result = _push(tmp_path, s3)
+
+    assert result.exit_code == 0, result.output
+    assert len(_turtles(s3)) == 2
+
+
+def test_turtle_that_cannot_be_written_is_a_warning(tmp_path, s3, hdh):
+    """L'état de chaque jeu s'écrit, son Turtle non."""
+
+    s3.refused_suffix = ".ttl"
+
+    result = _push(tmp_path, s3)
+
+    assert result.exit_code == 0, result.output
+    assert hdh == ["création", "création"]
+    assert result.output.count(": Turtle envoyé non conservé") == 2
 
 
 # --- Identifiants : variables d'environnement seulement (REQ-502) ------------

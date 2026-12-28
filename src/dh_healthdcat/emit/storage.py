@@ -1,4 +1,4 @@
-"""Où garder un fichier de l'exporteur : disque local, ou S3 (#307, REQ-501 à 504).
+"""Où garder un fichier de l'exporteur : disque local, ou S3 (#307, #308, REQ-501 à 505).
 
 Un contenu absent se lit `None`. Un emplacement S3 inaccessible est une `StorageError`,
 jamais un contenu absent : l'état de poussée serait pris pour un état vide, et tous les
@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
-from functools import cached_property
+from functools import cache
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -35,6 +35,13 @@ class Storage(Protocol):
 
     def write(self, content: bytes) -> None:
         """Remplace le contenu en une fois : un échec laisse l'ancien."""
+
+    def delete(self) -> None:
+        """Supprime le fichier. Déjà absent : ce n'est pas un échec."""
+
+    def beside(self, suffix: str) -> Storage:
+        """Autre fichier, dont l'emplacement est celui-ci suivi de `suffix`. Un `/` dans
+        `suffix` ouvre un dossier, créé à l'écriture."""
 
 
 class LocalFile:
@@ -64,6 +71,14 @@ class LocalFile:
                 tmp_path.unlink(missing_ok=True)
             raise
 
+    def delete(self) -> None:
+        # NotADirectoryError : un parent est un fichier, donc celui-ci n'existe pas.
+        with suppress(FileNotFoundError, NotADirectoryError):
+            self._path.unlink()
+
+    def beside(self, suffix: str) -> LocalFile:
+        return LocalFile(self._path.parent / f"{self._path.name}{suffix}")
+
 
 class _S3Client(Protocol):
     """Ce que l'exporteur utilise du client boto3, qui n'est pas typé."""
@@ -72,21 +87,26 @@ class _S3Client(Protocol):
 
     def put_object(self, *, Bucket: str, Key: str, Body: bytes) -> object: ...
 
+    def delete_object(self, *, Bucket: str, Key: str) -> object: ...
+
 
 class S3Object:
-    """Un objet S3. Le client n'est créé qu'à la première lecture ou écriture."""
+    """Un objet S3. `connect` rend le client ; il n'est appelé qu'au premier accès."""
 
-    def __init__(self, location: S3Location, filename: str, *, env: Mapping[str, str]) -> None:
-        self._location = location
-        self._key = f"{location.prefix}/{filename}" if location.prefix else filename
-        self._env = env
+    def __init__(self, bucket: str, key: str, connect: Callable[[], _S3Client]) -> None:
+        self._bucket = bucket
+        self._key = key
+        self._connect = connect
 
     def __str__(self) -> str:
-        return f"s3://{self._location.bucket}/{self._key}"
+        return f"s3://{self._bucket}/{self._key}"
 
-    @cached_property
+    @property
     def _client(self) -> _S3Client:
-        return _s3_client(self._location.endpoint_url, self._env)
+        return self._connect()
+
+    def beside(self, suffix: str) -> S3Object:
+        return S3Object(self._bucket, f"{self._key}{suffix}", self._connect)
 
     def read(self) -> bytes | None:
         client = self._client
@@ -96,7 +116,7 @@ class S3Object:
         )
 
         try:
-            answer = client.get_object(Bucket=self._location.bucket, Key=self._key)
+            answer = client.get_object(Bucket=self._bucket, Key=self._key)
             content: bytes = answer["Body"].read()
         except ClientError as exc:
             code = exc.response.get("Error", {}).get("Code")
@@ -117,8 +137,22 @@ class S3Object:
         from botocore.exceptions import BotoCoreError, ClientError
 
         try:
-            client.put_object(Bucket=self._location.bucket, Key=self._key, Body=content)
+            client.put_object(Bucket=self._bucket, Key=self._key, Body=content)
         except (BotoCoreError, ClientError) as exc:
+            raise StorageError(str(exc)) from exc
+
+    def delete(self) -> None:
+        client = self._client
+        from botocore.exceptions import BotoCoreError, ClientError
+
+        try:
+            client.delete_object(Bucket=self._bucket, Key=self._key)
+        except ClientError as exc:
+            # AWS accepte de supprimer un objet absent ; d'autres S3 répondent 404, que
+            # botocore nomme « 404 » si la réponse est sans corps.
+            if exc.response.get("Error", {}).get("Code") not in ("NoSuchKey", "404"):
+                raise StorageError(str(exc)) from exc
+        except BotoCoreError as exc:
             raise StorageError(str(exc)) from exc
 
 
@@ -175,5 +209,9 @@ def state_storage(location: Path | S3Location, *, env: Mapping[str, str]) -> Sto
     """Stockage de l'état de poussée. Aucun accès avant la première lecture."""
 
     if isinstance(location, S3Location):
-        return S3Object(location, DEFAULT_STATE_PATH.name, env=env)
+        filename = DEFAULT_STATE_PATH.name
+        key = f"{location.prefix}/{filename}" if location.prefix else filename
+        # Un seul client pour l'état et les Turtle : le créer est lent.
+        connect = cache(lambda: _s3_client(location.endpoint_url, env))
+        return S3Object(location.bucket, key, connect)
     return LocalFile(location)
