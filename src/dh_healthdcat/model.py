@@ -25,7 +25,6 @@ class PeriodOfTime:
 
     start_date: date | None = None
     end_date: date | None = None
-    note: str | None = None  # rdfs:comment, ex. healthdcatap:retentionPeriod
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,7 +86,6 @@ class Distribution:
     access_url: str | None = None
     download_url: str | None = None
     format_uri: str | None = None
-    media_type_uri: str | None = None
     byte_size: int | None = None
     rights: str | None = None
     license: str | None = None

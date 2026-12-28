@@ -227,6 +227,7 @@ incomplets).
 | `dcat:accessURL` | M | sinon omis | `healthdcatap.accessUrl` (`entityTypes:[dataset]`) |
 | `dcat:byteSize` (`xsd:nonNegativeInteger`) | | | `datasetProfile.sizeInBytes` (aspect **timeseries**, lu via `ReadContext.get_dataset_profile` → `graph.get_latest_timeseries_value`) |
 | `dct:format` | R | | `healthdcatap.distributionFormat` → `FileType` ; valeur hors du vocabulaire (ex. `NDJSON` : choisir `JSON`) → WARNING, ignorée (#251) |
+| `dcat:mediaType` | | | déduit de `healthdcatap.distributionFormat` par `MediaType` : le type IANA que la [table « File type »](http://publications.europa.eu/resource/authority/file-type) donne à ce format (`CSV` → `text/csv`). Absent, sans WARNING, si elle n'en donne aucun, en donne plusieurs (`MPEG4`), ou un type que sa forme exclut du registre de l'IANA (`SHP` → `application/x-shapefile`) (#345) |
 | `dct:rights` (nœud `dct:RightsStatement`, pas un littéral direct — exigé `sh:BlankNodeOrIRI`) | | | texte de `healthdcatap.license` du DataProduct, URI ou texte libre |
 | `dct:license` | R | R | `healthdcatap.license` héritée du DataProduct, si c'est une URI absolue ; quand elle manque, un seul WARNING par DataProduct, et non un par distribution (#261) |
 | `dcatap:applicableLegislation` | M | M | hérité du DataProduct |
@@ -239,7 +240,7 @@ incomplets).
 
 11 fichiers vendus depuis
 `hdh/.../controlled_vocabulary/controled_voc_dicts/` (voir `vocab/README.md`
-pour la liste et la procédure de resynchronisation), plus quatre fichiers
+pour la liste et la procédure de resynchronisation), plus cinq fichiers
 d'auteur :
 
 - **`LegalBasis.yml`** — mapping des 12 codes `eu-gdpr:A6-1-*`/`eu-gdpr:A9-2-*`
@@ -258,6 +259,9 @@ d'auteur :
   toute autre valeur est ignorée avec un WARNING.
 - **`DistributionStatus.yml`** — `COMPLETED` / `WITHDRAWN` → NAL EU Publications
   Office `.../distribution-status/*`. Lu dans `reader/dataset.py` (`adms:status`).
+- **`MediaType.yml`** — code de `FileType` → type de média IANA, d'après la table « File type »
+  de l'Office des publications (version 20250618-0, lue le 2026-12-28). Lu dans
+  `mapping/distribution.py` (`dcat:mediaType`).
 
 Parmi les fichiers vendus, `ApplicableRegulations.yml` est complété ici : 2023/138 (données de forte
 valeur), 2025/327 (EHDS) et 2022/868 (gouvernance des données). Il laisse aussi passer toute URI

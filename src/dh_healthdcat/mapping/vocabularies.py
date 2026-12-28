@@ -123,6 +123,13 @@ COUNTRY = _load("PublicationsEuropAuthorityCountry")
 CODING_SYSTEM = _load("CodingSystem")
 DISTRIBUTION_STATUS = _load("DistributionStatus")
 
+# URI d'un format (dct:format) → URI de son type de média (dcat:mediaType). Un format absent
+# n'en a pas, ou en a plusieurs : voir l'en-tête de MediaType.yml (#345).
+MEDIA_TYPE_BY_FORMAT: dict[str, str] = {
+    _load("FileType").resolve(code): media_type
+    for code, media_type in _load("MediaType").code_to_uri.items()
+}
+
 # dcat:theme n'a pas de dictionnaire dédié côté HDH (PublicationsEuropAuthorityTheme
 # existe mais sert au thème générique EU) ; HealthDCAT-AP impose la valeur HEAL a
 # minima. On l'expose en constante plutôt qu'en vocabulaire à un seul code.

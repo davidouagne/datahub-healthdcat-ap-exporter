@@ -113,12 +113,6 @@ vcard:Kind:
 dct:PeriodOfTime:
   dcat:startDate: { kind: literal, type: "xsd:date", max: 1 }
   dcat:endDate: { kind: literal, type: "xsd:date", max: 1 }
-  rdfs:comment:
-    kind: literal
-    type: "@fr"
-    max: 1
-    justification: >-
-      Précision en texte sur la période. Aucun champ DataHub ne la remplit aujourd'hui.
 
 dct:ProvenanceStatement:
   rdfs:label: { kind: literal, type: "@fr", max: 1 }

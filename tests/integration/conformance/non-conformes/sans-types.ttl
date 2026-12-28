@@ -92,12 +92,10 @@
 
 <http://publications.europa.eu/resource/authority/dataset-type/PERSONAL_DATA> skos:prefLabel "Données personnelles"@fr .
 
-<periodOfTime:9da5591b-ba60-5a38-a8b1-dc3c38ec10df> rdfs:comment "Dix ans"@fr ;
-    dcat:endDate "2034-01-01"^^xsd:date ;
+<periodOfTime:9da5591b-ba60-5a38-a8b1-dc3c38ec10df> dcat:endDate "2034-01-01"^^xsd:date ;
     dcat:startDate "2024-01-01"^^xsd:date .
 
-<periodOfTime:e3a0aca4-1e06-56e0-9140-d810c7fdc3ad> rdfs:comment "Période de collecte"@fr ;
-    dcat:endDate "2023-12-31"^^xsd:date ;
+<periodOfTime:e3a0aca4-1e06-56e0-9140-d810c7fdc3ad> dcat:endDate "2023-12-31"^^xsd:date ;
     dcat:startDate "2015-01-01"^^xsd:date .
 
 <provenance:acfd3fee-b7ab-5f9e-acff-9561f79510d2> rdfs:label "Dossier patient informatisé"@fr .

@@ -131,7 +131,6 @@ def test_fully_populated_dataset_conforms_to_shacl():
 
 def _with_every_cited_resource() -> HealthDataset:
     dataset = _fully_conformant_dataset()
-    (dist,) = dataset.distributions
     return replace(
         dataset,
         conforms_to=(v.load("ReferenceSpecification").resolve("HL7-FHIR-R4"),),
@@ -141,11 +140,6 @@ def _with_every_cited_resource() -> HealthDataset:
         landing_page="https://eds.aphp.fr/produits/venues",
         pages=("https://wiki.aphp.fr/venues",),
         parent_iri="https://eds.aphp.fr/dataset/parcours",
-        distributions=(
-            replace(
-                dist, media_type_uri="http://www.iana.org/assignments/media-types/application/json"
-            ),
-        ),
     )
 
 

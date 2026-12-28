@@ -22,7 +22,6 @@ une ERROR. Les deux nomment la propriété DataHub à corriger (#247, G4/P0-6).
 from __future__ import annotations
 
 from rdflib import RDF, XSD, Graph, Literal, URIRef
-from rdflib.namespace import RDFS
 
 from dh_healthdcat import sp
 from dh_healthdcat.mapping.namespaces import CV, DCAT, DCT, FOAF, HEALTHDCATAP, VCARD
@@ -213,6 +212,4 @@ def add_period_of_time(
         graph.add((node, DCAT.startDate, Literal(period.start_date, datatype=XSD.date)))
     if period.end_date:
         graph.add((node, DCAT.endDate, Literal(period.end_date, datatype=XSD.date)))
-    if period.note:
-        graph.add((node, RDFS.comment, Literal(period.note, lang="fr")))
     return node

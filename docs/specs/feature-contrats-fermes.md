@@ -266,7 +266,8 @@ T1, T2, T4 et T5 changent le résultat d'exports existants : chacun a sa ligne d
 Relevé dans `mapping/` au commit `3ee8ae5`, puis comparé aux sept exports de référence : toutes leurs
 classes et propriétés y figurent. « n » : sans maximum. « nœud » : ressource décrite dans
 le même graphe. Les propriétés marquées † demandent une justification (REQ-305) ; la liste est
-confirmée par le test depuis #304, qui y a ajouté `foaf:mbox` et `rdfs:comment`.
+confirmée par le test depuis #304, qui y a ajouté `foaf:mbox` et `rdfs:comment`,
+retiré depuis (#345).
 
 **`dcat:Dataset`** (aussi typé `dcat:Resource` †)
 
@@ -310,7 +311,7 @@ confirmée par le test depuis #304, qui y a ajouté `foaf:mbox` et `rdfs:comment
 | `foaf:Agent` | `foaf:name` littéral ; `cv:contactPoint` nœud ; `dct:type`, `foaf:homepage`, `foaf:mbox` † IRI ; `dct:description` littéral `@fr` |
 | `cv:ContactPoint` | `cv:email` littéral ; `cv:contactPage` IRI |
 | `vcard:Kind` | `vcard:fn` † littéral ; `vcard:hasEmail`, `vcard:hasURL` IRI |
-| `dct:PeriodOfTime` | `dcat:startDate`, `dcat:endDate` littéral `xsd:date` ; `rdfs:comment` † littéral `@fr` |
+| `dct:PeriodOfTime` | `dcat:startDate`, `dcat:endDate` littéral `xsd:date` |
 | `dct:ProvenanceStatement`, `dct:RightsStatement` | `rdfs:label` littéral `@fr` |
 | `dpv:Purpose` | `dct:description` littéral `@fr` |
 | `skos:Concept` | `skos:prefLabel` littéral `@fr` |
