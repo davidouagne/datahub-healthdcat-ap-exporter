@@ -96,12 +96,10 @@ dpvpd:Age a dpv:PersonalData .
 <https://w3id.org/dpv/legal/eu/gdpr#A9-2-j> a dpv:LegalBasis .
 
 <periodOfTime:8fd2514a-58db-54d8-9d5f-695017f4d7a4> a dct:PeriodOfTime ;
-    rdfs:comment "Dix ans"@fr ;
     dcat:endDate "2034-01-01"^^xsd:date ;
     dcat:startDate "2024-01-01"^^xsd:date .
 
 <periodOfTime:beed83c2-bee3-533c-a4e4-cd6e560bed09> a dct:PeriodOfTime ;
-    rdfs:comment "Période de collecte"@fr ;
     dcat:endDate "2023-12-31"^^xsd:date ;
     dcat:startDate "2015-01-01"^^xsd:date .
 

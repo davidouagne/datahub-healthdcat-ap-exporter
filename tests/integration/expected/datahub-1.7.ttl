@@ -79,7 +79,8 @@
     dct:title "Patient.ndjson" ;
     adms:status <http://publications.europa.eu/resource/authority/distribution-status/COMPLETED> ;
     dcat:accessURL <https://s3.example.org/dhhc-verify/Patient.ndjson> ;
-    dcat:byteSize "123456"^^xsd:nonNegativeInteger .
+    dcat:byteSize "123456"^^xsd:nonNegativeInteger ;
+    dcat:mediaType <http://www.iana.org/assignments/media-types/application/json> .
 
 <hdab:5fdc253d-a384-5f9f-aa59-abc9fc9eabe3> a foaf:Agent ;
     cv:contactPoint <contactPoint:c40c0df4-2926-5d20-a63e-5c6d639df9c8> ;
@@ -135,7 +136,8 @@ dpvpd:Identifying a dpv:PersonalData .
     dct:modified "2024-06-01T00:00:00+00:00"^^xsd:dateTime ;
     dct:rights <rights:f4f963c6-7ca6-51e2-9f1d-87edf57074a5> ;
     dct:title "Patient_sample.ndjson" ;
-    dcat:accessURL <https://s3.example.org/dhhc-verify/Patient_sample.ndjson> .
+    dcat:accessURL <https://s3.example.org/dhhc-verify/Patient_sample.ndjson> ;
+    dcat:mediaType <http://www.iana.org/assignments/media-types/application/json> .
 
 <schema:334c7df7-f829-56fb-8391-8dfd1697cf37> a csvw:Schema ;
     csvw:column <column:19c95e7f-8752-5b99-a675-4e8c8969e9f7>,
@@ -200,6 +202,8 @@ dpvpd:Identifying a dpv:PersonalData .
     csvw:title "id" .
 
 <http://publications.europa.eu/resource/authority/file-type/JSON> a dct:MediaTypeOrExtent .
+
+<http://www.iana.org/assignments/media-types/application/json> a dct:MediaType .
 
 <https://eds.example.org/licence> a dct:LicenseDocument .
 

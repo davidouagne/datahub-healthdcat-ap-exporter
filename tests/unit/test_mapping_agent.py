@@ -1,6 +1,6 @@
 """mapping/agent.py : agents incomplets (omis ou en erreur) pour
 publisher/creator/hdab/contactPoint, et les champs optionnels de
-`add_period_of_time` (end_date, note) — jusqu'ici jamais exercés isolément
+`add_period_of_time` (end_date) — jusqu'ici jamais exercés isolément
 par la suite (issue #79). `test_mapping_dataset.py` ne construit que des
 `Agent`/`ContactPoint`/`PeriodOfTime` entièrement renseignés."""
 
@@ -10,7 +10,6 @@ from datetime import date
 
 import pytest
 from rdflib import RDF, XSD, Graph, Literal, URIRef
-from rdflib.namespace import RDFS
 
 from dh_healthdcat.mapping.agent import (
     add_contact_point,
@@ -190,15 +189,12 @@ def test_add_contact_point_with_url_reports_nothing():
     assert (node, VCARD.hasEmail, URIRef("mailto:c@x.test")) in graph
 
 
-def test_add_period_of_time_with_end_date_and_note():
+def test_add_period_of_time_with_end_date():
     graph = Graph()
-    period = PeriodOfTime(
-        start_date=date(2024, 1, 1), end_date=date(2024, 12, 31), note="Durée légale"
-    )
+    period = PeriodOfTime(start_date=date(2024, 1, 1), end_date=date(2024, 12, 31))
 
     node = add_period_of_time(graph, DATASET_URI, DCT.temporal, period, "seed-1")
 
     assert (node, RDF.type, DCT.PeriodOfTime) in graph
     assert (node, DCAT.startDate, Literal(date(2024, 1, 1), datatype=XSD.date)) in graph
     assert (node, DCAT.endDate, Literal(date(2024, 12, 31), datatype=XSD.date)) in graph
-    assert (node, RDFS.comment, Literal("Durée légale", lang="fr")) in graph

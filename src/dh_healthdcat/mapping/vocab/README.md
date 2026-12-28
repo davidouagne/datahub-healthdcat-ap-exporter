@@ -26,7 +26,7 @@ avec la politique appliquée.
 `ApplicableRegulations` porte `accepts_any_uri` : en plus de ses codes, toute URI absolue est émise
 telle quelle, et DataHub ne limite pas la saisie (#293).
 
-Quatre fichiers sont d'auteur (pas vendus du HDH, qui ne publie pas de
+Cinq fichiers sont d'auteur (pas vendus du HDH, qui ne publie pas de
 dictionnaire équivalent) :
 
 - `LegalBasis.yml` : mapping des 12 codes `A6-1-*`/`A9-2-*` de
@@ -48,3 +48,6 @@ dictionnaire équivalent) :
   `healthdcatap.distributionStatus` (→ `adms:status`) vers le NAL EU
   Publications Office `.../distribution-status/*` (sous-ensemble retenu par le
   registre). Lu dans `reader/dataset.py`.
+- `MediaType.yml` : type de média IANA (→ `dcat:mediaType`) des codes de `FileType.yml`, tiré de la
+  table « File type » de l'Office des publications. Source, version, date et règle de choix sont
+  dans son en-tête. À revoir quand `FileType.yml` ou cette table change.

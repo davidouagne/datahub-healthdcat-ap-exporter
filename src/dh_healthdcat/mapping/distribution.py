@@ -22,6 +22,7 @@ from dh_healthdcat.mapping.cited import cite
 from dh_healthdcat.mapping.namespaces import ADMS, CSVW, DCAT, DCATAP, DCT
 from dh_healthdcat.mapping.nodes import node_uri
 from dh_healthdcat.mapping.requirements import MappingReport
+from dh_healthdcat.mapping.vocabularies import MEDIA_TYPE_BY_FORMAT
 from dh_healthdcat.model import Distribution, Table
 
 
@@ -86,9 +87,9 @@ def _add_distribution_properties(
     # Prédicats optionnels pointant vers une IRI unique.
     optional_iris = (
         (DCAT.downloadURL, distribution.download_url),
-        (DCAT.mediaType, distribution.media_type_uri),
         (ADMS.status, distribution.status_uri),
         (DCT.format, distribution.format_uri),
+        (DCAT.mediaType, MEDIA_TYPE_BY_FORMAT.get(distribution.format_uri or "")),
         (DCT.license, distribution.license),
     )
     for predicate, value in optional_iris:
