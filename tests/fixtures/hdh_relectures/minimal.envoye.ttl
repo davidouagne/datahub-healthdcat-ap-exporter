@@ -1,0 +1,87 @@
+@prefix adms: <http://www.w3.org/ns/adms#> .
+@prefix cv: <http://data.europa.eu/m8g/> .
+@prefix dcat: <http://www.w3.org/ns/dcat#> .
+@prefix dcatap: <http://data.europa.eu/r5r/> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix healthdcatap: <http://healthdataportal.eu/ns/health#> .
+@prefix ont: <http://data.europa.eu/eli/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix vcard: <http://www.w3.org/2006/vcard/ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<dataset:complet-non_public> a dcat:Dataset,
+        dcat:Resource ;
+    healthdcatap:hdab <hdab:acfd3fee-b7ab-5f9e-acff-9561f79510d2> ;
+    healthdcatap:healthCategory <https://hdeu-dcat.data.health.europa.eu/resource/authority/healthcategories/HRAD> ;
+    healthdcatap:populationCoverage "Adultes hospitalisés"@fr ;
+    dct:accessRights <http://publications.europa.eu/resource/authority/access-right/NON_PUBLIC> ;
+    dct:description "Toutes les propriétés du modèle pivot sont renseignées."@fr ;
+    dct:identifier "https://example.org/dataset/complet-non_public"^^xsd:anyURI ;
+    dct:provenance <provenance:acfd3fee-b7ab-5f9e-acff-9561f79510d2> ;
+    dct:publisher <publisher:acfd3fee-b7ab-5f9e-acff-9561f79510d2> ;
+    dct:title "Jeu complet"@fr ;
+    dct:type <http://publications.europa.eu/resource/authority/dataset-type/PERSONAL_DATA> ;
+    dcat:contactPoint <contact:acfd3fee-b7ab-5f9e-acff-9561f79510d2> ;
+    dcat:distribution <distribution:889e0aae-49d9-5472-b975-877b08a677f1> ;
+    dcat:keyword "exemple" ;
+    dcat:theme <http://publications.europa.eu/resource/authority/data-theme/HEAL> .
+
+<contact:acfd3fee-b7ab-5f9e-acff-9561f79510d2> a vcard:Kind ;
+    vcard:fn "Contact" ;
+    vcard:hasEmail <mailto:aide@example.org> ;
+    vcard:hasURL <https://aide.example.org> .
+
+<contactPoint:9742aceb-b43c-5478-a0a6-b24972875394> a cv:ContactPoint ;
+    cv:contactPage <https://example.org> ;
+    cv:email "contact@example.org" .
+
+<contactPoint:9746478a-ac52-5eb2-9ed5-7114184c7b4d> a cv:ContactPoint ;
+    cv:contactPage <https://hdab.example.org> ;
+    cv:email "hdab@example.org" .
+
+<distribution:889e0aae-49d9-5472-b975-877b08a677f1> a dcat:Distribution ;
+    dcatap:applicableLegislation <https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> ;
+    dct:description "Fichier CSV"@fr ;
+    dct:format <http://publications.europa.eu/resource/authority/file-type/CSV> ;
+    dct:issued "2024-01-01T00:00:00+00:00"^^xsd:dateTime ;
+    dct:license <https://example.org/licence> ;
+    dct:modified "2024-06-01T00:00:00+00:00"^^xsd:dateTime ;
+    dct:rights <rights:3ecf0cb9-01c0-5587-b9ee-e36e9c557680> ;
+    dct:title "patients.csv" ;
+    adms:status <http://publications.europa.eu/resource/authority/distribution-status/COMPLETED> ;
+    dcat:accessURL <https://data.example.org/patients> ;
+    dcat:byteSize "123456"^^xsd:nonNegativeInteger ;
+    dcat:downloadURL <https://data.example.org/patients.csv> ;
+    dcat:mediaType <http://www.iana.org/assignments/media-types/text/csv> .
+
+<hdab:acfd3fee-b7ab-5f9e-acff-9561f79510d2> a foaf:Agent ;
+    cv:contactPoint <contactPoint:9746478a-ac52-5eb2-9ed5-7114184c7b4d> ;
+    foaf:name "Organisme exemple" .
+
+<http://publications.europa.eu/resource/authority/access-right/NON_PUBLIC> a dct:RightsStatement .
+
+<http://publications.europa.eu/resource/authority/dataset-type/PERSONAL_DATA> a skos:Concept ;
+    skos:prefLabel "Données personnelles"@fr .
+
+<http://publications.europa.eu/resource/authority/file-type/CSV> a dct:MediaTypeOrExtent .
+
+<http://www.iana.org/assignments/media-types/text/csv> a dct:MediaType .
+
+<https://eur-lex.europa.eu/eli/reg_impl/2023/138/oj> a ont:LegalResource .
+
+<https://example.org/licence> a dct:LicenseDocument .
+
+<provenance:acfd3fee-b7ab-5f9e-acff-9561f79510d2> a dct:ProvenanceStatement ;
+    rdfs:label "Dossier patient informatisé"@fr .
+
+<publisher:acfd3fee-b7ab-5f9e-acff-9561f79510d2> a foaf:Agent ;
+    cv:contactPoint <contactPoint:9742aceb-b43c-5478-a0a6-b24972875394> ;
+    dct:description "Entrepôt de données de santé"@fr ;
+    dct:type <https://hdeu-dcat.data.health.europa.eu/resource/authority/publisher-type/healthcare-providers> ;
+    foaf:name "Établissement exemple" .
+
+<rights:3ecf0cb9-01c0-5587-b9ee-e36e9c557680> a dct:RightsStatement ;
+    rdfs:label "https://example.org/licence"@fr .
+

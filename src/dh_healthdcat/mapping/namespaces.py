@@ -15,6 +15,7 @@ from rdflib.namespace import RDF as _RDF
 from rdflib.namespace import RDFS as _RDFS
 from rdflib.namespace import SKOS as _SKOS
 from rdflib.namespace import XSD as _XSD
+from rdflib.term import Node
 
 __all__ = [
     "ADMS",
@@ -36,6 +37,7 @@ __all__ = [
     "PROV",
     "VCARD",
     "bind_prefixes",
+    "short_name",
 ]
 
 # `DCT` / `FOAF` restent des `DefinedNamespace` rdflib : contrairement à
@@ -92,3 +94,13 @@ def bind_prefixes(graph: Graph) -> None:
 
     for prefix, namespace in PREFIXES.items():
         graph.bind(prefix, namespace, override=True)
+
+
+def short_name(uri: Node) -> str:
+    """`http://purl.org/dc/terms/title` → `dct:title` ; `<uri>` sans préfixe connu."""
+
+    # Le plus long d'abord : `ont` prolonge `eli`.
+    for prefix, namespace in sorted(PREFIXES.items(), key=lambda item: -len(item[1])):
+        if str(uri).startswith(namespace):
+            return f"{prefix}:{str(uri).removeprefix(namespace)}"
+    return f"<{uri}>"

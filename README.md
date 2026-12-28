@@ -197,6 +197,28 @@ L'état est écrit immédiatement après chaque jeu poussé avec succès (écrit
 - **Nouveau Turtle impossible à écrire** : un avertissement le dit, et l'envoi continue.
 - `--dry-run` n'écrit et ne supprime rien.
 
+#### Vérifier ce que le HDH a conservé
+
+Le HDH répond 200 même quand il perd des propriétés. `verify-hdh` relit chaque jeu de l'état de poussée et le compare au Turtle envoyé :
+
+```bash
+dh-healthdcat verify-hdh --profile prod
+```
+
+```text
+"Venues et séjours" (58dd7b39-…) : 1 écart(s) avec le Turtle envoyé, 37 changement(s) connu(s) du HDH
+  ÉCART : dcat:distribution/dcat:byteSize : '123456' devenu '9123456'
+  connu : dcat:landingPage : <https://example.org/jeu> perdu — lue, mais sans champ dans le modèle du HDH
+```
+
+- **Changement connu** : affiché en information. La liste est dans `src/dh_healthdcat/emit/hdh_known_changes.yml`, tirée de `docs/research/hdh-healthdcat-ap-gaps.md`.
+- **Écart** : tout autre changement, y compris une modification faite à la main dans le Catalogue. Code de sortie 1.
+- **Jeu impossible à lire** (supprimé du Catalogue, par exemple) : code de sortie 1, mais les autres jeux sont vérifiés.
+- **Aucun Turtle conservé** : « non vérifiable », simple avertissement. Le prochain `push-hdh` en gardera un.
+- **Aucun jeu connu pour cette instance** : code de sortie 1, car l'URL ou l'emplacement de l'état est sans doute faux.
+
+La commande n'écrit rien et ne lit pas DataHub. `--hdh-url`, `--profile`, `--config` et `--state-file` suivent les mêmes règles que pour `push-hdh`. La clé API n'est pas nécessaire ; elle est envoyée si sa variable d'environnement est définie.
+
 #### Configuration de l'instance (profils)
 
 Plutôt que de retaper `--hdh-url` à chaque appel, déclarer une fois ses instances dans `.dh-healthdcat.yml` (répertoire courant ou `~`, committable — **aucun secret n'y figure**) :
@@ -268,9 +290,10 @@ dh-healthdcat push-hdh --profile prod
 
 ```
 src/dh_healthdcat/
-  cli.py                   # commandes export-file / validate / push-hdh / properties (Typer), présentation seulement
+  cli.py                   # commandes export-file / validate / push-hdh / verify-hdh / properties (Typer), présentation seulement
   sp.py, sp_definitions.*  # préfixe et définitions canoniques des structured properties
   pipeline.py              # orchestration lecture→mapping→contrat de sortie→validation→décision, outcomes typés
+  verification.py          # verify-hdh : ce que le HDH a conservé des jeux envoyés
   model.py                 # modèle pivot (HealthDataset, Distribution, Agent...)
   selection.py             # filtres --urn/--domain/--tag, partagés par les deux commandes
   config.py                # résolution de l'instance du Catalogue de métadonnées (profils)

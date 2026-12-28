@@ -59,6 +59,7 @@ européenne #132) : la spec fait foi, pas ce que le Catalogue conserve.
 | `dct:conformsTo` | Perdue : lue, mais le modèle n'a pas de champ | idem | #228 |
 | `dct:license` du jeu, des distributions et des échantillons | Perdue : non lue | `app/form/services/rdf_graph_parser.py` | #261 |
 | `dct:rights` (nœud `dct:RightsStatement`) | Perdue : le modèle attend une URL HTTP, pas un nœud local | `app/form/serializers/distribution.py` | licence |
+| `dcat:mediaType`, `dct:issued`, `dct:modified` des distributions et des échantillons | Perdues : non lues (constaté le 2026-12-28) | `app/form/services/rdf_graph_parser.py` (`_parse_distributions_from_graph`) | mapping des distributions |
 | `dcat:downloadURL` d'une distribution | Perdue : lue seulement pour un échantillon | `app/form/services/rdf_graph_parser.py` (`_parse_distributions_from_graph`) | `healthdcatap.downloadUrl` |
 | `dcat:accessService` d'une distribution | Conservée en partie : seuls `dct:title`, `dcat:endpointURL`, une `dcatap:applicableLegislation` et `dct:publisher` sont gardés. S'il y en a plusieurs, un seul est lu, sans ordre garanti. Sans `dct:title`, il disparaît à la réécriture | `app/form/services/rdf_graph_parser.py` (`_parse_distributions_from_graph`), `app/form/serializers/distribution.py` | non émise (#194) |
 | `dcat:DataService` autonome (avec `dcat:servesDataset`) | Perdu : le parseur ne suit que le dataset, ses distributions et ses échantillons | `app/form/services/rdf_graph_parser.py` | non émis (#194) |
@@ -71,8 +72,22 @@ D'autres valeurs sont gardées, mais modifiées :
 | `healthdcatap:healthCategory`, `healthdcatap:healthTheme`, `dcat:theme`, `dct:type` | URI gardée, mais `skos:prefLabel "NA"@en` ajouté, car elle est absente des vocabulaires du HDH ou n'y est pas retrouvée |
 | `dct:title` des distributions et échantillons, `dcat:keyword`, `dct:alternative` | `@en` ajouté : une valeur sans langue est lue comme de l'anglais (`get_multilingual_values`) |
 | `dct:issued` | `xsd:date` réécrit en `xsd:dateTime` |
+| `dct:modified` | Remplacé par la date de l'envoi, et ajouté s'il manque |
+| `healthdcatap:populationCoverage` | Langue `@fr` retirée |
+| `dct:temporal`, `healthdcatap:retentionPeriod` | Si le jeu n'en a pas : période vide ajoutée |
+| Toute URL | Réécrite sous sa forme normale : `/` final du site, port par défaut retiré, accents et `'` encodés |
+| `dcat:byteSize` à 0 | Perdue : le HDH n'écrit que les tailles non nulles |
+| Contact du créateur | Un `cv:contactPoint` est ajouté, copie de `foaf:mbox` et `foaf:homepage` |
+| Distributions et échantillons | `dct:isPartOf` ajouté, vers le jeu |
+| Tout texte avec `"` | `"` remplacé par `'` |
+| Tout texte avec `\` | **Corrompu** : la barre n'est pas échappée. `C:\new` devient `C:`, un saut de ligne, `ew`. Devant une espace, elle donne une erreur 500. `verify-hdh` le signale comme un écart |
+
+Les neuf dernières lignes ont été constatées le 2026-12-28 (#309), sur le même commit. Le HDH ajoute aussi des classes et
+des libellés de vocabulaire, que seule la liste détaille.
 
 L'API répond 200 dans tous ces cas : `push-hdh` annonce un succès et ne peut pas signaler ces pertes.
+`verify-hdh` les relit et les compare à une liste, `src/dh_healthdcat/emit/hdh_known_changes.yml`, à tenir à
+jour avec ces tableaux (#309).
 
 Une valeur fait refuser le jeu entier, avec une erreur 500 :
 
@@ -120,6 +135,8 @@ Vérifié sur le clone `healthdatahub/catalogue-de-metadonnees` au commit `fc514
 - 2026-12-22 (#251) : les 214 URI de `FileType.yml` comparées à la liste européenne ; seule `Other` en est absente.
 - 2026-12-23 (#293) : `ApplicableRegulations.yml` complété, et ouvert à toute URI absolue.
 - 2026-12-23 : pertes et modifications constatées par un push réel sur un Catalogue HDH local.
+
+- 2026-12-28 (#309) : changements relus sur six jeux envoyés à un Catalogue local, et gardés comme données de test.
 
 ## Ajouter un écart
 

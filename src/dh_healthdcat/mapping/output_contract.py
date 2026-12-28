@@ -17,7 +17,7 @@ import yaml
 from rdflib import RDF, Graph, Literal, URIRef
 from rdflib.term import Node
 
-from dh_healthdcat.mapping.namespaces import PREFIXES
+from dh_healthdcat.mapping.namespaces import PREFIXES, short_name
 
 CONTRACT_FILE = Path(__file__).with_suffix(".yml")
 # Clé qui accompagne chaque nature de valeur.
@@ -49,7 +49,7 @@ class Property:
 
     def __str__(self) -> str:
         if self.node_class is not None:
-            return f"node {_short(self.node_class)}"
+            return f"node {short_name(self.node_class)}"
         return " ou ".join(self.types) or self.kind
 
 
@@ -83,7 +83,7 @@ def check_output(graph: Graph, dataproduct_urn: str) -> None:
 
 def _deviations(graph: Graph, node: Node) -> Iterator[str]:
     classes = sorted(graph.objects(node, RDF.type), key=str)
-    about = f"{' + '.join(map(_short, classes)) or 'nœud sans classe'} <{node}>"
+    about = f"{' + '.join(map(short_name, classes)) or 'nœud sans classe'} <{node}>"
     for rdf_class in classes:
         if rdf_class not in CONTRACT:
             yield f"{about} : classe hors du contrat"
@@ -92,7 +92,7 @@ def _deviations(graph: Graph, node: Node) -> Iterator[str]:
         # Un nœud à plusieurs classes a droit à ce que permet chacune.
         described = [CONTRACT[c].properties for c in classes if c in CONTRACT]
         allowed = [properties[predicate] for properties in described if predicate in properties]
-        prefix = f"{about}, {_short(predicate)}"
+        prefix = f"{about}, {short_name(predicate)}"
         if not allowed:
             yield f"{prefix} : propriété hors du contrat"
             continue
@@ -111,7 +111,7 @@ def _deviations(graph: Graph, node: Node) -> Iterator[str]:
 def _literal_type(literal: Literal) -> str:
     if literal.language:
         return f"@{literal.language}"
-    return "text" if literal.datatype is None else _short(literal.datatype)
+    return "text" if literal.datatype is None else short_name(literal.datatype)
 
 
 def _describe(value: Node, graph: Graph) -> str:
@@ -119,18 +119,8 @@ def _describe(value: Node, graph: Graph) -> str:
         return f"{_literal_type(value)} {str(value)!r}"
     if not isinstance(value, URIRef):
         return "nœud anonyme"
-    classes = " + ".join(sorted(map(_short, graph.objects(value, RDF.type))))
+    classes = " + ".join(sorted(map(short_name, graph.objects(value, RDF.type))))
     return f"iri <{value}> ({classes or 'sans classe'})"
-
-
-def _short(uri: Node) -> str:
-    """`http://purl.org/dc/terms/title` → `dct:title` ; `<uri>` sans préfixe connu."""
-
-    # Le plus long d'abord : `ont` prolonge `eli`.
-    for prefix, namespace in sorted(PREFIXES.items(), key=lambda item: -len(item[1])):
-        if str(uri).startswith(namespace):
-            return f"{prefix}:{str(uri).removeprefix(namespace)}"
-    return f"<{uri}>"
 
 
 # --- Lecture du fichier ------------------------------------------------------
@@ -157,8 +147,8 @@ def parse_contract(raw: Any) -> Contract:  # noqa: ANN401 — contenu YAML, cont
         for name, expected in described.properties.items():
             if expected.node_class is not None and expected.node_class not in contract:
                 raise OutputContractError(
-                    f"{_short(rdf_class)}, {_short(name)} : la classe "
-                    f"{_short(expected.node_class)} n'est pas décrite"
+                    f"{short_name(rdf_class)}, {short_name(name)} : la classe "
+                    f"{short_name(expected.node_class)} n'est pas décrite"
                 )
     return contract
 

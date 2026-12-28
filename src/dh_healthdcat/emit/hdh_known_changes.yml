@@ -1,0 +1,77 @@
+# Ce que le HDH change dans un jeu envoyé, sans le dire : il répond 200 (#309, REQ-507).
+#
+# Tiré de docs/research/hdh-healthdcat-ap-gaps.md, et vérifié sur les relectures réelles de
+# tests/fixtures/hdh_relectures/ : un test échoue si une entrée n'y apparaît pas.
+# `verify-hdh` affiche ces changements en information. Tout autre donne un code de sortie 1.
+#
+# Une entrée est un chemin de propriétés depuis le jeu : `dct:publisher/dct:type`. Elle vaut
+# aussi pour tout ce que contient le nœud désigné. `when` la limite à certaines valeurs : zero
+# (nombre 0), empty (nœud sans contenu), agent-copy (email et site de l'agent qui la porte).
+
+# Transformations possibles partout.
+everywhere:
+  same-url: "le HDH réécrit les URL : même adresse"
+  single-quotes: "le HDH remplace les guillemets doubles par des apostrophes"
+
+lost:
+  dcat:landingPage: "lue, mais sans champ dans le modèle du HDH"
+  foaf:page: "lue, mais sans champ dans le modèle du HDH"
+  dct:conformsTo: "lue, mais sans champ dans le modèle du HDH"
+  dct:relation: "le HDH ne lit pas le lien vers le jeu parent"
+  dct:license: "le HDH ne lit pas la licence"
+  healthdcatap:hasStructuredData: "le HDH ne lit pas cette propriété"
+  healthdcatap:hasVariables: "le HDH ne lit pas les tables et leurs colonnes"
+  dpv:hasPersonalData: "le HDH lit dpvpd:personalData"
+  dpv:hasLegalBasis: "le HDH attend un nœud, pas une URI du DPV"
+  dct:publisher/cv:contactPoint/cv:contactPage: "le HDH lit foaf:homepage"
+  dct:publisher/cv:contactPoint/cv:email: "le HDH lit foaf:mbox"
+  dct:publisher/dct:type: "le HDH lit healthdcatap:publisherType"
+  dct:publisher/dct:description: "le HDH lit healthdcatap:publisherNote"
+  healthdcatap:hdab/cv:contactPoint/cv:contactPage: "le HDH lit foaf:homepage"
+  healthdcatap:hdab/cv:contactPoint/cv:email: "le HDH lit foaf:mbox"
+  dcat:distribution/dcat:downloadURL: "le HDH ne la lit que pour un échantillon"
+  dcat:distribution/dcat:byteSize: {when: zero, reason: "le HDH n'écrit pas une taille de 0"}
+  dcat:distribution/dcat:mediaType: "le HDH ne lit pas le type média"
+  dcat:distribution/dct:issued: "le HDH ne lit pas les dates d'une distribution"
+  dcat:distribution/dct:modified: "le HDH ne lit pas les dates d'une distribution"
+  dcat:distribution/dct:license: "le HDH ne lit pas la licence"
+  dcat:distribution/dct:rights: "le HDH attend une URL, pas un nœud"
+  adms:sample/dcat:byteSize: {when: zero, reason: "le HDH n'écrit pas une taille de 0"}
+  adms:sample/dcat:mediaType: "le HDH ne lit pas le type média"
+  adms:sample/dct:issued: "le HDH ne lit pas les dates d'une distribution"
+  adms:sample/dct:modified: "le HDH ne lit pas les dates d'une distribution"
+  adms:sample/dct:license: "le HDH ne lit pas la licence"
+  adms:sample/dct:rights: "le HDH attend une URL, pas un nœud"
+
+# `to` : same-day (même jour), english (langue @en ajoutée), no-language (langue retirée),
+# hdh-address (adresse du jeu dans le Catalogue), any (toute valeur).
+changed:
+  dct:identifier: {to: hdh-address, reason: "remplacé par l'adresse du jeu dans le Catalogue"}
+  dct:modified: {to: any, reason: "remplacée par la date de l'envoi"}
+  dct:issued: {to: same-day, reason: "date réécrite avec une heure"}
+  dct:alternative: {to: english, reason: "texte sans langue lu comme de l'anglais"}
+  dcat:keyword: {to: english, reason: "texte sans langue lu comme de l'anglais"}
+  dcat:distribution/dct:title: {to: english, reason: "texte sans langue lu comme de l'anglais"}
+  adms:sample/dct:title: {to: english, reason: "texte sans langue lu comme de l'anglais"}
+  healthdcatap:populationCoverage: {to: no-language, reason: "langue retirée"}
+  dct:type/skos:prefLabel: {to: any, reason: "libellé remplacé par celui du HDH, ou par « NA »"}
+
+added:
+  dct:modified: "date de l'envoi"
+  dct:temporal: {when: empty, reason: "période vide, si le jeu n'en a pas"}
+  healthdcatap:retentionPeriod: {when: empty, reason: "période vide, si le jeu n'en a pas"}
+  dcat:theme/rdf:type: "description du vocabulaire"
+  dcat:theme/skos:prefLabel: "description du vocabulaire"
+  dct:type/skos:inScheme: "description du vocabulaire"
+  healthdcatap:healthCategory/rdf:type: "description du vocabulaire"
+  healthdcatap:healthCategory/skos:inScheme: "description du vocabulaire"
+  healthdcatap:healthCategory/skos:prefLabel: "description du vocabulaire"
+  healthdcatap:healthTheme/rdf:type: "description du vocabulaire"
+  healthdcatap:healthTheme/skos:prefLabel: "description du vocabulaire"
+  healthdcatap:hasCodingSystem/dct:identifier: "description du vocabulaire"
+  healthdcatap:hasCodingSystem/dct:title: "description du vocabulaire"
+  dcat:contactPoint/rdf:type: "classe ajoutée par le HDH"
+  healthdcatap:hdab/rdf:type: "classe ajoutée par le HDH"
+  dct:creator/cv:contactPoint: {when: agent-copy, reason: "copie de l'email et du site"}
+  dcat:distribution/dct:isPartOf: "lien vers le jeu"
+  adms:sample/dct:isPartOf: "lien vers le jeu"
