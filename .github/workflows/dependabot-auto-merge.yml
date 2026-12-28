@@ -6,7 +6,8 @@ name: Dependabot auto-merge
 # alors une revue humaine, comme toutes les majors. `gh pr merge --auto` attend
 # que les checks requis soient verts et ne contourne aucune règle de branche.
 #
-# Une PR qui modifie `[project].dependencies` attend aussi une revue, même pour
+# Une PR qui modifie `[project].dependencies` ou un extra
+# (`[project.optional-dependencies]`, #307) attend aussi une revue, même pour
 # un patch : elle change le paquet, donc son commit `deps` est à réécrire en
 # `fix` ou `feat` pour déclencher une release (ADR-0003 §2, #321).
 #
@@ -112,7 +113,11 @@ jobs:
 
           def dependencies(path):
               with open(path, "rb") as file:
-                  return set(tomllib.load(file)["project"]["dependencies"])
+                  project = tomllib.load(file)["project"]
+              extras = project.get("optional-dependencies", {})
+              return set(project["dependencies"]) | {
+                  f"[{extra}] {line}" for extra, lines in extras.items() for line in lines
+              }
 
           base, head = map(dependencies, sys.argv[1:])
           for line in sorted(base - head):
@@ -123,11 +128,11 @@ jobs:
           )
 
           if [ -z "$diff" ]; then
-            echo "Les dependencies du paquet ne changent pas."
+            echo "Les dependencies et les extras du paquet ne changent pas."
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "$diff"
-            echo "::warning::Pas d'auto-merge : cette PR modifie les dependencies du paquet. Réécrire son commit en fix ou feat avant de la merger (CONTRIBUTING.md, « Ce qui déclenche une release »)."
+            echo "::warning::Pas d'auto-merge : cette PR modifie les dependencies ou un extra du paquet. Réécrire son commit en fix ou feat avant de la merger (CONTRIBUTING.md, « Ce qui déclenche une release »)."
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -159,7 +164,7 @@ jobs:
           CHANGED: ${{ steps.dependencies.outputs.changed }}
         run: |
           if [ -z "$CHANGED" ]; then
-            echo "::warning::Pas d'auto-merge : un contrôle a échoué. Vérifier si la PR modifie les dependencies du paquet ; si oui, réécrire son commit en fix ou feat avant de la merger."
+            echo "::warning::Pas d'auto-merge : un contrôle a échoué. Vérifier si la PR modifie les dependencies ou un extra du paquet ; si oui, réécrire son commit en fix ou feat avant de la merger."
           fi
           enabled=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')
           if [ "$enabled" = "true" ]; then
