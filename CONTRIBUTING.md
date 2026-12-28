@@ -50,7 +50,9 @@ reader/  →  mapping/  →  validate/  →  emit/
   en modèle pivot (`model.py`).
 - **`mapping/`** — convertit le modèle pivot en triples RDF HealthDCAT-AP
   (namespaces, vocabulaires contrôlés dans `mapping/vocab/*.yml`, `agent.py`,
-  `dataset.py`, `distribution.py`).
+  `dataset.py`, `distribution.py`). Toute propriété émise doit être décrite dans le contrat de
+  sortie, `mapping/output_contract.yml` : `pipeline.py` y compare chaque graphe avant SHACL, et
+  un écart arrête la commande.
 - **`validate/`** — valide le graphe RDF produit avec les règles officielles de
   la Release 8 (`validate/release8/`, généré par `scripts/build_embedded_rules.py`).
 - **`emit/`** — sérialise le graphe vers un fichier (Turtle, JSON-LD,

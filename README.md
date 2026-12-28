@@ -222,7 +222,7 @@ Sans fichier de configuration, `push-hdh --hdh-url … --base-uri …` (clé dan
 src/dh_healthdcat/
   cli.py                   # commandes export-file / validate / push-hdh / properties (Typer), présentation seulement
   sp.py, sp_definitions.*  # préfixe et définitions canoniques des structured properties
-  pipeline.py              # orchestration lecture→mapping→validation→décision, outcomes typés
+  pipeline.py              # orchestration lecture→mapping→contrat de sortie→validation→décision, outcomes typés
   model.py                 # modèle pivot (HealthDataset, Distribution, Agent...)
   selection.py             # filtres --urn/--domain/--tag, partagés par les deux commandes
   config.py                # résolution de l'instance du Catalogue de métadonnées (profils)
