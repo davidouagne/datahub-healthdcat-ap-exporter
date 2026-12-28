@@ -74,6 +74,15 @@ D'autres valeurs sont gardées, mais modifiées :
 
 L'API répond 200 dans tous ces cas : `push-hdh` annonce un succès et ne peut pas signaler ces pertes.
 
+Une valeur fait refuser le jeu entier, avec une erreur 500 :
+
+| Propriété émise | Refus | Source HDH | Émise par |
+|---|---|---|---|
+| `healthdcatap:hasCodeValues`, en texte | Le modèle attend une URL (`HttpUrl`), alors que la Release 8 attend un littéral. Constaté avec `CCAM` ; `NABM`, `CIP13` et `UCD` sont émis de la même façon. Un graphe `…_tmp` reste dans Fuseki à chaque essai | `app/form/serializers/common.py` (`ClassificationsSerializer`) | `healthdcatap.coding`, terminologies nationales |
+
+Constaté le 2026-12-28 par un push réel sur un Catalogue local, commit `fc5149f` (2026-06-19). Décision (#354) :
+le signaler au HDH et garder l'export, qui est conforme.
+
 **Push réel du 2026-12-23** : deux jeux `NON_PUBLIC` synthétiques, conformes à la Release 8, créés puis
 mis à jour sur un Catalogue local, même commit, et relus par `GET /turtle/{id}`. Les pertes du publisher
 et du HDAB, celles des lignes `hasVariables` à `dcat:downloadURL`, et la seconde
