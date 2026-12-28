@@ -161,6 +161,25 @@ Un champ seulement recommandé par la Release 8 donne un avertissement, sans exc
 - Les DataProducts trouvés sont traités dans l'ordre de leur URN, quel que soit l'ordre rendu par DataHub.
 - `--urn` est **prioritaire** : s'il est fourni, les DataProducts nommés sont traités tels quels, dans l'ordre donné, et `--domain`/`--tag`/`--exclude-tag` sont ignorés (un avertissement est émis s'ils sont fournis en même temps).
 
+### Rejouer un export sans DataHub
+
+Pour reproduire un défaut ailleurs, enregistrez un **instantané** : tout ce que l'export a lu dans DataHub, dans un fichier JSON.
+
+```bash
+dh-healthdcat export-file --tag publiable --output catalogue.ttl --save-snapshot instantane.json
+dh-healthdcat export-file --from-snapshot instantane.json --base-uri https://example.org --output rejeu.ttl
+```
+
+Le rejeu n'utilise ni réseau ni DataHub. Avec la même version de l'exporteur et d'`acryl-datahub`, la même URI de base et les mêmes options, il donne un fichier identique à l'octet près.
+
+> **Données personnelles** : l'instantané peut contenir des noms et des emails de contact. Il contient aussi les aspects DataHub lus en entier, donc des champs que l'export n'utilise pas, comme les `customProperties` des assets. Relisez-le avant de le transmettre, et ne le versionnez pas dans Git.
+
+- **Contenu** : DataProducts choisis, aspects lus, taille du dernier profil des assets, définitions des structured properties et version du serveur. Le reste du profil, qui peut contenir des valeurs réelles des données, n'est pas enregistré.
+- **Absents** : l'adresse et le jeton de DataHub, et l'URI de base, à fournir au rejeu (`--base-uri` ou profil).
+- **Sélection** : elle est dans l'instantané. `--from-snapshot` refuse donc `--urn`, `--domain`, `--tag` et `--exclude-tag` (code de sortie 2).
+- **Export interrompu par une erreur** : l'instantané est écrit quand même, avec ce qui a été lu jusque-là. Rien n'est écrit si la commande s'arrête avant de lire un DataProduct (version du serveur refusée, ancien préfixe, sélection vide).
+- **Format inconnu** : un instantané d'un autre format est refusé, avec le format attendu (code de sortie 2).
+
 ### Valider un fichier RDF isolé
 
 ```bash

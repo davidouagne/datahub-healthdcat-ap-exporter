@@ -26,7 +26,7 @@ réseau, et cantonne ici toute adaptation entre versions DataHub (ADR-0004 §4).
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeAlias
 
@@ -157,6 +157,7 @@ def to_datahub_filter(query: DataProductQuery) -> RawSearchFilter | None:
 # tous les aspects évite qu'un aspect ajouté par une version serveur plus
 # récente, inconnu du client installé, soit téléchargé puis journalisé
 # (`Ignoring unknown aspect type …`) à chaque entité lue (#142).
+# Ajouter un aspect change aussi le format des instantanés (`reader/snapshot.py::FORMAT`).
 ASPECTS_READ: dict[str, tuple[str, ...]] = {
     "dataProduct": (
         "dataProductProperties",
@@ -239,12 +240,57 @@ def parent_data_product(properties: DataProductProperties | None) -> str | None:
     return getattr(properties, "parentDataProduct", None)
 
 
+def aspect_to_json(aspect: Any) -> dict[str, Any]:  # noqa: ANN401
+    """Aspect typé → JSON, pour l'instantané (`reader/snapshot.py`)."""
+
+    raw: dict[str, Any] = aspect.to_obj()
+    return raw
+
+
+def aspect_from_json(name: str, raw: dict[str, Any]) -> Any | None:  # noqa: ANN401
+    """Inverse d'`aspect_to_json`. None si le client installé ne connaît pas l'aspect : il
+    l'écarte aussi quand il lit le serveur."""
+
+    from datahub.metadata.schema_classes import ASPECT_NAME_MAP
+
+    aspect_class = ASPECT_NAME_MAP.get(name)
+    return None if aspect_class is None else aspect_class.from_obj(raw)
+
+
+def profile_for_snapshot(profile: DatasetProfileClass) -> DatasetProfileClass:
+    """Le profil réduit à ce que le reader en lit. Le reste ne doit pas quitter DataHub : le
+    profil des colonnes contient des valeurs réelles, donc ici des données de santé."""
+
+    from datahub.metadata.schema_classes import DatasetProfileClass
+
+    return DatasetProfileClass(
+        timestampMillis=profile.timestampMillis, sizeInBytes=profile.sizeInBytes
+    )
+
+
 @dataclass(slots=True)
 class ReadContext:
     graph: GraphLike
     _entity_cache: dict[str, SemitypedEntity] = field(default_factory=dict)
     _property_definitions: dict[str, PropertyDefinition] | None = field(default=None, repr=False)
     _profile_cache: dict[str, DatasetProfileClass | None] = field(default_factory=dict, repr=False)
+    _server_info: ServerInfo | None = field(default=None, repr=False)
+    # Lectures en échec : le jeu est alors illisible, et l'export continue. Notées pour que
+    # l'instantané les rejoue ; jamais resservies ici, où une nouvelle lecture peut réussir.
+    entity_failures: dict[str, str] = field(default_factory=dict, repr=False)
+    profile_failures: dict[str, str] = field(default_factory=dict, repr=False)
+
+    @property
+    def entities_read(self) -> Mapping[str, SemitypedEntity]:
+        """Entités lues jusqu'ici, par URN."""
+
+        return self._entity_cache
+
+    @property
+    def profiles_read(self) -> Mapping[str, DatasetProfileClass | None]:
+        """Profils demandés jusqu'ici, par URN de Dataset ; None : il n'y en a pas."""
+
+        return self._profile_cache
 
     def get_entity(self, urn: str) -> SemitypedEntity:
         """Aspects `ASPECTS_READ` de l'entité, mémoïsés par URN. Une liste par
@@ -260,7 +306,11 @@ class ReadContext:
                     f"type d'entité {entity_type!r} absent de ASPECTS_READ "
                     "(reader/graph.py) : déclarer les aspects lus"
                 )
-            cached = self.graph.get_entity_semityped(urn, aspects=list(aspects))
+            try:
+                cached = self.graph.get_entity_semityped(urn, aspects=list(aspects))
+            except ValueError as exc:
+                self.entity_failures[urn] = str(exc)
+                raise
             self._entity_cache[urn] = cached
         return cached
 
@@ -278,7 +328,11 @@ class ReadContext:
 
         from datahub.metadata.schema_classes import DatasetProfileClass
 
-        profile = self.graph.get_latest_timeseries_value(dataset_urn, DatasetProfileClass, {})
+        try:
+            profile = self.graph.get_latest_timeseries_value(dataset_urn, DatasetProfileClass, {})
+        except ValueError as exc:
+            self.profile_failures[dataset_urn] = str(exc)
+            raise
         self._profile_cache[dataset_urn] = profile
         return profile
 
@@ -287,8 +341,13 @@ class ReadContext:
 
         Lit le dict brut de `get_config()` plutôt que `RestServiceConfig`, dont
         le module a changé entre deux clients de la plage. Un échec de lecture
-        n'interrompt rien : la version est alors simplement inconnue."""
+        n'interrompt rien : la version est alors simplement inconnue. Lue une fois."""
 
+        if self._server_info is None:
+            self._server_info = self._load_server_info()
+        return self._server_info
+
+    def _load_server_info(self) -> ServerInfo:
         try:
             config = self.graph.get_config()
         except Exception:  # réseau, authentification, réponse illisible

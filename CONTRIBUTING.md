@@ -48,7 +48,8 @@ reader/  →  mapping/  →  validate/  →  emit/
 
 - **`reader/`** — lit un DataProduct DataHub (`DataHubGraph.get_entity_semityped()`,
   structured properties, aspect timeseries `datasetProfile`) et le convertit
-  en modèle pivot (`model.py`).
+  en modèle pivot (`model.py`). `snapshot.py` enregistre ces lectures et les rejoue ; un aspect
+  ajouté à `ASPECTS_READ` demande d'augmenter son `FORMAT`.
 - **`mapping/`** — convertit le modèle pivot en triples RDF HealthDCAT-AP
   (namespaces, vocabulaires contrôlés dans `mapping/vocab/*.yml`, `agent.py`,
   `dataset.py`, `distribution.py`). Toute propriété émise doit être décrite dans le contrat de

@@ -20,8 +20,11 @@ from rdflib import Graph
 
 from dh_healthdcat import pipeline
 from dh_healthdcat.emit.files import ExportFormat, FileReport, write_export
+from dh_healthdcat.emit.storage import LocalFile
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
+from dh_healthdcat.reader import snapshot
 from dh_healthdcat.reader.graph import ReadContext, from_env
+from dh_healthdcat.reader.snapshot import SnapshotError
 from dh_healthdcat.selection import TagMode, select_data_product_urns
 from dh_healthdcat.validate.shacl import ShaclResult, validate_graph
 
@@ -232,6 +235,72 @@ def _echo_and_keep(
         yield dataset, outcome.graph
 
 
+def _echo_files(
+    reports: Iterable[FileReport], tally: _ExportTally, *, split: bool
+) -> list[FileReport]:
+    """Affiche chaque fichier, et rend ceux qui ont été écrits."""
+
+    written: list[FileReport] = []
+    for report in reports:
+        if report.error is None:
+            written.append(report)
+            if split:
+                typer.echo(f"  -> {report.path}")
+            continue
+        tally.write_failed = True
+        tally.excluded += len(report.titles)
+        subject = f'  -> "{report.titles[0]}" non écrit' if split else "Export non écrit"
+        typer.secho(f"{subject} : {report.error}", fg=typer.colors.RED, err=True)
+    return written
+
+
+def _check_snapshot_options_or_exit(
+    *,
+    save_snapshot: Path | None,
+    from_snapshot: Path | None,
+    output: Path,
+    selection: dict[str, list[str]],
+) -> None:
+    """`selection` : valeurs des options de sélection, par nom d'option."""
+
+    message = None
+    if from_snapshot is not None:
+        given = [option for option, values in selection.items() if values]
+        if given:
+            message = (
+                f"--from-snapshot refuse {', '.join(given)} : l'instantané contient déjà la "
+                "sélection."
+            )
+        elif save_snapshot is not None:
+            message = "--from-snapshot refuse --save-snapshot : rien n'est lu dans DataHub."
+    path = from_snapshot or save_snapshot
+    if message is None and path is not None and path.resolve() == output.resolve():
+        message = f"--output et l'instantané désignent le même fichier : {output}."
+    if message is not None:
+        typer.secho(message, fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+
+
+def _load_snapshot_or_exit(path: Path) -> tuple[ReadContext, list[str]]:
+    try:
+        return snapshot.load(path.read_bytes())
+    except (OSError, SnapshotError) as exc:
+        typer.secho(f"Instantané {path} refusé : {exc}.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from exc
+
+
+def _save_snapshot(ctx: ReadContext, selected: list[str], path: Path) -> bool:
+    """False si l'instantané n'a pas pu être écrit."""
+
+    try:
+        LocalFile(path).write(snapshot.dump(ctx, selected))
+    except (OSError, SnapshotError) as exc:
+        typer.secho(f"Instantané {path} non écrit : {exc}.", fg=typer.colors.RED, err=True)
+        return False
+    typer.echo(f"Instantané écrit : {path} (peut contenir des noms et des emails de contact)")
+    return True
+
+
 @app.command("export-file")
 def export_file(
     output: Path = typer.Option(
@@ -287,36 +356,61 @@ def export_file(
         "--strict-version",
         help="Échoue si le serveur DataHub est hors de la plage supportée ou non reconnu",
     ),
+    save_snapshot: Path | None = typer.Option(
+        None,
+        "--save-snapshot",
+        help=(
+            "Enregistre aussi dans ce fichier JSON tout ce qui a été lu dans DataHub "
+            "(peut contenir des noms et des emails de contact)"
+        ),
+    ),
+    from_snapshot: Path | None = typer.Option(
+        None,
+        "--from-snapshot",
+        help=(
+            "Refait l'export depuis un fichier de --save-snapshot, sans DataHub. "
+            "Exclut --urn/--domain/--tag/--exclude-tag."
+        ),
+    ),
 ) -> None:
     """Exporte le catalogue DataHub (DataProducts) en HealthDCAT-AP."""
 
+    _check_snapshot_options_or_exit(
+        save_snapshot=save_snapshot,
+        from_snapshot=from_snapshot,
+        output=output,
+        selection={"--urn": urn, "--domain": domain, "--tag": tag, "--exclude-tag": exclude_tag},
+    )
     resolved_base_uri = _resolve_base_uri_or_exit(
         cli_base_uri=base_uri, cli_profile=profile, cli_config=config
     )
-    ctx = from_env()
+    selected: list[str] | None = None
+    if from_snapshot is not None:
+        ctx, selected = _load_snapshot_or_exit(from_snapshot)
+    else:
+        ctx = from_env()
     _check_server_version_or_exit(ctx, strict_version=strict_version)
     _check_sp_prefix_or_exit(ctx)
-    selected = _select_or_exit(
-        ctx, urn=urn, domain=domain, tag=tag, tag_mode=tag_mode, exclude_tag=exclude_tag
-    )
+    if selected is None:
+        selected = _select_or_exit(
+            ctx, urn=urn, domain=domain, tag=tag, tag_mode=tag_mode, exclude_tag=exclude_tag
+        )
 
     tally = _ExportTally()
     outcomes = pipeline.prepare(ctx, selected, base_uri=resolved_base_uri, strict=strict)
-    written: list[FileReport] = []
-    for report in write_export(
+    reports = write_export(
         _echo_and_keep(outcomes, tally), output, fmt=fmt, split=split_per_dataset
-    ):
-        if report.error is None:
-            written.append(report)
-            if split_per_dataset:
-                typer.echo(f"  -> {report.path}")
-            continue
-        tally.write_failed = True
-        tally.excluded += len(report.titles)
-        subject = (
-            f'  -> "{report.titles[0]}" non écrit' if split_per_dataset else "Export non écrit"
-        )
-        typer.secho(f"{subject} : {report.error}", fg=typer.colors.RED, err=True)
+    )
+    snapshot_saved = True
+    try:
+        written = _echo_files(reports, tally, split=split_per_dataset)
+    except SnapshotError as exc:  # il manque une lecture à l'instantané rejoué
+        typer.secho(f"Export interrompu : {exc}.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    finally:
+        # Même si l'export s'arrête sur une erreur : c'est elle qu'on voudra reproduire.
+        if save_snapshot is not None:
+            snapshot_saved = _save_snapshot(ctx, selected, save_snapshot)
 
     suffix = f", {tally.excluded} exclu(s)" if tally.excluded else ""
     count = f"{sum(len(report.titles) for report in written)}/{len(selected)} jeu(x)"
@@ -334,7 +428,7 @@ def export_file(
         )
         raise typer.Exit(code=1)
 
-    if tally.write_failed or (strict and tally.invalid):
+    if tally.write_failed or not snapshot_saved or (strict and tally.invalid):
         raise typer.Exit(code=1)
 
 
