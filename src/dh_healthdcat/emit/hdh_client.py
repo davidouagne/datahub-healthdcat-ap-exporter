@@ -8,7 +8,6 @@ Contrat confirmé par lecture de `api/app/ingest/routes.py` et
 |---|---|---|---|
 | POST | /ingest/datasets | text/turtle | {"id": uuid} |
 | PUT | /ingest/datasets/origin?originalId={id} | text/turtle | {"id": id} |
-| DELETE | /ingest/datasets/{id} | — | {"status": "deleted", "id": id} |
 | GET | /turtle/{id} | — | Turtle, dans une chaîne JSON (sans authentification) |
 
 Auth : en-tête `X-API-Key`, rôle Keycloak `data-provider` requis. Erreurs :
@@ -18,8 +17,7 @@ Auth : en-tête `X-API-Key`, rôle Keycloak `data-provider` requis. Erreurs :
 
 Modèle repris de `api/app/core/parent_connexion.py::ParentCatalogService`,
 le client Python déjà utilisé côté HDH pour le même usage (un catalogue
-enfant qui pousse vers un catalogue parent) — même en-têtes, même
-enchaînement des trois verbes.
+enfant qui pousse vers un catalogue parent) — mêmes en-têtes.
 """
 
 from __future__ import annotations
@@ -61,7 +59,7 @@ _DUPLICATE_WARNING = (
 
 
 class HdhNotFoundError(HdhCatalogError):
-    """404 — jeu non ingéré via /ingest (PUT/DELETE sur un id inconnu)."""
+    """404 — jeu non ingéré via /ingest (PUT sur un id inconnu)."""
 
 
 class HdhTransportError(HdhCatalogError):
@@ -157,16 +155,6 @@ class HdhClient:
         )
         self._raise_for_status(response)
         return _dataset_id(response)
-
-    def delete_dataset(self, dataset_id: str) -> None:
-        response = self._send(
-            lambda: httpx.delete(
-                f"{self.base_url}/ingest/datasets/{dataset_id}",
-                headers={"X-API-Key": self.api_key},
-                timeout=self.timeout,
-            )
-        )
-        self._raise_for_status(response)
 
     def read_turtle(self, dataset_id: str) -> str:
         """Le jeu tel que le HDH l'a conservé. Le HDH ne demande pas de clé ici ; elle est

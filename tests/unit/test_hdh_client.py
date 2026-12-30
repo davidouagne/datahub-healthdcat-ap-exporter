@@ -1,6 +1,6 @@
 """emit/hdh_client.py : client HTTP `/ingest/datasets` — statuts de succès,
 mapping d'erreurs (401/403/404/autre), enveloppe des échecs de transport
-(story 13) et réponses illisibles (#269). `httpx.get/post/put/delete` sont
+(story 13) et réponses illisibles (#269). `httpx.get/post/put` sont
 monkeypatchés directement (pas de dépendance de test HTTP supplémentaire) —
 jusqu'ici jamais exercé par la suite (issue #79)."""
 
@@ -58,12 +58,6 @@ def test_update_dataset_puts_to_origin_endpoint_with_original_id(monkeypatch):
     assert captured["params"] == {"originalId": "orig-1"}
 
 
-def test_delete_dataset_succeeds_without_a_body(monkeypatch):
-    monkeypatch.setattr(httpx, "delete", lambda url, **kw: httpx.Response(200))
-
-    CLIENT.delete_dataset("id-1")  # ne lève pas
-
-
 def test_transport_failure_is_wrapped_before_reaching_the_caller(monkeypatch):
     def raise_connect_error(url, **kw):
         raise httpx.ConnectError("connexion refusée")
@@ -99,10 +93,10 @@ def test_404_raises_hdh_not_found_error(monkeypatch):
 
 
 def test_other_status_raises_generic_hdh_catalog_error_with_response_text(monkeypatch):
-    monkeypatch.setattr(httpx, "delete", lambda url, **kw: httpx.Response(500, text="boom"))
+    monkeypatch.setattr(httpx, "get", lambda url, **kw: httpx.Response(500, text="boom"))
 
     with pytest.raises(HdhCatalogError) as exc_info:
-        CLIENT.delete_dataset("id-1")
+        CLIENT.read_turtle("id-1")
     assert exc_info.value.status_code == 500
     assert exc_info.value.detail == "boom"
 
