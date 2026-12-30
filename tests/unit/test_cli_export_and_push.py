@@ -1,10 +1,7 @@
 """cli.py — corps des commandes `export-file`/`validate`/`push-hdh` une fois
 `--config`/la clé résolus (test_cli_push_config.py ne couvre que les sorties
-d'erreur *antérieures à tout appel réseau*). `dh_healthdcat.cli.from_env` est
-monkeypatché vers `tests/fixtures/fake_datahub.py::build_context` (hors
-ligne, pas d'instance DataHub) ; `HdhClient.whoami`/`create_dataset`/
-`update_dataset` sont monkeypatchés au niveau classe (pas de réseau HDH) —
-jusqu'ici jamais exercés par la suite (issue #79)."""
+d'erreur *antérieures à tout appel réseau*). La fixture `adapters`
+(tests/conftest.py) remplace DataHub et le HDH par leurs doubles en mémoire."""
 
 from __future__ import annotations
 
@@ -16,7 +13,6 @@ from rdflib import RDF, Graph
 from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
-from dh_healthdcat.emit.hdh_client import HdhClient
 from dh_healthdcat.emit.push_registry import PushRegistry
 from dh_healthdcat.hdh_catalog import HdhAuthError, HdhCatalogError
 from dh_healthdcat.mapping.namespaces import DCAT, DCT
@@ -43,8 +39,7 @@ def _write_config(tmp_path, content: str = "profiles: {}\n"):
 # --------------------------------------------------------------------------
 
 
-def test_export_file_writes_a_valid_dataproduct(tmp_path, monkeypatch):
-    monkeypatch.setattr(cli_module, "from_env", build_context)
+def test_export_file_writes_a_valid_dataproduct(tmp_path, adapters):
     output = tmp_path / "out.ttl"
 
     result = runner.invoke(
@@ -63,13 +58,13 @@ CARDIO_URN = "urn:li:dataProduct:cardio:venues"
 ONCO_URN = "urn:li:dataProduct:onco:venues"
 
 
-def _export_cardio_and_onco(output, monkeypatch, *options: str):
+def _export_cardio_and_onco(output, adapters, *options: str):
     """Deux DataProducts dont les ids ne diffèrent que devant le « : » (#268)."""
 
     ctx = build_context()
     ctx.source.copy_data_product(CARDIO_URN, title="Cardiologie")
     ctx.source.copy_data_product(ONCO_URN, title="Oncologie")
-    monkeypatch.setattr(cli_module, "from_env", lambda: ctx)
+    adapters.open_datahub = lambda: ctx
     args = ["export-file", "--base-uri", BASE_URI, "--output", str(output), *options]
     result = runner.invoke(cli_module.app, [*args, "--urn", CARDIO_URN, "--urn", ONCO_URN])
     assert result.exit_code == 0, result.output
@@ -88,18 +83,18 @@ BOTH_DATASETS = {
 }
 
 
-def test_ids_that_differ_before_a_colon_stay_distinct_in_one_file(tmp_path, monkeypatch):
+def test_ids_that_differ_before_a_colon_stay_distinct_in_one_file(tmp_path, adapters):
     output = tmp_path / "out.ttl"
 
-    _export_cardio_and_onco(output, monkeypatch)
+    _export_cardio_and_onco(output, adapters)
 
     graph = Graph().parse(str(output), format="turtle")
     assert _title_by_identifier(graph) == BOTH_DATASETS
     assert validate_graph(graph).conforms is True
 
 
-def test_ids_that_differ_before_a_colon_get_their_own_file(tmp_path, monkeypatch):
-    _export_cardio_and_onco(tmp_path, monkeypatch, "--split-per-dataset")
+def test_ids_that_differ_before_a_colon_get_their_own_file(tmp_path, adapters):
+    _export_cardio_and_onco(tmp_path, adapters, "--split-per-dataset")
 
     files = list(tmp_path.glob("*.ttl"))
     assert len(files) == 2
@@ -111,14 +106,14 @@ UPPER_URN = "urn:li:dataProduct:Venues"
 LOWER_URN = "urn:li:dataProduct:venues"
 
 
-def _search_finds_homonyms(monkeypatch, found: tuple[str, str]) -> None:
+def _search_finds_homonyms(adapters, found: tuple[str, str]) -> None:
     """La recherche DataHub rend ces deux homonymes à la casse près, dans cet ordre."""
 
     ctx = build_context()
     ctx.source.copy_data_product(UPPER_URN, title="Majuscule")
     ctx.source.copy_data_product(LOWER_URN, title="Minuscule")
     ctx.source.search_results = list(found)
-    monkeypatch.setattr(cli_module, "from_env", lambda: ctx)
+    adapters.open_datahub = lambda: ctx
 
 
 SEARCH_ORDERS = pytest.mark.parametrize(
@@ -127,8 +122,8 @@ SEARCH_ORDERS = pytest.mark.parametrize(
 
 
 @SEARCH_ORDERS
-def test_same_dataset_keeps_the_file_whatever_the_search_order(tmp_path, monkeypatch, found):
-    _search_finds_homonyms(monkeypatch, found)
+def test_same_dataset_keeps_the_file_whatever_the_search_order(tmp_path, adapters, found):
+    _search_finds_homonyms(adapters, found)
     args = ["export-file", "--base-uri", BASE_URI, "--output", str(tmp_path)]
 
     result = runner.invoke(cli_module.app, [*args, "--split-per-dataset"])
@@ -142,30 +137,26 @@ def test_same_dataset_keeps_the_file_whatever_the_search_order(tmp_path, monkeyp
 
 
 @SEARCH_ORDERS
-def test_push_hdh_sends_in_the_same_order_whatever_the_search_order(tmp_path, monkeypatch, found):
-    _search_finds_homonyms(monkeypatch, found)
-    sent: list[str] = []
-
-    def create_dataset(self, turtle):
-        sent.extend(_title_by_identifier(Graph().parse(data=turtle, format="turtle")).values())
-        return f"hdh-{len(sent)}"
-
-    monkeypatch.setattr(HdhClient, "whoami", lambda self: {"role": "data-provider"})
-    monkeypatch.setattr(HdhClient, "create_dataset", create_dataset)
+def test_push_hdh_sends_in_the_same_order_whatever_the_search_order(tmp_path, adapters, found):
+    _search_finds_homonyms(adapters, found)
     args = ["push-hdh", "--base-uri", BASE_URI, "--hdh-url", "https://hdh.test"]
     args += ["--api-key", "mdc_x", "--config", str(_write_config(tmp_path))]
 
     result = runner.invoke(cli_module.app, [*args, "--state-file", str(tmp_path / "state.json")])
 
     assert result.exit_code == 0, result.output
+    sent = [
+        title
+        for turtle in adapters.hdh.created
+        for title in _title_by_identifier(Graph().parse(data=turtle, format="turtle")).values()
+    ]
     assert sent == ["Majuscule", "Minuscule"]
 
 
-def test_export_file_default_selection_mixes_outcomes_and_exits_1(tmp_path, monkeypatch):
+def test_export_file_default_selection_mixes_outcomes_and_exits_1(tmp_path, adapters):
     """Sans --urn : les trois DataProducts de build_context() (valide,
     illisible, non conforme) — cf. IGNORÉ/exclu/"Écrit" dans le même run."""
 
-    monkeypatch.setattr(cli_module, "from_env", build_context)
     output = tmp_path / "out.ttl"
 
     result = runner.invoke(
@@ -180,8 +171,7 @@ def test_export_file_default_selection_mixes_outcomes_and_exits_1(tmp_path, monk
     assert "2 exclu(s)" in result.output
 
 
-def test_export_file_nothing_valid_writes_no_file_and_exits_1(tmp_path, monkeypatch):
-    monkeypatch.setattr(cli_module, "from_env", build_context)
+def test_export_file_nothing_valid_writes_no_file_and_exits_1(tmp_path, adapters):
     output = tmp_path / "out.ttl"
 
     result = runner.invoke(
@@ -202,8 +192,7 @@ def test_export_file_nothing_valid_writes_no_file_and_exits_1(tmp_path, monkeypa
     assert not output.exists()
 
 
-def test_export_file_split_per_dataset_writes_one_file(tmp_path, monkeypatch):
-    monkeypatch.setattr(cli_module, "from_env", build_context)
+def test_export_file_split_per_dataset_writes_one_file(tmp_path, adapters):
     out_dir = tmp_path / "out"
     out_dir.mkdir()
 
@@ -227,8 +216,7 @@ def test_export_file_split_per_dataset_writes_one_file(tmp_path, monkeypatch):
     assert "jeu(x) écrit(s)" in result.output
 
 
-def test_export_file_urn_with_tag_triggers_the_precedence_warning(tmp_path, monkeypatch):
-    monkeypatch.setattr(cli_module, "from_env", build_context)
+def test_export_file_urn_with_tag_triggers_the_precedence_warning(tmp_path, adapters):
     output = tmp_path / "out.ttl"
 
     result = runner.invoke(
@@ -249,8 +237,7 @@ def test_export_file_urn_with_tag_triggers_the_precedence_warning(tmp_path, monk
     assert "--urn est prioritaire" in result.output
 
 
-def test_export_file_invalid_tag_mode_exits_2(monkeypatch):
-    monkeypatch.setattr(cli_module, "from_env", build_context)
+def test_export_file_invalid_tag_mode_exits_2(adapters):
 
     result = runner.invoke(
         cli_module.app,
@@ -271,10 +258,10 @@ def test_export_file_invalid_tag_mode_exits_2(monkeypatch):
     assert "tag_mode invalide" in result.output
 
 
-def test_export_file_no_match_exits_1_and_writes_nothing(tmp_path, monkeypatch):
+def test_export_file_no_match_exits_1_and_writes_nothing(tmp_path, adapters):
     ctx = build_context()
     ctx.source.search_results = []
-    monkeypatch.setattr(cli_module, "from_env", lambda: ctx)
+    adapters.open_datahub = lambda: ctx
     output = tmp_path / "out.ttl"
 
     result = runner.invoke(
@@ -355,16 +342,8 @@ def test_validate_explicit_format_overrides_extension_based_detection(tmp_path):
 # --------------------------------------------------------------------------
 
 
-def test_push_hdh_creates_a_new_dataproduct(tmp_path, monkeypatch):
+def test_push_hdh_creates_a_new_dataproduct(tmp_path, adapters):
     config = _write_config(tmp_path)
-    monkeypatch.setattr(cli_module, "from_env", build_context)
-    monkeypatch.setattr(HdhClient, "whoami", lambda self: {"role": "data-provider"})
-    created = []
-    monkeypatch.setattr(
-        HdhClient,
-        "create_dataset",
-        lambda self, turtle: created.append(turtle) or "hdh-new-1",
-    )
 
     result = runner.invoke(
         cli_module.app,
@@ -386,20 +365,28 @@ def test_push_hdh_creates_a_new_dataproduct(tmp_path, monkeypatch):
     )
 
     assert result.exit_code == 0, result.output
-    assert len(created) == 1
+    assert len(adapters.hdh.created) == 1
     assert "créé" in result.output
     assert "Connecté à https://hdh.test" in result.output
 
 
-def test_push_hdh_dry_run_never_calls_create_dataset(tmp_path, monkeypatch):
+def test_push_hdh_opens_the_resolved_url_with_the_resolved_key(tmp_path, monkeypatch, adapters):
+    config = _write_config(tmp_path, "profiles: {p: {url: 'https://HDH.test/', api_key_env: CLE}}")
+    monkeypatch.setenv("CLE", "mdc_du_profil")
+    args = ["push-hdh", "--base-uri", BASE_URI, "--config", str(config), "--dry-run"]
+    args += ["--state-file", str(tmp_path / "state.json"), "--urn", DATAPRODUCT_URN]
+
+    result = runner.invoke(cli_module.app, args)
+
+    assert result.exit_code == 0, result.output
+    assert adapters.hdh_opened == [("https://hdh.test", "mdc_du_profil")]
+
+
+def test_push_hdh_dry_run_never_calls_create_dataset(tmp_path, adapters):
     config = _write_config(tmp_path)
-    monkeypatch.setattr(cli_module, "from_env", build_context)
-    monkeypatch.setattr(HdhClient, "whoami", lambda self: {"role": "data-provider"})
-
-    def _fail(self, *a, **kw):
-        raise AssertionError("create_dataset ne doit pas être appelé en --dry-run")
-
-    monkeypatch.setattr(HdhClient, "create_dataset", _fail)
+    adapters.hdh.fail(
+        "create_dataset", AssertionError("create_dataset ne doit pas être appelé en --dry-run")
+    )
 
     result = runner.invoke(
         cli_module.app,
@@ -430,13 +417,10 @@ def _known_dataset(state_path, hdh_id: str) -> None:
     registry.send(DATAPRODUCT_URN, "ancien", lambda known: hdh_id)
 
 
-def test_push_hdh_updates_a_known_dataproduct(tmp_path, monkeypatch):
+def test_push_hdh_updates_a_known_dataproduct(tmp_path, adapters):
     config = _write_config(tmp_path)
     state_path = tmp_path / "state.json"
     _known_dataset(state_path, "existing-id")
-    monkeypatch.setattr(cli_module, "from_env", build_context)
-    monkeypatch.setattr(HdhClient, "whoami", lambda self: {"role": "data-provider"})
-    monkeypatch.setattr(HdhClient, "update_dataset", lambda self, original_id, turtle: original_id)
 
     result = runner.invoke(
         cli_module.app,
@@ -461,11 +445,8 @@ def test_push_hdh_updates_a_known_dataproduct(tmp_path, monkeypatch):
     assert "mis à jour" in result.output
 
 
-def test_push_hdh_default_selection_reports_unreadable_and_rejected(tmp_path, monkeypatch):
+def test_push_hdh_default_selection_reports_unreadable_and_rejected(tmp_path, adapters):
     config = _write_config(tmp_path)
-    monkeypatch.setattr(cli_module, "from_env", build_context)
-    monkeypatch.setattr(HdhClient, "whoami", lambda self: {"role": "data-provider"})
-    monkeypatch.setattr(HdhClient, "create_dataset", lambda self, turtle: "hdh-new-1")
 
     result = runner.invoke(
         cli_module.app,
@@ -489,15 +470,9 @@ def test_push_hdh_default_selection_reports_unreadable_and_rejected(tmp_path, mo
     assert "invalide" in result.output  # DataProduct non conforme rejeté
 
 
-def test_push_hdh_push_failure_does_not_abort_and_exits_1(tmp_path, monkeypatch):
+def test_push_hdh_push_failure_does_not_abort_and_exits_1(tmp_path, adapters):
     config = _write_config(tmp_path)
-    monkeypatch.setattr(cli_module, "from_env", build_context)
-    monkeypatch.setattr(HdhClient, "whoami", lambda self: {"role": "data-provider"})
-
-    def _fail(self, turtle):
-        raise HdhCatalogError(500, "échec simulé")
-
-    monkeypatch.setattr(HdhClient, "create_dataset", _fail)
+    adapters.hdh.fail("create_dataset", HdhCatalogError(500, "échec simulé"))
 
     result = runner.invoke(
         cli_module.app,
@@ -522,13 +497,9 @@ def test_push_hdh_push_failure_does_not_abort_and_exits_1(tmp_path, monkeypatch)
     assert "ÉCHEC" in result.output
 
 
-def test_push_hdh_invalid_api_key_exits_1_before_any_selection(tmp_path, monkeypatch):
+def test_push_hdh_invalid_api_key_exits_1_before_any_selection(tmp_path, adapters):
     config = _write_config(tmp_path)
-
-    def _unauthorized(self):
-        raise HdhAuthError(401, "clé invalide")
-
-    monkeypatch.setattr(HdhClient, "whoami", _unauthorized)
+    adapters.hdh.fail("whoami", HdhAuthError(401, "clé invalide"))
 
     result = runner.invoke(
         cli_module.app,
@@ -594,13 +565,11 @@ def test_push_hdh_unreadable_whoami_does_not_blame_the_key(tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize("options", [(), ("--split-per-dataset",)])
-def test_export_file_refuses_an_unknown_format_before_reading_datahub(
-    tmp_path, monkeypatch, options
-):
+def test_export_file_refuses_an_unknown_format_before_reading_datahub(tmp_path, adapters, options):
     def never_called():
         raise AssertionError("DataHub ne doit pas être appelé")
 
-    monkeypatch.setattr(cli_module, "from_env", never_called)
+    adapters.open_datahub = never_called
     args = ["export-file", "--base-uri", BASE_URI, "--output", str(tmp_path / "out")]
 
     result = runner.invoke(cli_module.app, [*args, "--format", "rdfxml", *options])
@@ -623,11 +592,10 @@ def test_validate_refuses_an_unknown_format(tmp_path):
 
 @pytest.mark.parametrize("strict", ["--strict", "--no-strict"])
 def test_export_file_that_cannot_be_written_is_an_error_without_a_traceback(
-    tmp_path, monkeypatch, strict
+    tmp_path, adapters, strict
 ):
     """`--output` désigne un dossier existant : un fichier unique ne peut pas y être écrit."""
 
-    monkeypatch.setattr(cli_module, "from_env", build_context)
     args = ["export-file", "--base-uri", BASE_URI, "--output", str(tmp_path), strict]
 
     result = runner.invoke(cli_module.app, [*args, "--urn", DATAPRODUCT_URN])
@@ -638,7 +606,7 @@ def test_export_file_that_cannot_be_written_is_an_error_without_a_traceback(
     assert list(tmp_path.iterdir()) == []
 
 
-def _push_two(tmp_path, monkeypatch, state_path, *options):
+def _push_two(tmp_path, adapters, state_path, *options):
     """Envoi de deux jeux valides, avec un HDH qui accepte tout."""
 
     other_urn = "urn:li:dataProduct:autre"
@@ -648,13 +616,8 @@ def _push_two(tmp_path, monkeypatch, state_path, *options):
         ctx.source.copy_data_product(other_urn, title="Autre jeu")
         return ctx
 
-    monkeypatch.setattr(cli_module, "from_env", context)
-    monkeypatch.setattr(HdhClient, "whoami", lambda self: {"role": "data-provider"})
-    created = []
-    monkeypatch.setattr(
-        HdhClient, "create_dataset", lambda self, turtle: created.append(turtle) or "hdh-new-1"
-    )
-    monkeypatch.setattr(HdhClient, "update_dataset", lambda self, original_id, turtle: original_id)
+    adapters.open_datahub = context
+    adapters.hdh.id_prefix = "hdh-new-"
     args = ["push-hdh", "--base-uri", BASE_URI, "--hdh-url", "https://hdh.test"]
     args += ["--api-key", "mdc_x", "--config", str(_write_config(tmp_path))]
     args += [
@@ -666,7 +629,7 @@ def _push_two(tmp_path, monkeypatch, state_path, *options):
         str(state_path),
         *options,
     ]
-    return runner.invoke(cli_module.app, args), created
+    return runner.invoke(cli_module.app, args), adapters.hdh.created
 
 
 def _lock_state(monkeypatch, *, writes_before: int = 0):
@@ -681,10 +644,10 @@ def _lock_state(monkeypatch, *, writes_before: int = 0):
     monkeypatch.setattr("os.replace", locked)
 
 
-def test_push_hdh_shows_the_id_that_could_not_be_recorded(tmp_path, monkeypatch):
+def test_push_hdh_shows_the_id_that_could_not_be_recorded(tmp_path, monkeypatch, adapters):
     _lock_state(monkeypatch, writes_before=1)  # la note de la création
 
-    result, created = _push_two(tmp_path, monkeypatch, tmp_path / "state.json")
+    result, created = _push_two(tmp_path, adapters, tmp_path / "state.json")
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)  # pas de trace Python
@@ -701,7 +664,7 @@ def test_push_hdh_shows_the_id_that_could_not_be_recorded(tmp_path, monkeypatch)
 
 
 @pytest.mark.parametrize("option", [[], ["--dry-run"]])
-def test_push_hdh_says_how_to_solve_an_unconfirmed_creation(tmp_path, monkeypatch, option):
+def test_push_hdh_says_how_to_solve_an_unconfirmed_creation(tmp_path, adapters, option):
     """#364 : la commande précédente a été interrompue pendant la création."""
 
     def interrupted(known_id):
@@ -713,7 +676,7 @@ def test_push_hdh_says_how_to_solve_an_unconfirmed_creation(tmp_path, monkeypatc
         registry.send(DATAPRODUCT_URN, "envoyé", interrupted)
     before = state_path.read_bytes()
 
-    result, created = _push_two(tmp_path, monkeypatch, state_path, *option)
+    result, created = _push_two(tmp_path, adapters, state_path, *option)
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
@@ -731,12 +694,12 @@ def test_push_hdh_says_how_to_solve_an_unconfirmed_creation(tmp_path, monkeypatc
         assert state_path.read_bytes() == before
 
 
-def test_push_hdh_does_not_mention_duplicates_after_an_update(tmp_path, monkeypatch):
+def test_push_hdh_does_not_mention_duplicates_after_an_update(tmp_path, monkeypatch, adapters):
     state_path = tmp_path / "state.json"
     _known_dataset(state_path, "id-connu")
     _lock_state(monkeypatch)
 
-    result, created = _push_two(tmp_path, monkeypatch, state_path)
+    result, created = _push_two(tmp_path, adapters, state_path)
 
     assert result.exit_code == 1
     assert created == []
@@ -746,11 +709,11 @@ def test_push_hdh_does_not_mention_duplicates_after_an_update(tmp_path, monkeypa
     assert "double" not in result.output
 
 
-def test_push_hdh_refuses_an_unusable_state_before_sending(tmp_path, monkeypatch):
+def test_push_hdh_refuses_an_unusable_state_before_sending(tmp_path, adapters):
     state_path = tmp_path / "state.json"
     state_path.write_text("{tronqué", encoding="utf-8")
 
-    result, created = _push_two(tmp_path, monkeypatch, state_path)
+    result, created = _push_two(tmp_path, adapters, state_path)
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
@@ -759,12 +722,12 @@ def test_push_hdh_refuses_an_unusable_state_before_sending(tmp_path, monkeypatch
     assert state_path.read_text(encoding="utf-8") == "{tronqué"
 
 
-def test_push_hdh_does_not_advise_repairing_a_state_it_cannot_read(tmp_path, monkeypatch):
+def test_push_hdh_does_not_advise_repairing_a_state_it_cannot_read(tmp_path, adapters):
     """#359 : le fichier n'est pas en cause, comme pour un S3 inaccessible."""
 
     (tmp_path / "state.json").mkdir()
 
-    result, created = _push_two(tmp_path, monkeypatch, tmp_path / "state.json")
+    result, created = _push_two(tmp_path, adapters, tmp_path / "state.json")
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)

@@ -12,7 +12,6 @@ from rdflib.namespace import RDFS
 from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
-from dh_healthdcat.emit.hdh_client import HdhClient
 from dh_healthdcat.emit.push_registry import PushRegistry
 from dh_healthdcat.mapping import vocabularies as v
 from dh_healthdcat.mapping.dataset import map_dataset
@@ -315,8 +314,8 @@ BATCHES = [
 ]
 
 
-def _export(tmp_path, monkeypatch, build, faulty_urn, *options: str):
-    monkeypatch.setattr(cli_module, "from_env", build)
+def _export(tmp_path, adapters, build, faulty_urn, *options: str):
+    adapters.open_datahub = build
     output = tmp_path / "out"
     args = ["export-file", "--base-uri", BASE_URI, "--output", str(output), *options]
     result = CliRunner().invoke(
@@ -328,9 +327,9 @@ def _export(tmp_path, monkeypatch, build, faulty_urn, *options: str):
 @pytest.mark.parametrize("fmt", ["turtle", "n-triples", "json-ld"])
 @pytest.mark.parametrize(("build", "faulty_urn"), BATCHES)
 def test_export_writes_the_valid_dataset_and_names_the_faulty_one(
-    tmp_path, monkeypatch, build, faulty_urn, fmt
+    tmp_path, adapters, build, faulty_urn, fmt
 ):
-    result, output = _export(tmp_path, monkeypatch, build, faulty_urn, "--format", fmt)
+    result, output = _export(tmp_path, adapters, build, faulty_urn, "--format", fmt)
 
     assert result.exit_code == 1
     assert "Jeu à identifiant invalide" in result.output
@@ -340,8 +339,8 @@ def test_export_writes_the_valid_dataset_and_names_the_faulty_one(
 
 
 @pytest.mark.parametrize("options", [(), ("--split-per-dataset",)])
-def test_no_strict_never_forces_an_unwritable_dataset(tmp_path, monkeypatch, options):
-    result, output = _export(tmp_path, monkeypatch, *BATCHES[0], "--no-strict", *options)
+def test_no_strict_never_forces_an_unwritable_dataset(tmp_path, adapters, options):
+    result, output = _export(tmp_path, adapters, *BATCHES[0], "--no-strict", *options)
 
     assert result.exit_code == 0, result.output
     assert "Jeu à identifiant invalide" in result.output
@@ -383,11 +382,11 @@ def test_id_that_only_breaks_n_triples_is_rejected(dataset_id):
     assert outcome.writable is False
 
 
-def test_split_continues_after_a_file_that_cannot_be_written(tmp_path, monkeypatch):
+def test_split_continues_after_a_file_that_cannot_be_written(tmp_path, adapters):
     urn = f"urn:li:dataProduct:{'a' * 300}"  # nom de fichier trop long
     result, output = _export(
         tmp_path,
-        monkeypatch,
+        adapters,
         lambda: _context_with_an_unwritable_dataproduct(urn),
         urn,
         "--split-per-dataset",
@@ -399,9 +398,8 @@ def test_split_continues_after_a_file_that_cannot_be_written(tmp_path, monkeypat
     assert len(list(output.glob("*.ttl"))) == 1
 
 
-def test_push_hdh_names_the_faulty_dataset(tmp_path, monkeypatch):
-    monkeypatch.setattr(cli_module, "from_env", _context_with_an_unwritable_dataproduct)
-    monkeypatch.setattr(HdhClient, "whoami", lambda self: {})
+def test_push_hdh_names_the_faulty_dataset(tmp_path, adapters):
+    adapters.open_datahub = _context_with_an_unwritable_dataproduct
     config = tmp_path / "config.yml"
     config.write_text("profiles: {}\n", encoding="utf-8")
     options = {

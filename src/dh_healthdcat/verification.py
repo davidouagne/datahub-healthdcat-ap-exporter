@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Protocol
 
 from rdflib import Graph
 
@@ -18,13 +17,7 @@ from dh_healthdcat.emit.hdh_comparison import (
     dataset_title,
 )
 from dh_healthdcat.emit.push_registry import PushRegistry, PushRegistryError
-from dh_healthdcat.hdh_catalog import HdhCatalogError
-
-
-class HdhSource(Protocol):
-    """Ce que la vérification lit au HDH. Satisfait par `HdhClient`."""
-
-    def read_turtle(self, dataset_id: str) -> str: ...
+from dh_healthdcat.hdh_catalog import HdhCatalog, HdhCatalogError
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,7 +56,7 @@ class CheckFailed:
 Outcome = Compared | Unverifiable | CheckFailed
 
 
-def verify(registry: PushRegistry, source: HdhSource) -> Iterator[Outcome]:
+def verify(registry: PushRegistry, source: HdhCatalog) -> Iterator[Outcome]:
     for urn, hdh_id in registry.known_ids().items():
         try:
             sent_text = registry.sent_turtle(urn)

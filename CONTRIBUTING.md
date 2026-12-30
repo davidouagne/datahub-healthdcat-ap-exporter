@@ -66,6 +66,12 @@ reader/  →  mapping/  →  validate/  →  emit/
   connaît l'ordre de ces écritures. `hdh_comparison.py` compare ce Turtle à celui que rend le HDH ;
   les changements déjà recensés sont dans `hdh_known_changes.yml`, lu par `hdh_known_changes.py`, et un test vérifie que chacun
   apparaît dans une relecture réelle (`tests/fixtures/hdh_relectures/`).
+- **`hdh_catalog.py`** — `HdhCatalog`, l'interface du HDH, et ses erreurs, sans `httpx` : `pipeline.py`
+  et `verification.py` ne connaissent le HDH que par elle. `HdhClient` y répond en production,
+  `InMemoryHdhCatalog` (`tests/fixtures/fake_hdh.py`) dans les tests.
+- **`assembly.py`** — construit les adapters de production, DataHub et HDH, pour `cli.py`. Ne décide
+  de rien. Les tests de la CLI les remplacent par la fixture `adapters` (`tests/conftest.py`), sauf ceux
+  qui ont besoin du vrai client HDH.
 - **`verification.py`** — `verify-hdh` : relit chaque jeu de l'état de poussée, sans DataHub, et
   produit un outcome par jeu (`Compared`/`Unverifiable`/`CheckFailed`).
 - **`config.py`** — résout l'instance du HDH pour `push-hdh` et `verify-hdh` (URL, clé), l'URI de base

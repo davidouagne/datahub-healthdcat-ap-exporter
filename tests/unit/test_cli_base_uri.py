@@ -9,7 +9,7 @@ from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
 from dh_healthdcat.mapping.namespaces import DCT
-from tests.fixtures.fake_datahub import DATAPRODUCT_URN, build_context
+from tests.fixtures.fake_datahub import DATAPRODUCT_URN
 
 runner = CliRunner()
 
@@ -20,11 +20,11 @@ def _empty_config(tmp_path):
     return path
 
 
-def test_export_without_base_uri_stops_before_reading_datahub(tmp_path, monkeypatch):
+def test_export_without_base_uri_stops_before_reading_datahub(tmp_path, adapters):
     def unreachable():
         raise AssertionError("DataHub ne doit pas être contacté")
 
-    monkeypatch.setattr(cli_module, "from_env", unreachable)
+    adapters.open_datahub = unreachable
 
     result = runner.invoke(
         cli_module.app,
@@ -59,10 +59,9 @@ def test_push_without_base_uri_stops_before_any_network_call(tmp_path):
     assert "Aucune URI de base" in result.output
 
 
-def test_export_uses_the_profile_base_uri(tmp_path, monkeypatch):
+def test_export_uses_the_profile_base_uri(tmp_path, adapters):
     config = tmp_path / "config.yml"
     config.write_text("profiles:\n  prod:\n    base_uri: https://data.exemple.fr\n", "utf-8")
-    monkeypatch.setattr(cli_module, "from_env", build_context)
     output = tmp_path / "out.ttl"
 
     result = runner.invoke(

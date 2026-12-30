@@ -14,7 +14,6 @@ from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
 from dh_healthdcat import datahub_version
-from dh_healthdcat.emit.hdh_client import HdhClient
 from dh_healthdcat.reader.graph import ServerInfo
 from tests.fixtures.fake_datahub import BASE_URI, DATAPRODUCT_URN, build_context
 
@@ -94,8 +93,7 @@ class TestCli:
         ]
         return runner.invoke(cli_module.app, args)
 
-    def test_in_range_prints_no_version_message(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(cli_module, "from_env", build_context)
+    def test_in_range_prints_no_version_message(self, tmp_path, adapters):
 
         result = self._export(tmp_path)
 
@@ -103,18 +101,18 @@ class TestCli:
         assert "Serveur DataHub" not in result.output
         assert "non reconnue" not in result.output
 
-    def test_last_verified_minor_is_in_range(self, tmp_path, monkeypatch):
+    def test_last_verified_minor_is_in_range(self, tmp_path, adapters):
         """Plafond = dernière mineure vérifiée par le contrôle Docker (#210)."""
 
-        monkeypatch.setattr(cli_module, "from_env", _context_with_version("v1.10.0"))
+        adapters.open_datahub = _context_with_version("v1.10.0")
 
         result = self._export(tmp_path, "--strict-version")
 
         assert result.exit_code == 0, result.output
         assert "Serveur DataHub" not in result.output
 
-    def test_out_of_range_warns_and_exports(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(cli_module, "from_env", _context_with_version("v1.11.0"))
+    def test_out_of_range_warns_and_exports(self, tmp_path, adapters):
+        adapters.open_datahub = _context_with_version("v1.11.0")
 
         result = self._export(tmp_path)
 
@@ -122,20 +120,20 @@ class TestCli:
         assert "Serveur DataHub v1.11.0 hors de la plage supportée" in result.output
         assert (tmp_path / "out.ttl").is_file()
 
-    def test_unrecognized_warns_and_exports(self, tmp_path, monkeypatch):
+    def test_unrecognized_warns_and_exports(self, tmp_path, adapters):
         def unreachable():
             ctx = build_context()
             ctx.source.server_info = ServerInfo(version=None, unreachable=True)
             return ctx
 
-        monkeypatch.setattr(cli_module, "from_env", unreachable)
+        adapters.open_datahub = unreachable
 
         result = self._export(tmp_path)
 
         assert result.exit_code == 0, result.output
         assert "non reconnue (/config inaccessible)" in result.output
 
-    def test_strict_version_fails_before_any_selection(self, tmp_path, monkeypatch):
+    def test_strict_version_fails_before_any_selection(self, tmp_path, adapters):
         contexts = []
 
         def factory():
@@ -143,7 +141,7 @@ class TestCli:
             contexts.append(ctx)
             return ctx
 
-        monkeypatch.setattr(cli_module, "from_env", factory)
+        adapters.open_datahub = factory
 
         result = self._export(tmp_path, "--strict-version")
 
@@ -153,22 +151,16 @@ class TestCli:
         assert contexts[0].source.queries == []
         assert contexts[0].source.entities_requested == []
 
-    def test_strict_version_in_range_exports(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(cli_module, "from_env", build_context)
+    def test_strict_version_in_range_exports(self, tmp_path, adapters):
 
         result = self._export(tmp_path, "--strict-version")
 
         assert result.exit_code == 0, result.output
 
-    def test_push_hdh_strict_version_fails_before_any_push(self, tmp_path, monkeypatch):
+    def test_push_hdh_strict_version_fails_before_any_push(self, tmp_path, adapters):
         config = tmp_path / "config.yml"
         config.write_text("profiles: {}\n", encoding="utf-8")
-        monkeypatch.setattr(cli_module, "from_env", _context_with_version("v1.6.0.3"))
-        monkeypatch.setattr(HdhClient, "whoami", lambda self: {"role": "data-provider"})
-        created = []
-        monkeypatch.setattr(
-            HdhClient, "create_dataset", lambda self, turtle: created.append(turtle) or "x"
-        )
+        adapters.open_datahub = _context_with_version("v1.6.0.3")
 
         result = runner.invoke(
             cli_module.app,
@@ -192,4 +184,4 @@ class TestCli:
 
         assert result.exit_code == 1
         assert "v1.6.0.3 hors de la plage supportée" in result.output
-        assert created == []
+        assert adapters.hdh.created == []

@@ -12,10 +12,10 @@ from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
 from dh_healthdcat.config import S3Location
-from dh_healthdcat.emit.hdh_client import HdhClient
 from dh_healthdcat.emit.storage import state_storage
 from dh_healthdcat.hdh_catalog import HdhCatalogError
 from tests.fixtures.fake_datahub import BASE_URI, DATAPRODUCT_URN, build_context
+from tests.fixtures.fake_hdh import InMemoryHdhCatalog
 from tests.fixtures.fake_s3 import FakeS3, fake_s3
 
 OTHER_URN = "urn:li:dataProduct:autre"
@@ -40,7 +40,7 @@ def s3(monkeypatch, tmp_path):
 
 
 @pytest.fixture
-def hdh(monkeypatch):
+def hdh(adapters):
     """HDH qui accepte tout ; rend la liste des envois."""
 
     def context():
@@ -48,20 +48,18 @@ def hdh(monkeypatch):
         ctx.source.copy_data_product(OTHER_URN, title="Autre jeu")
         return ctx
 
+    class Catalog(InMemoryHdhCatalog):
+        def create_dataset(self, turtle):
+            sent.append("création")
+            return super().create_dataset(turtle)
+
+        def update_dataset(self, original_id, turtle):
+            sent.append(f"mise à jour de {original_id}")
+            return super().update_dataset(original_id, turtle)
+
     sent: list[str] = []
-
-    def create(self, turtle):
-        sent.append("création")
-        return f"hdh-{len(sent)}"
-
-    def update(self, original_id, turtle):
-        sent.append(f"mise à jour de {original_id}")
-        return original_id
-
-    monkeypatch.setattr(cli_module, "from_env", context)
-    monkeypatch.setattr(HdhClient, "whoami", lambda self: {"role": "data-provider"})
-    monkeypatch.setattr(HdhClient, "create_dataset", create)
-    monkeypatch.setattr(HdhClient, "update_dataset", update)
+    adapters.open_datahub = context
+    adapters.hdh = Catalog()
     return sent
 
 
@@ -134,25 +132,19 @@ def _turtles(s3: FakeS3) -> dict[str, bytes]:
     return {key: content for key, content in s3.objects.items() if key.endswith(".ttl")}
 
 
-def test_sent_turtles_are_kept_next_to_the_state(tmp_path, monkeypatch, s3, hdh):
-    sent = []
-    monkeypatch.setattr(
-        HdhClient, "create_dataset", lambda self, turtle: sent.append(turtle) or f"id-{len(sent)}"
-    )
-
+def test_sent_turtles_are_kept_next_to_the_state(tmp_path, adapters, s3, hdh):
     result = _push(tmp_path, s3)
+    sent = adapters.hdh.created
 
     assert result.exit_code == 0, result.output
     assert sorted(_turtles(s3).values()) == sorted(turtle.encode("utf-8") for turtle in sent)
     assert all(key.startswith("etats/catalogue/prod/") for key in s3.objects)
 
 
-def test_failed_push_leaves_no_turtle_on_s3(tmp_path, monkeypatch, s3, hdh):
-    def fail(self, original_id, turtle):
-        raise HdhCatalogError(500, "échec simulé")
-
+def test_failed_push_leaves_no_turtle_on_s3(tmp_path, adapters, s3, hdh):
     _push(tmp_path, s3)
-    monkeypatch.setattr(HdhClient, "update_dataset", fail)
+    failure = HdhCatalogError(500, "échec simulé")
+    adapters.hdh.fail("update_dataset", failure, failure)  # un par jeu
 
     result = _push(tmp_path, s3)
 
