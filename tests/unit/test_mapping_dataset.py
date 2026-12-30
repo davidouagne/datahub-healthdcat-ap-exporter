@@ -12,7 +12,7 @@ import pytest
 from rdflib import RDF, XSD, Graph, Literal, URIRef
 from rdflib.namespace import SKOS
 
-from dh_healthdcat.mapping import vocabularies as v
+from dh_healthdcat import vocabularies as v
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.namespaces import CSVW, DCAT, DCATAP, DCT, DPV, FOAF, HEALTHDCATAP
 from dh_healthdcat.model import (

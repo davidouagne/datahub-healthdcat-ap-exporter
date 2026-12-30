@@ -11,11 +11,12 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict
-from typing import TYPE_CHECKING, Any, NoReturn, cast
+from typing import Any, NoReturn, cast
 
 from dh_healthdcat.reader.graph import (
     DataHubSource,
     DataProductQuery,
+    DatasetProfile,
     PropertyDefinition,
     ReadContext,
     SemitypedEntity,
@@ -24,9 +25,6 @@ from dh_healthdcat.reader.graph import (
     aspect_to_json,
     profile_for_snapshot,
 )
-
-if TYPE_CHECKING:
-    from datahub.metadata.schema_classes import DatasetProfileClass
 
 # À augmenter quand la forme du fichier change, ou quand le reader lit un nouvel aspect
 # (`ASPECTS_READ`) ou un nouveau champ du profil (`profile_for_snapshot`) : un ancien
@@ -47,7 +45,7 @@ class SnapshotRecorder:
     def __init__(self, source: DataHubSource) -> None:
         self._source = source
         self._entities: dict[str, SemitypedEntity] = {}
-        self._profiles: dict[str, DatasetProfileClass | None] = {}
+        self._profiles: dict[str, DatasetProfile | None] = {}
         self._entity_failures: dict[str, str] = {}
         self._profile_failures: dict[str, str] = {}
         self._property_definitions: dict[str, PropertyDefinition] | None = None
@@ -62,7 +60,7 @@ class SnapshotRecorder:
         self._entities[urn] = entity
         return entity
 
-    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfileClass | None:
+    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfile | None:
         try:
             profile = self._source.get_dataset_profile(dataset_urn)
         except ValueError as exc:
@@ -169,7 +167,7 @@ class _SnapshotSource:
         self,
         *,
         entities: dict[str, SemitypedEntity],
-        profiles: dict[str, DatasetProfileClass | None],
+        profiles: dict[str, DatasetProfile | None],
         entity_failures: dict[str, str],
         profile_failures: dict[str, str],
         property_definitions: dict[str, PropertyDefinition],
@@ -188,7 +186,7 @@ class _SnapshotSource:
             raise _missing(urn)
         return self._entities[urn]
 
-    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfileClass | None:
+    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfile | None:
         _replay_failure(dataset_urn, self._profile_failures, self._profiles)
         if dataset_urn not in self._profiles:
             raise _missing(f"profil de {dataset_urn}")

@@ -20,7 +20,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import yaml
 
-from dh_healthdcat.reader.values import is_absolute_iri
+from dh_healthdcat.iri import is_absolute_iri
 
 DEFAULT_API_KEY_ENV = "HDH_API_KEY"
 CONFIG_FILENAME = ".dh-healthdcat.yml"

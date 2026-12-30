@@ -12,8 +12,8 @@ from rdflib.namespace import RDFS
 from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
+from dh_healthdcat import vocabularies as v
 from dh_healthdcat.emit.push_registry import PushRegistry
-from dh_healthdcat.mapping import vocabularies as v
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.namespaces import DCAT, DCT, FOAF, VCARD
 from dh_healthdcat.model import Severity

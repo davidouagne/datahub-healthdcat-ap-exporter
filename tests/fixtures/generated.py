@@ -12,8 +12,7 @@ from typing import Any
 
 from hypothesis import strategies as st
 
-from dh_healthdcat import sp_definitions
-from dh_healthdcat.mapping import vocabularies
+from dh_healthdcat import sp_definitions, vocabularies
 from dh_healthdcat.reader.graph import ReadContext
 from tests.fixtures.fake_datahub import ASSET_URN, DATAPRODUCT_URN, SAMPLE_URN, build_context
 

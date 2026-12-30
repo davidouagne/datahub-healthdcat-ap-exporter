@@ -14,7 +14,7 @@ from pathlib import Path
 
 from rdflib import Graph
 
-from dh_healthdcat.mapping import vocabularies as v
+from dh_healthdcat import vocabularies as v
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.model import (
     Agent,

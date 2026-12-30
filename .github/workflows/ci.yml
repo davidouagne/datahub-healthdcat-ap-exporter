@@ -151,10 +151,10 @@ jobs:
         run: |
           .venv-wheel/bin/python -c "
           from rdflib import Graph
-          from dh_healthdcat.mapping.vocabularies import ACCESS_RIGHTS
+          from dh_healthdcat.vocabularies import ACCESS_RIGHTS
           from dh_healthdcat.validate.shacl import validate_graph
 
-          # Échoue si mapping/vocab/AccessRights.yml n'a pas été empaqueté.
+          # Échoue si vocab/AccessRights.yml n'a pas été empaqueté.
           assert ACCESS_RIGHTS.resolve('PUBLIC').startswith('http://publications.europa.eu/')
 
           # Échoue si validate/release8/rules n'a pas été empaqueté : sans règle,

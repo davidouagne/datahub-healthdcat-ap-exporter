@@ -1,7 +1,7 @@
 # Définitions canoniques des structured properties lues par l'exporteur
 # (ADR-0005 §3). Noms locaux, sans préfixe : `dh-healthdcat properties`
 # ajoute celui de `sp.py` et génère les valeurs autorisées à partir du
-# vocabulaire nommé (`mapping/vocab/<vocabulary>.yml`), sauf s'il admet aussi
+# vocabulaire nommé (`vocab/<vocabulary>.yml`), sauf s'il admet aussi
 # des URI (`accepted_uris`, `accepts_any_uri`). Le reader traduit les codes avec ce même vocabulaire.
 # `rdf_property` est la propriété qui porte directement la valeur, citée dans les
 # avertissements ; elle n'est pas écrite dans le fichier destiné à DataHub.

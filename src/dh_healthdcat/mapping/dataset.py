@@ -34,8 +34,8 @@ from dh_healthdcat.mapping.namespaces import (
 )
 from dh_healthdcat.mapping.nodes import node_uri
 from dh_healthdcat.mapping.requirements import MappingReport
-from dh_healthdcat.mapping.vocabularies import ACCESS_RIGHTS
 from dh_healthdcat.model import HealthDataset, ValidationIssue
+from dh_healthdcat.vocabularies import ACCESS_RIGHTS
 
 
 @dataclass(frozen=True, slots=True)

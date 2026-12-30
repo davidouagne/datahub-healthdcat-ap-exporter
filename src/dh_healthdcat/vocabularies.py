@@ -88,7 +88,7 @@ class Vocabulary:
 
 
 def load(name: str) -> Vocabulary:
-    """Vocabulaire `mapping/vocab/<name>.yml` (mémoïsé)."""
+    """Vocabulaire `vocab/<name>.yml` (mémoïsé)."""
 
     return _load(name)
 
@@ -99,7 +99,7 @@ def _load(name: str) -> Vocabulary:
     if not path.exists():
         raise FileNotFoundError(
             f"Vocabulaire '{name}' introuvable ({path}). "
-            "Vérifier mapping/vocab/README.md pour la liste vendue."
+            "Vérifier vocab/README.md pour la liste vendue."
         )
     with path.open(encoding="utf-8") as fh:
         data = yaml.safe_load(fh)

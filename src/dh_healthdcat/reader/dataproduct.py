@@ -14,8 +14,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from dh_healthdcat import sp
-from dh_healthdcat.mapping import vocabularies as v
-from dh_healthdcat.mapping.vocabularies import UnknownVocabularyValueError
+from dh_healthdcat import vocabularies as v
 from dh_healthdcat.model import Distribution, HealthDataset, IssueReport, PeriodOfTime, Severity
 from dh_healthdcat.reader import agents as agents_reader
 from dh_healthdcat.reader import dataset as dataset_reader
@@ -30,6 +29,7 @@ from dh_healthdcat.reader.graph import (
 )
 from dh_healthdcat.reader.props import SpReader
 from dh_healthdcat.reader.values import absolute_iri_or_warn, text_or_none
+from dh_healthdcat.vocabularies import UnknownVocabularyValueError
 
 
 def _stable_iri(base_uri: str, dataproduct_urn: str) -> str:
