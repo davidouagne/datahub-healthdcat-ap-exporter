@@ -15,7 +15,7 @@ from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
 from dh_healthdcat.emit.hdh_client import HdhAuthError, HdhClient, HdhClientError
-from dh_healthdcat.emit.state import PushState
+from dh_healthdcat.emit.push_registry import PushRegistry
 from dh_healthdcat.mapping.namespaces import DCAT, DCT
 from dh_healthdcat.reader.graph import ReadContext
 from dh_healthdcat.validate.shacl import validate_graph
@@ -425,10 +425,15 @@ def test_push_hdh_dry_run_never_calls_create_dataset(tmp_path, monkeypatch):
     assert "[dry-run]" in result.output
 
 
+def _known_dataset(state_path, hdh_id: str) -> None:
+    registry = PushRegistry.open(state_path, instance="https://hdh.test")
+    registry.send(DATAPRODUCT_URN, "ancien", lambda known: hdh_id)
+
+
 def test_push_hdh_updates_a_known_dataproduct(tmp_path, monkeypatch):
     config = _write_config(tmp_path)
     state_path = tmp_path / "state.json"
-    PushState.open(state_path, instance="https://hdh.test").record(DATAPRODUCT_URN, "existing-id")
+    _known_dataset(state_path, "existing-id")
     monkeypatch.setattr(cli_module, "from_env", build_context)
     monkeypatch.setattr(HdhClient, "whoami", lambda self: {"role": "data-provider"})
     monkeypatch.setattr(HdhClient, "update_dataset", lambda self, original_id, turtle: original_id)
@@ -675,8 +680,8 @@ def test_push_hdh_shows_the_id_that_could_not_be_recorded(tmp_path, monkeypatch)
     start, end = result.output.index("{\n"), result.output.rindex("}") + 1
     repaired = tmp_path / "repare.json"
     repaired.write_text(result.output[start:end], encoding="utf-8")
-    state = PushState.open(repaired, instance="https://hdh.test")
-    assert state.hdh_id_for(DATAPRODUCT_URN) == "hdh-new-1"
+    registry = PushRegistry.open(repaired, instance="https://hdh.test")
+    assert registry.hdh_id_for(DATAPRODUCT_URN) == "hdh-new-1"
     assert "fichier verrouillé" in result.output
     assert "double" in result.output
     assert "1 jeu(x) suivant(s) non traité(s)" in result.output
@@ -684,7 +689,7 @@ def test_push_hdh_shows_the_id_that_could_not_be_recorded(tmp_path, monkeypatch)
 
 def test_push_hdh_does_not_mention_duplicates_after_an_update(tmp_path, monkeypatch):
     state_path = tmp_path / "state.json"
-    PushState.open(state_path, instance="https://hdh.test").record(DATAPRODUCT_URN, "id-connu")
+    _known_dataset(state_path, "id-connu")
     _lock_state(monkeypatch)
 
     result, created = _push_two(tmp_path, monkeypatch, state_path)
@@ -708,3 +713,18 @@ def test_push_hdh_refuses_an_unusable_state_before_sending(tmp_path, monkeypatch
     assert created == []
     assert str(state_path) in result.output
     assert state_path.read_text(encoding="utf-8") == "{tronqué"
+
+
+def test_push_hdh_does_not_advise_repairing_a_state_it_cannot_read(tmp_path, monkeypatch):
+    """#359 : le fichier n'est pas en cause, comme pour un S3 inaccessible."""
+
+    (tmp_path / "state.json").mkdir()
+
+    result, created = _push_two(tmp_path, monkeypatch, tmp_path / "state.json")
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert created == []
+    assert "Aucun jeu envoyé" in result.output
+    assert "inaccessible" in result.output
+    assert "Corrigez ce fichier" not in result.output

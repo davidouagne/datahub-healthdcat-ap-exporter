@@ -13,7 +13,7 @@ from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
 from dh_healthdcat.emit.hdh_client import HdhClient
-from dh_healthdcat.emit.state import PushState
+from dh_healthdcat.emit.push_registry import PushRegistry
 from dh_healthdcat.mapping import vocabularies as v
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.namespaces import DCAT, DCT, FOAF, VCARD
@@ -353,14 +353,14 @@ def test_no_strict_never_forces_an_unwritable_dataset(tmp_path, monkeypatch, opt
 @pytest.mark.parametrize(("build", "faulty_urn"), BATCHES)
 def test_push_continues_after_the_faulty_dataset(tmp_path, build, faulty_urn, dry_run):
     target = InMemoryHdhCatalog()
-    state = PushState.open(tmp_path / "state.json", instance="https://hdh.test")
+    registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
 
     outcomes = list(
         push(
             build(),
             [faulty_urn, DATAPRODUCT_URN],
             target=target,
-            state=state,
+            registry=registry,
             base_uri=BASE_URI,
             dry_run=dry_run,
         )

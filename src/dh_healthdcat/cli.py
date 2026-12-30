@@ -20,7 +20,7 @@ from rdflib import Graph
 
 from dh_healthdcat import pipeline
 from dh_healthdcat.emit.files import ExportFormat, FileReport, write_export
-from dh_healthdcat.emit.storage import LocalFile
+from dh_healthdcat.emit.storage import LocalFile, StorageError
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
 from dh_healthdcat.reader import snapshot
 from dh_healthdcat.reader.graph import ReadContext, from_env
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from dh_healthdcat import verification
     from dh_healthdcat.config import Config, Resolved, S3Location
     from dh_healthdcat.emit.hdh_comparison import Difference
-    from dh_healthdcat.emit.state import PushState
+    from dh_healthdcat.emit.push_registry import PushRegistry
 
 app = typer.Typer(add_completion=False, help="Exporteur DataHub -> HealthDCAT-AP")
 
@@ -294,7 +294,7 @@ def _save_snapshot(ctx: ReadContext, selected: list[str], path: Path) -> bool:
 
     try:
         LocalFile(path).write(snapshot.dump(ctx, selected))
-    except (OSError, SnapshotError) as exc:
+    except (StorageError, SnapshotError) as exc:
         typer.secho(f"Instantané {path} non écrit : {exc}.", fg=typer.colors.RED, err=True)
         return False
     typer.echo(f"Instantané écrit : {path} (peut contenir des noms et des emails de contact)")
@@ -511,26 +511,24 @@ def _resolve_state_location_or_exit(
         raise typer.Exit(code=2) from exc
 
 
-def _open_state_or_exit(
+def _open_registry_or_exit(
     location: Path | S3Location, *, instance: str, sending: bool = True
-) -> PushState:
+) -> PushRegistry:
     """`sending` : la commande envoie des jeux, qu'un état perdu ferait créer en double."""
 
     import os
 
-    from dh_healthdcat.emit import state as state_module
+    from dh_healthdcat.emit import push_registry
     from dh_healthdcat.emit.storage import state_storage
 
     try:
-        return state_module.PushState.open(
-            state_storage(location, env=os.environ),
-            instance=instance,
-            on_warning=lambda m: typer.secho(m, fg=typer.colors.YELLOW, err=True),
+        return push_registry.PushRegistry.open(
+            state_storage(location, env=os.environ), instance=instance
         )
-    except state_module.PushStateError as exc:
+    except push_registry.PushRegistryError as exc:
         if not sending:
             message = f"Aucun jeu vérifié : {exc}."
-        elif isinstance(exc, state_module.PushStateAccessError):
+        elif isinstance(exc, push_registry.StateAccessError):
             message = (
                 f"Aucun jeu envoyé : {exc}. Sans cet état, les jeux déjà envoyés seraient "
                 "créés en double."
@@ -728,11 +726,16 @@ def push_hdh(
         ctx, urn=urn, domain=domain, tag=tag, tag_mode=tag_mode, exclude_tag=exclude_tag
     )
 
-    state = _open_state_or_exit(state_location, instance=resolved.url)
+    registry = _open_registry_or_exit(state_location, instance=resolved.url)
     any_failure = False
 
     for outcome in pipeline.push(
-        ctx, selected, target=client, state=state, base_uri=resolved_base_uri, dry_run=dry_run
+        ctx,
+        selected,
+        target=client,
+        registry=registry,
+        base_uri=resolved_base_uri,
+        dry_run=dry_run,
     ):
         any_failure |= not _echo_push_outcome(outcome, instance=resolved.url)
 
@@ -824,11 +827,11 @@ def verify_hdh(
     location = _resolve_state_location_or_exit(
         cli_state_file=state_file, cli_profile=profile, cli_config=config
     )
-    state = _open_state_or_exit(location, instance=resolved.url, sending=False)
-    if not state.known_ids():
+    registry = _open_registry_or_exit(location, instance=resolved.url, sending=False)
+    if not registry.known_ids():
         # Pas un succès : l'URL ou l'emplacement de l'état est sans doute faux.
         typer.secho(
-            f"Aucun jeu à vérifier : l'état de poussée {state.storage} n'en a aucun pour "
+            f"Aucun jeu à vérifier : l'état de poussée {registry.location} n'en a aucun pour "
             f"{resolved.url}.",
             fg=typer.colors.YELLOW,
             err=True,
@@ -836,7 +839,7 @@ def verify_hdh(
         raise typer.Exit(code=1)
 
     client = HdhClient(base_url=resolved.url, api_key=os.environ.get(resolved.api_key_env, ""))
-    results = [_echo_verification(outcome) for outcome in verification.verify(state, client)]
+    results = [_echo_verification(outcome) for outcome in verification.verify(registry, client)]
     if not all(results):
         raise typer.Exit(code=1)
 

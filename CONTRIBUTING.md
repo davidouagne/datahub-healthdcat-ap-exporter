@@ -61,9 +61,9 @@ reader/  →  mapping/  →  validate/  →  emit/
   la Release 8 (`validate/release8/`, généré par `scripts/build_embedded_rules.py`).
 - **`emit/`** — sérialise le graphe vers un fichier (Turtle, JSON-LD,
   N-Triples), pousse vers `/ingest/datasets` du HDH (`hdh_client.py`), et
-  porte l'état de poussée durable (`state.py::PushState`), cloisonné par
-  instance, en local ou sur S3 (`storage.py`), et le Turtle de chaque jeu envoyé, gardé à
-  côté (`sent_turtle.py`). `hdh_comparison.py` compare ce Turtle à celui que rend le HDH ;
+  porte le registre des envois (`push_registry.py::PushRegistry`) : l'état de poussée et le
+  Turtle de chaque jeu envoyé, par instance, en local ou sur S3 (`storage.py`). Lui seul
+  connaît l'ordre de ces écritures. `hdh_comparison.py` compare ce Turtle à celui que rend le HDH ;
   les changements déjà recensés sont dans `hdh_known_changes.yml`, lu par `hdh_known_changes.py`, et un test vérifie que chacun
   apparaît dans une relecture réelle (`tests/fixtures/hdh_relectures/`).
 - **`verification.py`** — `verify-hdh` : relit chaque jeu de l'état de poussée, sans DataHub, et
