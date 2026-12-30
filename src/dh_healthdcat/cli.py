@@ -17,12 +17,13 @@ from typing import TYPE_CHECKING, cast
 import typer
 from rdflib import Graph
 
-from dh_healthdcat import pipeline
+from dh_healthdcat import assembly, pipeline
 from dh_healthdcat.emit.files import ExportFormat, FileReport, write_export
 from dh_healthdcat.emit.storage import LocalFile, StorageError
+from dh_healthdcat.hdh_catalog import HdhAuthError, HdhCatalogError
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
 from dh_healthdcat.reader import snapshot
-from dh_healthdcat.reader.graph import ReadContext, from_env
+from dh_healthdcat.reader.graph import ReadContext
 from dh_healthdcat.reader.snapshot import SnapshotError, SnapshotRecorder
 from dh_healthdcat.selection import TagMode, select_data_product_urns
 from dh_healthdcat.validate.shacl import ShaclResult, validate_graph
@@ -409,7 +410,7 @@ def export_file(
     if from_snapshot is not None:
         ctx, selected = _load_snapshot_or_exit(from_snapshot)
     else:
-        ctx = from_env()
+        ctx = assembly.open_datahub()
         if save_snapshot is not None:
             recorder = SnapshotRecorder(ctx.source)
             ctx = ReadContext(source=recorder)  # avant toute lecture
@@ -713,9 +714,6 @@ def push_hdh(
 
     import os
 
-    from dh_healthdcat.emit.hdh_client import HdhClient
-    from dh_healthdcat.hdh_catalog import HdhAuthError, HdhCatalogError
-
     resolved = _resolve_target_or_exit(
         cli_url=hdh_url, cli_profile=profile, cli_config=config, cli_api_key_env=api_key_env
     )
@@ -735,9 +733,9 @@ def push_hdh(
         )
         raise typer.Exit(code=1)
 
-    client = HdhClient(base_url=resolved.url, api_key=resolved_key)
+    hdh = assembly.open_hdh(resolved.url, resolved_key)
     try:
-        who = client.whoami()
+        who = hdh.whoami()
     except HdhCatalogError as exc:
         reason = (
             "Clé API invalide ou rôle data-provider manquant"
@@ -749,7 +747,7 @@ def push_hdh(
     profile_label = f" (profil {resolved.profile_name})" if resolved.profile_name else ""
     typer.echo(f"Connecté à {resolved.url}{profile_label} ({who}).")
 
-    ctx = from_env()
+    ctx = assembly.open_datahub()
     _check_server_version_or_exit(ctx, strict_version=strict_version)
     _check_sp_prefix_or_exit(ctx)
     selected = _select_or_exit(
@@ -762,7 +760,7 @@ def push_hdh(
     for outcome in pipeline.push(
         ctx,
         selected,
-        target=client,
+        target=hdh,
         registry=registry,
         base_uri=resolved_base_uri,
         dry_run=dry_run,
@@ -849,7 +847,6 @@ def verify_hdh(
     import os
 
     from dh_healthdcat import verification
-    from dh_healthdcat.emit.hdh_client import HdhClient
 
     resolved = _resolve_target_or_exit(
         cli_url=hdh_url, cli_profile=profile, cli_config=config, cli_api_key_env=None
@@ -868,8 +865,8 @@ def verify_hdh(
         )
         raise typer.Exit(code=1)
 
-    client = HdhClient(base_url=resolved.url, api_key=os.environ.get(resolved.api_key_env, ""))
-    results = [_echo_verification(outcome) for outcome in verification.verify(registry, client)]
+    hdh = assembly.open_hdh(resolved.url, os.environ.get(resolved.api_key_env, ""))
+    results = [_echo_verification(outcome) for outcome in verification.verify(registry, hdh)]
     if not all(results):
         raise typer.Exit(code=1)
 

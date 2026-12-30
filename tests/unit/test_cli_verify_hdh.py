@@ -9,6 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
+from dh_healthdcat import assembly
 from dh_healthdcat.emit.push_registry import PushRegistry
 
 READBACKS = Path(__file__).parents[1] / "fixtures" / "hdh_relectures"
@@ -63,7 +64,7 @@ def hdh(monkeypatch):
     monkeypatch.setattr(httpx, "get", get)
     for method in ("post", "put", "delete"):
         monkeypatch.setattr(httpx, method, forbidden)
-    monkeypatch.setattr(cli_module, "from_env", forbidden)
+    monkeypatch.setattr(assembly, "open_datahub", forbidden)
     monkeypatch.setattr(PushRegistry, "send", forbidden)
     answers["calls"] = calls
     return answers

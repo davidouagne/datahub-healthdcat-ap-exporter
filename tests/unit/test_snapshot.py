@@ -29,25 +29,25 @@ runner = CliRunner()
 
 
 @pytest.fixture
-def ctx(monkeypatch):
+def ctx(adapters):
     """Le DataHub que lit `export-file`."""
 
     context = build_context()
     if not hasattr(dh, "DataProductsClass"):  # aspect que le client 1.7.0 écarte
         for urn in (ASSET_URN, SAMPLE_URN):
             context.source.asset(urn).remove_memberships()
-    monkeypatch.setattr(cli_module, "from_env", lambda: context)
+    adapters.open_datahub = lambda: context
     return context
 
 
 @pytest.fixture
-def no_datahub(monkeypatch):
+def no_datahub(adapters):
     """À appeler avant un rejeu : toute connexion à DataHub échoue."""
 
     def forbidden():
         raise AssertionError("connexion à DataHub pendant un rejeu")
 
-    return lambda: monkeypatch.setattr(cli_module, "from_env", forbidden)
+    return lambda: setattr(adapters, "open_datahub", forbidden)
 
 
 def _export(output, *options, base_uri: str = BASE_URI):

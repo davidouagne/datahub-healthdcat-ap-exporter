@@ -81,10 +81,10 @@ def test_removed_asset_outside_the_output_ports_is_not_an_issue():
     assert [i for i in outcome.issues if i.dataset_urn == OTHER_ASSET_URN] == []
 
 
-def test_removed_data_product_named_by_urn_is_ignored_with_exit_code_1(tmp_path, monkeypatch):
+def test_removed_data_product_named_by_urn_is_ignored_with_exit_code_1(tmp_path, adapters):
     ctx = build_context()
     ctx.source.data_product().set_removed(True)
-    monkeypatch.setattr(cli_module, "from_env", lambda: ctx)
+    adapters.open_datahub = lambda: ctx
     output = tmp_path / "out.ttl"
 
     result = CliRunner().invoke(

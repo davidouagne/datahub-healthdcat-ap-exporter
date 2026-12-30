@@ -95,8 +95,9 @@ extend-immutable-calls = ["typer.Argument", "typer.Option"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
-# Le double de DataHub aussi : il doit respecter `DataHubSource` (#360).
-files = ["src/dh_healthdcat", "tests/fixtures/fake_datahub.py"]
+# Les doubles de DataHub et du HDH aussi : ils doivent respecter `DataHubSource` (#360) et
+# `HdhCatalog` (#361).
+files = ["src/dh_healthdcat", "tests/fixtures/fake_datahub.py", "tests/fixtures/fake_hdh.py"]
 
 [[tool.mypy.overrides]]
 # Doubles de test typés « au mieux » : filet sans exiger l'annotation de chaque test_*.

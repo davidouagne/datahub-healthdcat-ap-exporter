@@ -25,7 +25,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import Any, Protocol
+from typing import Any
 from urllib.parse import quote
 
 import httpx
@@ -72,16 +72,6 @@ class HdhTransportError(HdhCatalogError):
 
     def __str__(self) -> str:
         return f"échec de la communication avec le HDH : {self.detail}"
-
-
-class HdhTarget(Protocol):
-    """Le seam que `pipeline.push()` traverse : créer ou mettre à jour un
-    jeu. Satisfait structurellement par `HdhClient` (production) et par
-    `tests/fixtures/fake_hdh.py::InMemoryHdhCatalog` (tests, hors ligne)."""
-
-    def create_dataset(self, turtle: str) -> str: ...
-
-    def update_dataset(self, original_id: str, turtle: str) -> str: ...
 
 
 @dataclass(frozen=True, slots=True)

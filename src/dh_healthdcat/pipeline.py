@@ -38,14 +38,13 @@ from functools import partial
 
 from rdflib import Graph, Literal, URIRef
 
-from dh_healthdcat.emit.hdh_client import HdhTarget
 from dh_healthdcat.emit.push_registry import (
     PushRegistry,
     PushRegistryError,
     RetryableCreationError,
     StateWriteError,
 )
-from dh_healthdcat.hdh_catalog import HdhCatalogError
+from dh_healthdcat.hdh_catalog import HdhCatalog, HdhCatalogError
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.output_contract import check_output
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
@@ -322,7 +321,7 @@ def push(
     ctx: ReadContext,
     urns: Iterable[str],
     *,
-    target: HdhTarget,
+    target: HdhCatalog,
     registry: PushRegistry,
     base_uri: str,
     dry_run: bool = False,
@@ -405,7 +404,7 @@ def push(
         )
 
 
-def _deliver(target: HdhTarget, turtle: str, known_id: str | None) -> str:
+def _deliver(target: HdhCatalog, turtle: str, known_id: str | None) -> str:
     if known_id:
         return target.update_dataset(known_id, turtle)
     try:

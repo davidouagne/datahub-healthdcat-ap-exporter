@@ -15,6 +15,7 @@ import pytest
 
 from dh_healthdcat.emit.hdh_client import HdhClient
 from dh_healthdcat.emit.push_registry import PushRegistry
+from dh_healthdcat.hdh_catalog import HdhCatalogError
 from dh_healthdcat.pipeline import (
     Planned,
     PushAction,
@@ -170,7 +171,8 @@ def test_a_failed_push_does_not_prevent_the_next_dataproduct(tmp_path):
     doit tout de même passer."""
 
     ctx = build_context()
-    target = InMemoryHdhCatalog(fail_next_creates=1)
+    target = InMemoryHdhCatalog()
+    target.fail("create_dataset", HdhCatalogError(500, "échec simulé"))
     registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
 
     outcomes = list(

@@ -1,39 +1,65 @@
-"""Double minimal du catalogue HDH : implémente `HdhTarget`
-(emit/hdh_client.py) en mémoire, sans réseau — l'adapter que
-`pipeline.push()` traverse dans les tests, aux côtés de `HdhClient` (réseau,
-production). Sert de fixture partagée à tests/unit/test_push.py.
-
-`created`/`updated` enregistrent chaque appel pour affirmer qu'aucune écriture
-n'a lieu pour un jeu invalide ou en `--dry-run`. `fail_next_creates`/
-`fail_next_updates` font échouer les N prochains appels correspondants avec
-`HdhCatalogError`, pour tester qu'un échec réseau isolé sur un jeu n'empêche
-pas les jeux suivants d'être poussés (story 13)."""
+"""Double en mémoire du Catalogue HDH (`HdhCatalog`), sans réseau. Il ne vérifie pas ce qu'il
+reçoit et n'imite pas les changements du HDH : la relecture rend le Turtle reçu, et la mise à
+jour d'un id inconnu est acceptée."""
 
 from __future__ import annotations
 
-import uuid
+from collections import defaultdict
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any, Literal
 
 from dh_healthdcat.hdh_catalog import HdhCatalogError
+
+Operation = Literal["whoami", "create_dataset", "update_dataset", "read_turtle"]
 
 
 @dataclass
 class InMemoryHdhCatalog:
-    created: list[str] = field(default_factory=list)  # turtle bodies POSTés
-    updated: list[tuple[str, str]] = field(default_factory=list)  # (original_id, turtle)
-    fail_next_creates: int = 0
-    fail_next_updates: int = 0
+    """`created` et `updated` notent chaque envoi accepté, pour affirmer qu'aucune écriture
+    n'a lieu pour un jeu invalide ou en `--dry-run`."""
+
+    created: list[str] = field(default_factory=list)  # Turtle
+    updated: list[tuple[str, str]] = field(default_factory=list)  # (id, Turtle)
+    id_prefix: str = "hdh-"  # suivi du rang de la création
+    _kept: dict[str, str] = field(default_factory=dict)  # id → Turtle
+    _failures: defaultdict[Operation, list[Exception]] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+
+    def fail(self, operation: Operation, *errors: Exception) -> None:
+        """Les prochains appels d'`operation` lèvent ces erreurs, une par appel."""
+
+        self._failures[operation].extend(errors)
+
+    def _raise_next_failure(self, operation: Operation) -> None:
+        if self._failures[operation]:
+            raise self._failures[operation].pop(0)
+
+    def whoami(self) -> dict[str, Any]:
+        self._raise_next_failure("whoami")
+        return {"role": "data-provider"}
 
     def create_dataset(self, turtle: str) -> str:
-        if self.fail_next_creates > 0:
-            self.fail_next_creates -= 1
-            raise HdhCatalogError(500, "échec simulé (create)")
+        self._raise_next_failure("create_dataset")
         self.created.append(turtle)
-        return f"hdh-{uuid.uuid4()}"
+        hdh_id = f"{self.id_prefix}{len(self.created)}"
+        self._kept[hdh_id] = turtle
+        return hdh_id
 
     def update_dataset(self, original_id: str, turtle: str) -> str:
-        if self.fail_next_updates > 0:
-            self.fail_next_updates -= 1
-            raise HdhCatalogError(500, "échec simulé (update)")
+        self._raise_next_failure("update_dataset")
         self.updated.append((original_id, turtle))
+        self._kept[original_id] = turtle
         return original_id
+
+    def read_turtle(self, dataset_id: str) -> str:
+        self._raise_next_failure("read_turtle")
+        if dataset_id not in self._kept:
+            raise HdhCatalogError(404, f"jeu {dataset_id} inconnu")
+        return self._kept[dataset_id]
+
+
+if TYPE_CHECKING:
+    from dh_healthdcat.hdh_catalog import HdhCatalog
+
+    _conforms: HdhCatalog = InMemoryHdhCatalog()

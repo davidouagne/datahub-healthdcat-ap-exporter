@@ -72,7 +72,7 @@ class TestCli:
             ["export-file", "--base-uri", BASE_URI, "--output", output, "--urn", DATAPRODUCT_URN],
         )
 
-    def test_legacy_only_instance_stops_before_any_selection(self, tmp_path, monkeypatch):
+    def test_legacy_only_instance_stops_before_any_selection(self, tmp_path, adapters):
         contexts = []
 
         def factory():
@@ -80,7 +80,7 @@ class TestCli:
             contexts.append(ctx)
             return ctx
 
-        monkeypatch.setattr(cli_module, "from_env", factory)
+        adapters.open_datahub = factory
 
         result = self._export(tmp_path)
 
@@ -89,13 +89,9 @@ class TestCli:
         assert not (tmp_path / "out.ttl").exists()
         assert contexts[0].source.entities_requested == []
 
-    def test_instance_with_both_prefixes_exports(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(
-            cli_module,
-            "from_env",
-            _context_with_definitions(
-                sp.qualified("healthTheme"), sp.LEGACY_PREFIX + "healthTheme"
-            ),
+    def test_instance_with_both_prefixes_exports(self, tmp_path, adapters):
+        adapters.open_datahub = _context_with_definitions(
+            sp.qualified("healthTheme"), sp.LEGACY_PREFIX + "healthTheme"
         )
 
         result = self._export(tmp_path)
