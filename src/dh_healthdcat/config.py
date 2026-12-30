@@ -45,10 +45,6 @@ class ConfigError(Exception):
     avant tout appel réseau."""
 
 
-class MissingApiKeyError(ConfigError):
-    """Aucune clé API pour une commande qui en a besoin."""
-
-
 @dataclass(frozen=True, slots=True)
 class S3Location:
     """Dossier `s3://bucket/prefix`, sur AWS ou à l'adresse `endpoint_url`."""
@@ -410,7 +406,7 @@ def resolve_push(
     api_key_env = _api_key_env(profile, cli_api_key_env)
     api_key = cli_api_key or env.get(api_key_env)
     if not api_key:
-        raise MissingApiKeyError(f"Aucune clé API : passez --api-key ou définissez ${api_key_env}.")
+        raise ConfigError(f"Aucune clé API : passez --api-key ou définissez ${api_key_env}.")
     return PushSettings(
         url=url,
         api_key=api_key,

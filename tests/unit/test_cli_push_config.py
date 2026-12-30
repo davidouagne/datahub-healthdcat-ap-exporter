@@ -58,7 +58,7 @@ def test_missing_config_path_exits_2(tmp_path):
     assert result.exit_code == 2
 
 
-def test_missing_api_key_exits_1(tmp_path):
+def test_missing_api_key_exits_2_before_any_network_call(tmp_path, adapters):
     config = _write_config(tmp_path, "profiles: {}\n")
 
     result = runner.invoke(
@@ -74,7 +74,9 @@ def test_missing_api_key_exits_1(tmp_path):
         ],
     )
 
-    assert result.exit_code == 1
+    assert result.exit_code == 2
+    assert "Aucune clé API : passez --api-key ou définissez $HDH_API_KEY." in result.output
+    assert adapters.hdh_opened == []
 
 
 def test_literal_api_key_in_config_is_rejected_before_any_network_call(tmp_path):
