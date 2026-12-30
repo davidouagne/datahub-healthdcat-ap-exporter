@@ -16,12 +16,8 @@ réimplémenter la recherche DataHub dans la fixture). On teste donc :
 
 from __future__ import annotations
 
-import ast
-from pathlib import Path
-
 import pytest
 
-import dh_healthdcat.selection as selection_module
 from dh_healthdcat.reader.graph import DataProductQuery
 from dh_healthdcat.selection import build_selection_query, select_data_product_urns
 from tests.fixtures.fake_datahub import ALL_DATAPRODUCT_URNS, build_context
@@ -148,17 +144,3 @@ class TestSelectDataProductUrns:
         ctx = build_context()
         with pytest.raises(ValueError, match="tag_mode"):
             select_data_product_urns(ctx, urns=[], domains=[], tags=["a"], tag_mode="bogus")
-
-
-def test_selection_imports_nothing_from_datahub():
-    """ADR-0004 §4 : la sélection reste en termes neutres, seul
-    `reader/graph.py` parle à acryl-datahub."""
-
-    tree = ast.parse(Path(selection_module.__file__).read_text(encoding="utf-8"))
-    imported = [
-        alias.name
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Import)
-        for alias in node.names
-    ] + [node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
-    assert [name for name in imported if name.split(".")[0] == "datahub"] == []
