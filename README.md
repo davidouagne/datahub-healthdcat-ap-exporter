@@ -284,7 +284,7 @@ dh-healthdcat push-hdh --profile preprod --dry-run
 dh-healthdcat push-hdh --profile prod
 ```
 
-Un nom de profil inconnu est toujours une erreur qui liste les profils déclarés (code de sortie 2) — jamais un repli silencieux sur un défaut, pour qu'une faute de frappe ne puisse jamais viser la production. Le fichier lui-même rejette toute clé `api_key:` en clair : un profil ne déclare qu'un *nom* de variable d'environnement (`api_key_env`).
+Un nom de profil inconnu est toujours une erreur qui liste les profils déclarés (code de sortie 2), même si `--base-uri` ou `--hdh-url` est donnée et même si le nom vient de `$HDH_PROFILE` — jamais un repli silencieux sur un défaut, pour qu'une faute de frappe ne puisse jamais viser la production. Le fichier lui-même rejette toute clé `api_key:` en clair : un profil ne déclare qu'un *nom* de variable d'environnement (`api_key_env`).
 
 Résolution par champ, chacun indépendamment, du plus prioritaire au moins prioritaire :
 
