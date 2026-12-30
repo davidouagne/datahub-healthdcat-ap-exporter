@@ -165,8 +165,8 @@ def altered_context(filled: Filled, changes: dict[str, Any], *, complete: bool) 
     """`context`, avec ces champs natifs modifiés ou absents."""
 
     ctx = context(filled, complete=complete)
-    graph = ctx.source
-    data_product, asset = graph.data_product(), graph.asset()
+    source = ctx.source
+    data_product, asset = source.data_product(), source.asset()
     apply: dict[str, Callable[[Any], object]] = {
         "title": data_product.set_title,
         "description": data_product.set_description,
@@ -174,13 +174,13 @@ def altered_context(filled: Filled, changes: dict[str, Any], *, complete: bool) 
         "tags": lambda v: data_product.set_tags(*v),
         "parent": data_product.set_parent,
         "output_port": data_product.set_output_ports,
-        "removed": lambda urn: graph.asset(urn).set_removed(True),
+        "removed": lambda urn: source.asset(urn).set_removed(True),
         "asset_title": asset.set_title,
         "asset_descriptions": lambda v: asset.set_descriptions(ingested=v[0], edited=v[1]),
         "columns": asset.set_columns,
         "created": asset.set_created,
         "last_modified": asset.set_last_modified,
-        "size": graph.set_size,
+        "size": source.set_size,
         "edited_columns": asset.set_edited_columns,
         "extra_assets": lambda urns: [data_product.add_asset(urn) for urn in urns],
         "duplicated_column": asset.add_column,
@@ -191,7 +191,7 @@ def altered_context(filled: Filled, changes: dict[str, Any], *, complete: bool) 
         if name != "missing_aspects":
             apply[name](value)
     for urn, position in changes.get("missing_aspects", ()):  # en dernier : les autres écrivent
-        entity = graph.asset(urn)
+        entity = source.asset(urn)
         if names := entity.aspect_names:
             entity.remove_aspect(names[position % len(names)])
     return ctx

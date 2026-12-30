@@ -19,15 +19,22 @@ Pas de réseau, pas d'instance DataHub : conforme à P0-1/G3 (le mapping doit
 from __future__ import annotations
 
 import copy
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from importlib.metadata import version
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 from datahub.metadata import schema_classes as dh
 
 from dh_healthdcat import sp, sp_definitions
-from dh_healthdcat.reader.graph import PropertyDefinition, ReadContext
+from dh_healthdcat.reader.graph import (
+    DataProductQuery,
+    PropertyDefinition,
+    ReadContext,
+    SemitypedEntity,
+    ServerInfo,
+    aspects_to_read,
+)
 
 DATAPRODUCT_URN = "urn:li:dataProduct:b78435bfad26dab4c11e6e41c2a72b53"
 # URI de base de l'adoptant fictif (ADR-0005 §4 : jamais de valeur par défaut).
@@ -51,7 +58,7 @@ UNREADABLE_DATAPRODUCT_URN = "urn:li:dataProduct:unreadable"
 # validate_graph() renvoie conforms=False. Sert à exercer l'outcome "Rejected".
 NONCONFORMING_DATAPRODUCT_URN = "urn:li:dataProduct:nonconforming"
 
-# Ordre : valide, illisible, non conforme — utilisé par FakeGraph.get_urns_by_filter
+# Ordre : valide, illisible, non conforme — réponse de `FakeDataHub.find_data_product_urns`
 # pour une sélection non filtrée (mixte, les trois outcomes du pipeline).
 ALL_DATAPRODUCT_URNS = [DATAPRODUCT_URN, UNREADABLE_DATAPRODUCT_URN, NONCONFORMING_DATAPRODUCT_URN]
 
@@ -254,13 +261,13 @@ def _profile(size: int) -> dh.DatasetProfileClass:
 _PROFILES = {ASSET_URN: _profile(123456)}
 
 
-class _RequestedAspects(dict):
-    """Entité renvoyée par `FakeGraph` : lire un aspect non demandé lève, même
+class _RequestedAspects(dict[str, Any]):
+    """Entité renvoyée par `FakeDataHub` : lire un aspect non demandé lève, même
     si la fixture ne le porte pas — un oubli dans `ASPECTS_READ` est détecté
     dès que le reader *tente* la lecture, pas seulement quand la donnée
     existe."""
 
-    def __init__(self, aspects: dict, requested: list[str]) -> None:
+    def __init__(self, aspects: dict[str, Any], requested: Iterable[str]) -> None:
         super().__init__(aspects)
         self._requested = frozenset(requested)
 
@@ -274,7 +281,7 @@ class _RequestedAspects(dict):
 class _FakeEntity:
     """Vue modifiable d'une entité du catalogue de test."""
 
-    def __init__(self, aspects: dict) -> None:
+    def __init__(self, aspects: dict[str, Any]) -> None:
         self._aspects = aspects
 
     def _put(self, aspect: Any) -> None:
@@ -484,27 +491,21 @@ class FakeAsset(_FakeEntity):
         del self._aspects["dataProducts"]
 
 
-class FakeGraph:
-    """Substitut minimal de `DataHubGraph` : `get_entity_semityped` et
-    `get_latest_timeseries_value` sont ce que `ReadContext` utilise.
+class FakeDataHub:
+    """`DataHubSource` en mémoire, pour tous les tests qui lisent DataHub. Ce que l'exporteur
+    demande au client `acryl-datahub` est testé à part (`test_datahub_server_source.py`).
 
-    `get_entity_semityped_calls` et `last_extra_or_filters` instrumentent le
-    double pour tests/unit/test_selection.py : ils permettent de prouver que
-    `select_data_product_urns` ne fait plus d'appel par entité (N+1, voir
-    docs/specs/feature-tag-filtering.md) et de vérifier quel filtre a
-    effectivement été transmis à `get_urns_by_filter`."""
+    `entities_requested` et `queries` notent les lectures : ils permettent de prouver que
+    `select_data_product_urns` ne fait pas d'appel par entité (N+1, voir
+    docs/specs/feature-tag-filtering.md)."""
 
     def __init__(self) -> None:
         self._entities = _entities()
         self._profiles = dict(_PROFILES)
-        self.get_entity_semityped_calls: list[str] = []
-        self.requested_aspects: dict[str, list[str]] = {}
-        # Réponse de /config ; une Exception simule un /config inaccessible.
-        self.config: dict | Exception = {
-            "versions": {"acryldata/datahub": {"version": "v1.7.0.1"}},
-            "datahub": {"serverEnv": "core"},
-        }
-        self.last_extra_or_filters: object = None
+        self.entities_requested: list[str] = []
+        self.queries: list[DataProductQuery] = []
+        self.server_info = ServerInfo(version="v1.7.0.1")
+        self.property_definitions = _canonical_definitions()
         # Réponse de la recherche, dans l'ordre où DataHub la rendrait.
         self.search_results: list[str] = list(ALL_DATAPRODUCT_URNS)
 
@@ -545,38 +546,35 @@ class FakeGraph:
 
         self._profiles[urn] = _profile(size)
 
-    def get_entity_semityped(self, urn: str, aspects: list[str] | None = None) -> dict:
+    def get_entity(self, urn: str) -> SemitypedEntity:
         """Comme DataHub, ne renvoie que les aspects demandés : un aspect lu
         par le reader mais absent de `ASPECTS_READ` est donc invisible ici et
         fait échouer les tests (#142)."""
 
-        assert aspects, "ReadContext doit demander une liste d'aspects explicite"
-        self.get_entity_semityped_calls.append(urn)
-        self.requested_aspects[urn] = list(aspects)
+        aspects = aspects_to_read(urn)
+        self.entities_requested.append(urn)
         entity = self._entities.get(urn, {})  # comme DataHub, même si l'entité n'existe pas
-        return _RequestedAspects(
-            {name: value for name, value in entity.items() if name in aspects}, aspects
-        )
+        found = {name: value for name, value in entity.items() if name in aspects}
+        return cast("SemitypedEntity", _RequestedAspects(found, aspects))
 
-    def get_urns_by_filter(self, *, entity_types=None, extra_or_filters=None, **kwargs):
-        self.last_extra_or_filters = extra_or_filters
-        if entity_types == ["dataProduct"]:
-            return list(self.search_results)
-        return []
+    def get_dataset_profile(self, dataset_urn: str) -> dh.DatasetProfileClass | None:
+        return self._profiles.get(dataset_urn)
 
-    def get_config(self) -> dict:
-        if isinstance(self.config, Exception):
-            raise self.config
-        return self.config
+    def get_property_definitions(self) -> dict[str, PropertyDefinition]:
+        return self.property_definitions
 
-    def get_latest_timeseries_value(self, entity_urn, aspect_type, filter_criteria_map):
-        return self._profiles.get(entity_urn)
+    def get_server_info(self) -> ServerInfo:
+        return self.server_info
+
+    def find_data_product_urns(self, query: DataProductQuery) -> list[str]:
+        self.queries.append(query)
+        return list(self.search_results)
 
 
-def build_context() -> ReadContext:
-    ctx = ReadContext(source=FakeGraph())
-    # Court-circuite StructuredProperties.list() (appel réseau réel) :
-    ctx._property_definitions = {
+def _canonical_definitions() -> dict[str, PropertyDefinition]:
+    """Les SP publiées par le projet, telles qu'un adoptant les crée."""
+
+    return {
         sp.qualified(definition.name): PropertyDefinition(
             qualified_name=sp.qualified(definition.name),
             urn=f"urn:li:structuredProperty:{sp.qualified(definition.name)}",
@@ -586,7 +584,10 @@ def build_context() -> ReadContext:
         )
         for definition in sp_definitions.definitions()
     }
-    return ctx
+
+
+def build_context() -> ReadContext:
+    return ReadContext(source=FakeDataHub())
 
 
 def redefine(
@@ -594,7 +595,7 @@ def redefine(
 ) -> None:
     """La SP de nom local `name`, définie autrement sur le serveur."""
 
-    definition = ctx.property_definitions[sp.qualified(name)]
+    definition = ctx.source.get_property_definitions()[sp.qualified(name)]
     if cardinality is not None:
         definition.cardinality = cardinality
     if value_type is not None:
@@ -604,7 +605,7 @@ def redefine(
 def declare(ctx: ReadContext, qualified_name: str) -> None:
     """SP que le serveur définit, mais pas le projet."""
 
-    ctx.property_definitions[qualified_name] = PropertyDefinition(
+    ctx.source.get_property_definitions()[qualified_name] = PropertyDefinition(
         qualified_name=qualified_name,
         urn=f"urn:li:structuredProperty:{qualified_name}",
         value_type="urn:li:dataType:datahub.string",

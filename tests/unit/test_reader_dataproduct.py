@@ -453,7 +453,7 @@ def test_asset_that_is_not_a_dataset_is_skipped_with_a_warning(output_port):
     assert [i.dataset_urn for i in skipped] == others
     assert all(i.severity is Severity.WARNING for i in skipped)
     assert all(i.datahub_field == "dataProductProperties.assets" for i in skipped)
-    assert not any(u in ctx.source.get_entity_semityped_calls for u in others)
+    assert not any(u in ctx.source.entities_requested for u in others)
 
 
 def test_asset_that_is_not_a_dataset_outside_the_ports_is_silently_ignored():

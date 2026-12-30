@@ -1,8 +1,8 @@
 """Sélection des DataProducts (selection.py) — docs/specs/feature-tag-filtering.md.
 
-Le filtrage est désormais évalué côté serveur (une requête `get_urns_by_filter`
-avec `extra_or_filters`), plus par énumération + test de chaque DataProduct
-un par un. Conséquence assumée : le double `FakeGraph` hors ligne ne peut plus
+Le filtrage est désormais évalué côté serveur (une requête de recherche
+avec filtre), plus par énumération + test de chaque DataProduct
+un par un. Conséquence assumée : le double `FakeDataHub` hors ligne ne peut plus
 vérifier *quels* DataProducts sortent d'une sélection filtrée (ce serait
 réimplémenter la recherche DataHub dans la fixture). On teste donc :
 
@@ -71,24 +71,22 @@ class TestBuildSelectionQuery:
 class TestSelectDataProductUrns:
     def test_filtered_selection_makes_a_single_search_call_no_per_entity_lookup(self):
         """REQ-001 : le coût réseau d'une sélection filtrée ne dépend plus du
-        nombre de DataProducts du catalogue — aucun `get_entity_semityped`
-        pendant la sélection, un seul `get_urns_by_filter`."""
+        nombre de DataProducts du catalogue — aucune entité lue
+        pendant la sélection, une seule recherche."""
 
         ctx = build_context()
         select_data_product_urns(ctx, urns=[], domains=[], tags=["access"])
 
-        assert ctx.source.get_entity_semityped_calls == []
-        assert ctx.source.last_extra_or_filters == [
-            {"and": [{"field": "tags", "condition": "EQUAL", "values": ["urn:li:tag:access"]}]}
-        ]
+        assert ctx.source.entities_requested == []
+        assert ctx.source.queries == [DataProductQuery(tags=("urn:li:tag:access",))]
 
     def test_unfiltered_selection_still_makes_a_single_search_call(self):
         ctx = build_context()
         result = select_data_product_urns(ctx, urns=[], domains=[], tags=[])
 
         assert result == sorted(ALL_DATAPRODUCT_URNS)
-        assert ctx.source.get_entity_semityped_calls == []
-        assert ctx.source.last_extra_or_filters is None
+        assert ctx.source.entities_requested == []
+        assert ctx.source.queries == [DataProductQuery()]
 
     @pytest.mark.parametrize("found", [["c", "a", "b"], ["b", "c", "a"]])
     def test_found_urns_are_sorted_whatever_the_search_order(self, found):
@@ -115,8 +113,8 @@ class TestSelectDataProductUrns:
         )
 
         assert result == ["urn:li:dataProduct:explicit"]
-        assert ctx.source.get_entity_semityped_calls == []
-        assert ctx.source.last_extra_or_filters is None  # get_urns_by_filter jamais appelé
+        assert ctx.source.entities_requested == []
+        assert ctx.source.queries == []
 
     def test_explicit_urn_with_filters_warns_and_ignores_filters(self):
         ctx = build_context()

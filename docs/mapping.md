@@ -225,7 +225,7 @@ incomplets).
 | Propriété | Distribution | Sample | Source |
 |---|---|---|---|
 | `dcat:accessURL` | M | sinon omis | `healthdcatap.accessUrl` (`entityTypes:[dataset]`) |
-| `dcat:byteSize` (`xsd:nonNegativeInteger`) | | | `datasetProfile.sizeInBytes` (aspect **timeseries**, lu via `ReadContext.get_dataset_profile` → `graph.get_latest_timeseries_value`) |
+| `dcat:byteSize` (`xsd:nonNegativeInteger`) | | | `datasetProfile.sizeInBytes` (aspect **timeseries**, lu via `ReadContext.get_dataset_profile`) |
 | `dct:format` | R | | `healthdcatap.distributionFormat` → `FileType` ; valeur hors du vocabulaire (ex. `NDJSON` : choisir `JSON`) → WARNING, ignorée (#251) |
 | `dcat:mediaType` | | | déduit de `healthdcatap.distributionFormat` par `MediaType` : le type IANA que la [table « File type »](http://publications.europa.eu/resource/authority/file-type) donne à ce format (`CSV` → `text/csv`). Absent, sans WARNING, si elle n'en donne aucun, en donne plusieurs (`MPEG4`), ou un type que sa forme exclut du registre de l'IANA (`SHP` → `application/x-shapefile`) (#345) |
 | `dct:rights` (nœud `dct:RightsStatement`, pas un littéral direct — exigé `sh:BlankNodeOrIRI`) | | | texte de `healthdcatap.license` du DataProduct, URI ou texte libre |

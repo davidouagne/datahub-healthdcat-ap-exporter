@@ -23,7 +23,7 @@ from dh_healthdcat.emit.storage import LocalFile, StorageError
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
 from dh_healthdcat.reader import snapshot
 from dh_healthdcat.reader.graph import ReadContext, from_env
-from dh_healthdcat.reader.snapshot import SnapshotError
+from dh_healthdcat.reader.snapshot import SnapshotError, SnapshotRecorder
 from dh_healthdcat.selection import TagMode, select_data_product_urns
 from dh_healthdcat.validate.shacl import ShaclResult, validate_graph
 
@@ -309,11 +309,11 @@ def _load_snapshot_or_exit(path: Path) -> tuple[ReadContext, list[str]]:
         raise typer.Exit(code=2) from exc
 
 
-def _save_snapshot(ctx: ReadContext, selected: list[str], path: Path) -> bool:
+def _save_snapshot(recorder: SnapshotRecorder, selected: list[str], path: Path) -> bool:
     """False si l'instantané n'a pas pu être écrit."""
 
     try:
-        LocalFile(path).write(snapshot.dump(ctx, selected))
+        LocalFile(path).write(recorder.dump(selected))
     except (StorageError, SnapshotError) as exc:
         typer.secho(f"Instantané {path} non écrit : {exc}.", fg=typer.colors.RED, err=True)
         return False
@@ -405,10 +405,14 @@ def export_file(
         cli_base_uri=base_uri, cli_profile=profile, cli_config=config
     )
     selected: list[str] | None = None
+    recorder: SnapshotRecorder | None = None
     if from_snapshot is not None:
         ctx, selected = _load_snapshot_or_exit(from_snapshot)
     else:
         ctx = from_env()
+        if save_snapshot is not None:
+            recorder = SnapshotRecorder(ctx.source)
+            ctx = ReadContext(source=recorder)  # avant toute lecture
     _check_server_version_or_exit(ctx, strict_version=strict_version)
     _check_sp_prefix_or_exit(ctx)
     if selected is None:
@@ -429,8 +433,8 @@ def export_file(
         raise typer.Exit(code=1) from exc
     finally:
         # Même si l'export s'arrête sur une erreur : c'est elle qu'on voudra reproduire.
-        if save_snapshot is not None:
-            snapshot_saved = _save_snapshot(ctx, selected, save_snapshot)
+        if recorder is not None and save_snapshot is not None:
+            snapshot_saved = _save_snapshot(recorder, selected, save_snapshot)
 
     suffix = f", {tally.excluded} exclu(s)" if tally.excluded else ""
     count = f"{sum(len(report.titles) for report in written)}/{len(selected)} jeu(x)"

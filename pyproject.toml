@@ -95,12 +95,14 @@ extend-immutable-calls = ["typer.Argument", "typer.Option"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["src/dh_healthdcat"]
+# Le double de DataHub aussi : il doit respecter `DataHubSource` (#360).
+files = ["src/dh_healthdcat", "tests/fixtures/fake_datahub.py"]
 
 [[tool.mypy.overrides]]
 # Doubles de test typés « au mieux » : filet sans exiger l'annotation de chaque test_*.
 module = "tests.*"
 disallow_untyped_defs = false
+disallow_untyped_calls = false
 
 [[tool.mypy.overrides]]
 # rdflib est typé (py.typed) mais ne re-exporte pas explicitement ses namespaces

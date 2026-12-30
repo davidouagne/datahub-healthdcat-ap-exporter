@@ -3,16 +3,19 @@ REQ-402 à 405, ADR-0008 §4).
 
 Il ne contient ni adresse ni jeton DataHub, ni l'URI de base, à fournir au rejeu.
 
-Le rejeu passe par le même `ReadContext` que la lecture : seul le `DataHubSource` change."""
+L'enregistrement et le rejeu passent par le même `ReadContext` que la lecture : seule la
+`DataHubSource` change."""
 
 from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, NoReturn, cast
 
 from dh_healthdcat.reader.graph import (
+    DataHubSource,
+    DataProductQuery,
     PropertyDefinition,
     ReadContext,
     SemitypedEntity,
@@ -23,7 +26,6 @@ from dh_healthdcat.reader.graph import (
 )
 
 if TYPE_CHECKING:
-    from datahub.ingestion.graph.filters import RawSearchFilter
     from datahub.metadata.schema_classes import DatasetProfileClass
 
 # À augmenter quand la forme du fichier change, ou quand le reader lit un nouvel aspect
@@ -39,29 +41,75 @@ class SnapshotError(Exception):
     `ValueError` : `pipeline.prepare` la prendrait pour un DataProduct illisible."""
 
 
-def dump(ctx: ReadContext, selected: Sequence[str]) -> bytes:
-    """Contenu de l'instantané : ce que `ctx` a lu jusqu'ici pour exporter `selected`."""
+class SnapshotRecorder:
+    """`DataHubSource` qui note ce que `source` répond, échecs compris, pour l'instantané."""
 
-    document = {
-        "format": FORMAT,
-        "server": asdict(ctx.server_info()),
-        "selection": list(selected),
-        "property_definitions": {
-            name: asdict(definition) for name, definition in ctx.property_definitions.items()
-        },
-        "entities": {
-            urn: {name: _encode(urn, name, aspect) for name, aspect in entity.items()}
-            for urn, entity in ctx.entities_read.items()
-        },
-        "profiles": {
-            urn: None if profile is None else _encode(urn, _PROFILE, profile_for_snapshot(profile))
-            for urn, profile in ctx.profiles_read.items()
-        },
-        "entity_failures": ctx.entity_failures,
-        "profile_failures": ctx.profile_failures,
-    }
-    # ASCII : un texte lu sans forme UTF-8 (demi-paire de substitution) s'écrit quand même.
-    return json.dumps(document, indent=2, sort_keys=True).encode("ascii") + b"\n"
+    def __init__(self, source: DataHubSource) -> None:
+        self._source = source
+        self._entities: dict[str, SemitypedEntity] = {}
+        self._profiles: dict[str, DatasetProfileClass | None] = {}
+        self._entity_failures: dict[str, str] = {}
+        self._profile_failures: dict[str, str] = {}
+        self._property_definitions: dict[str, PropertyDefinition] | None = None
+        self._server_info: ServerInfo | None = None
+
+    def get_entity(self, urn: str) -> SemitypedEntity:
+        try:
+            entity = self._source.get_entity(urn)
+        except ValueError as exc:
+            self._entity_failures[urn] = str(exc)
+            raise
+        self._entities[urn] = entity
+        return entity
+
+    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfileClass | None:
+        try:
+            profile = self._source.get_dataset_profile(dataset_urn)
+        except ValueError as exc:
+            self._profile_failures[dataset_urn] = str(exc)
+            raise
+        self._profiles[dataset_urn] = profile
+        return profile
+
+    def get_property_definitions(self) -> dict[str, PropertyDefinition]:
+        if self._property_definitions is None:
+            self._property_definitions = self._source.get_property_definitions()
+        return self._property_definitions
+
+    def get_server_info(self) -> ServerInfo:
+        if self._server_info is None:
+            self._server_info = self._source.get_server_info()
+        return self._server_info
+
+    def find_data_product_urns(self, query: DataProductQuery) -> Iterable[str]:
+        return self._source.find_data_product_urns(query)
+
+    def dump(self, selected: Sequence[str]) -> bytes:
+        """Contenu de l'instantané : ce qui a été lu jusqu'ici pour exporter `selected`."""
+
+        document = {
+            "format": FORMAT,
+            "server": asdict(self.get_server_info()),
+            "selection": list(selected),
+            "property_definitions": {
+                name: asdict(definition)
+                for name, definition in self.get_property_definitions().items()
+            },
+            "entities": {
+                urn: {name: _encode(urn, name, aspect) for name, aspect in entity.items()}
+                for urn, entity in self._entities.items()
+            },
+            "profiles": {
+                urn: None
+                if profile is None
+                else _encode(urn, _PROFILE, profile_for_snapshot(profile))
+                for urn, profile in self._profiles.items()
+            },
+            "entity_failures": self._entity_failures,
+            "profile_failures": self._profile_failures,
+        }
+        # ASCII : un texte lu sans forme UTF-8 (demi-paire de substitution) s'écrit quand même.
+        return json.dumps(document, indent=2, sort_keys=True).encode("ascii") + b"\n"
 
 
 def _encode(urn: str, name: str, aspect: Any) -> dict[str, Any]:  # noqa: ANN401
@@ -88,7 +136,7 @@ def load(content: bytes) -> tuple[ReadContext, list[str]]:
             name: PropertyDefinition(**{**raw, "entity_types": tuple(raw["entity_types"])})
             for name, raw in document["property_definitions"].items()
         }
-        graph = _SnapshotGraph(
+        source = _SnapshotSource(
             entities={
                 urn: _decode_entity(aspects) for urn, aspects in document["entities"].items()
             },
@@ -98,13 +146,13 @@ def load(content: bytes) -> tuple[ReadContext, list[str]]:
             },
             entity_failures=dict(document["entity_failures"]),
             profile_failures=dict(document["profile_failures"]),
+            property_definitions=definitions,
+            server_info=ServerInfo(**document["server"]),
         )
-        server = ServerInfo(**document["server"])
         selected = [str(urn) for urn in document["selection"]]
     except Exception as exc:  # avrogen lève aussi des `Exception` nues
         raise SnapshotError(f"contenu invalide ({type(exc).__name__} : {exc})") from exc
-    ctx = ReadContext(source=graph, _property_definitions=definitions, _server_info=server)
-    return ctx, selected
+    return ReadContext(source=source), selected
 
 
 def _decode_entity(aspects: dict[str, Any]) -> SemitypedEntity:
@@ -114,7 +162,7 @@ def _decode_entity(aspects: dict[str, Any]) -> SemitypedEntity:
     )
 
 
-class _SnapshotGraph:
+class _SnapshotSource:
     """`DataHubSource` qui ne répond qu'avec ce que l'instantané contient."""
 
     def __init__(
@@ -124,41 +172,39 @@ class _SnapshotGraph:
         profiles: dict[str, DatasetProfileClass | None],
         entity_failures: dict[str, str],
         profile_failures: dict[str, str],
+        property_definitions: dict[str, PropertyDefinition],
+        server_info: ServerInfo,
     ) -> None:
         self._entities = entities
         self._profiles = profiles
         self._entity_failures = entity_failures
         self._profile_failures = profile_failures
+        self._property_definitions = property_definitions
+        self._server_info = server_info
 
-    def get_entity_semityped(
-        self, entity_urn: str, aspects: list[str] | None = None
-    ) -> SemitypedEntity:
-        _replay_failure(entity_urn, self._entity_failures, self._entities)
-        if entity_urn not in self._entities:
-            raise _missing(entity_urn)
-        return self._entities[entity_urn]
+    def get_entity(self, urn: str) -> SemitypedEntity:
+        _replay_failure(urn, self._entity_failures, self._entities)
+        if urn not in self._entities:
+            raise _missing(urn)
+        return self._entities[urn]
 
-    def get_latest_timeseries_value(
-        self,
-        entity_urn: str,
-        aspect_type: type[DatasetProfileClass],
-        filter_criteria_map: dict[str, str],
-    ) -> DatasetProfileClass | None:
-        _replay_failure(entity_urn, self._profile_failures, self._profiles)
-        if entity_urn not in self._profiles:
-            raise _missing(f"profil de {entity_urn}")
-        return self._profiles[entity_urn]
+    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfileClass | None:
+        _replay_failure(dataset_urn, self._profile_failures, self._profiles)
+        if dataset_urn not in self._profiles:
+            raise _missing(f"profil de {dataset_urn}")
+        return self._profiles[dataset_urn]
 
-    def get_urns_by_filter(
-        self,
-        *,
-        entity_types: Sequence[str] | None = None,
-        extra_or_filters: RawSearchFilter | None = None,
-    ) -> Iterable[str]:
+    def get_property_definitions(self) -> dict[str, PropertyDefinition]:
+        return self._property_definitions
+
+    def get_server_info(self) -> ServerInfo:
+        return self._server_info
+
+    def find_data_product_urns(self, query: DataProductQuery) -> NoReturn:
+        """L'instantané ne garde pas les filtres d'origine : rendre sa sélection pour un
+        autre filtre serait faux."""
+
         raise _missing("recherche DataHub")
-
-    def get_config(self) -> dict[str, Any]:
-        raise _missing("configuration du serveur")
 
 
 def _replay_failure(urn: str, failures: dict[str, str], read: Mapping[str, object]) -> None:
