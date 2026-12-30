@@ -12,8 +12,9 @@ from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
 from dh_healthdcat.config import S3Location
-from dh_healthdcat.emit.hdh_client import HdhClient, HdhClientError
+from dh_healthdcat.emit.hdh_client import HdhClient
 from dh_healthdcat.emit.storage import state_storage
+from dh_healthdcat.hdh_catalog import HdhCatalogError
 from tests.fixtures.fake_datahub import BASE_URI, DATAPRODUCT_URN, build_context
 from tests.fixtures.fake_s3 import FakeS3, fake_s3
 
@@ -148,7 +149,7 @@ def test_sent_turtles_are_kept_next_to_the_state(tmp_path, monkeypatch, s3, hdh)
 
 def test_failed_push_leaves_no_turtle_on_s3(tmp_path, monkeypatch, s3, hdh):
     def fail(self, original_id, turtle):
-        raise HdhClientError(500, "échec simulé")
+        raise HdhCatalogError(500, "échec simulé")
 
     _push(tmp_path, s3)
     monkeypatch.setattr(HdhClient, "update_dataset", fail)

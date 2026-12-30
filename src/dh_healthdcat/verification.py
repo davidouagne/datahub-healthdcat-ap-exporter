@@ -11,7 +11,6 @@ from typing import Protocol
 
 from rdflib import Graph
 
-from dh_healthdcat.emit.hdh_client import HdhClientError
 from dh_healthdcat.emit.hdh_comparison import (
     ComparisonError,
     Difference,
@@ -19,6 +18,7 @@ from dh_healthdcat.emit.hdh_comparison import (
     dataset_title,
 )
 from dh_healthdcat.emit.push_registry import PushRegistry, PushRegistryError
+from dh_healthdcat.hdh_catalog import HdhCatalogError
 
 
 class HdhSource(Protocol):
@@ -73,7 +73,7 @@ def verify(registry: PushRegistry, source: HdhSource) -> Iterator[Outcome]:
             sent = _parse(sent_text, "envoyé")
             received = _parse(source.read_turtle(hdh_id), "rendu par le HDH")
             differences = compare(sent, received, hdh_id=hdh_id)
-        except (PushRegistryError, HdhClientError, ComparisonError) as exc:
+        except (PushRegistryError, HdhCatalogError, ComparisonError) as exc:
             yield CheckFailed(urn, hdh_id, str(exc))
             continue
         yield Compared(urn, hdh_id, dataset_title(sent), tuple(differences))

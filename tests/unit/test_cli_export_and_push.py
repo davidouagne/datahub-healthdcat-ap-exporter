@@ -16,8 +16,9 @@ from rdflib import RDF, Graph
 from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
-from dh_healthdcat.emit.hdh_client import HdhAuthError, HdhClient, HdhClientError
+from dh_healthdcat.emit.hdh_client import HdhClient
 from dh_healthdcat.emit.push_registry import PushRegistry
+from dh_healthdcat.hdh_catalog import HdhAuthError, HdhCatalogError
 from dh_healthdcat.mapping.namespaces import DCAT, DCT
 from dh_healthdcat.validate.shacl import validate_graph
 from tests.fixtures.fake_datahub import (
@@ -494,7 +495,7 @@ def test_push_hdh_push_failure_does_not_abort_and_exits_1(tmp_path, monkeypatch)
     monkeypatch.setattr(HdhClient, "whoami", lambda self: {"role": "data-provider"})
 
     def _fail(self, turtle):
-        raise HdhClientError(500, "échec simulé")
+        raise HdhCatalogError(500, "échec simulé")
 
     monkeypatch.setattr(HdhClient, "create_dataset", _fail)
 

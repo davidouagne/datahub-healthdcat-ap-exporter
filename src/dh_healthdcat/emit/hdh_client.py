@@ -32,6 +32,8 @@ from urllib.parse import quote
 
 import httpx
 
+from dh_healthdcat.hdh_catalog import HdhAuthError, HdhCatalogError
+
 _EXCERPT_LENGTH = 200  # d'une réponse illisible, citée dans le message d'erreur
 
 # Échecs survenus avant l'envoi de la requête : le HDH n'a rien pu créer.
@@ -58,30 +60,11 @@ _DUPLICATE_WARNING = (
 )
 
 
-class HdhClientError(Exception):
-    """Échec d'un appel au HDH (statut d'erreur, transport, réponse illisible),
-    avec assez de contexte pour agir sans relire le code. `unconfirmed` : une création dont
-    rien ne dit si elle a réussi, à ne pas refaire (#364)."""
-
-    def __init__(self, status_code: int, detail: str) -> None:
-        self.status_code = status_code
-        self.detail = detail
-        self.unconfirmed = False
-        super().__init__(status_code, detail)
-
-    def __str__(self) -> str:
-        return f"HDH a répondu {self.status_code} : {self.detail}"
-
-
-class HdhAuthError(HdhClientError):
-    """401/403 — clé invalide ou rôle `data-provider` manquant."""
-
-
-class HdhNotFoundError(HdhClientError):
+class HdhNotFoundError(HdhCatalogError):
     """404 — jeu non ingéré via /ingest (PUT/DELETE sur un id inconnu)."""
 
 
-class HdhTransportError(HdhClientError):
+class HdhTransportError(HdhCatalogError):
     """Échec de transport (connexion, timeout...) sans réponse HTTP exploitable —
     distinct d'un statut d'erreur renvoyé par le HDH. Un jeu en échec réseau
     ne doit pas faire échouer les jeux suivants du lot (story 13)."""
@@ -115,7 +98,7 @@ class HdhClient:
     @staticmethod
     def _send(request: Callable[[], httpx.Response]) -> httpx.Response:
         """Enveloppe les échecs de transport (connexion, timeout...) sans
-        réponse HTTP exploitable — sans quoi ils échappent à `except HdhClientError`
+        réponse HTTP exploitable — sans quoi ils échappent à `except HdhCatalogError`
         côté appelant et avortent tout un lot de poussée (story 13)."""
 
         try:
@@ -140,7 +123,7 @@ class HdhClient:
     def create_dataset(self, turtle: str) -> str:
         try:
             return self._post_dataset(turtle)
-        except HdhClientError as exc:
+        except HdhCatalogError as exc:
             if _is_unconfirmed(exc):
                 exc.unconfirmed = True
                 exc.detail += _UNCONFIRMED_WARNING
@@ -214,10 +197,10 @@ class HdhClient:
             raise HdhAuthError(response.status_code, detail)
         if response.status_code == HTTPStatus.NOT_FOUND:
             raise HdhNotFoundError(response.status_code, detail)
-        raise HdhClientError(response.status_code, detail)
+        raise HdhCatalogError(response.status_code, detail)
 
 
-def _is_unconfirmed(exc: HdhClientError) -> bool:
+def _is_unconfirmed(exc: HdhCatalogError) -> bool:
     """Le HDH n'a pas donné de résultat à la création : réponse 2xx illisible, échec de
     transport après l'envoi, ou erreur d'un proxy."""
 
@@ -228,7 +211,7 @@ def _is_unconfirmed(exc: HdhClientError) -> bool:
 
 def _json_object(response: httpx.Response) -> dict[str, Any]:
     """Corps d'une réponse de succès. Illisible (page HTML d'un proxy, corps vide…), il
-    donne une `HdhClientError` : toute autre exception arrêterait l'envoi du lot (#269)."""
+    donne une `HdhCatalogError` : toute autre exception arrêterait l'envoi du lot (#269)."""
 
     try:
         payload = response.json()
@@ -246,9 +229,9 @@ def _dataset_id(response: httpx.Response) -> str:
     return dataset_id
 
 
-def _unreadable(response: httpx.Response, reason: str) -> HdhClientError:
+def _unreadable(response: httpx.Response, reason: str) -> HdhCatalogError:
     excerpt = response.text[:_EXCERPT_LENGTH]
-    return HdhClientError(response.status_code, f"réponse illisible, {reason} : {excerpt!r}")
+    return HdhCatalogError(response.status_code, f"réponse illisible, {reason} : {excerpt!r}")
 
 
 def _extract_detail(response: httpx.Response) -> str:
