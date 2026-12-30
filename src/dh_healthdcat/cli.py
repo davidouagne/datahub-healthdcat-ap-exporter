@@ -713,7 +713,8 @@ def push_hdh(
 
     import os
 
-    from dh_healthdcat.emit.hdh_client import HdhAuthError, HdhClient, HdhClientError
+    from dh_healthdcat.emit.hdh_client import HdhClient
+    from dh_healthdcat.hdh_catalog import HdhAuthError, HdhCatalogError
 
     resolved = _resolve_target_or_exit(
         cli_url=hdh_url, cli_profile=profile, cli_config=config, cli_api_key_env=api_key_env
@@ -737,7 +738,7 @@ def push_hdh(
     client = HdhClient(base_url=resolved.url, api_key=resolved_key)
     try:
         who = client.whoami()
-    except HdhClientError as exc:
+    except HdhCatalogError as exc:
         reason = (
             "Clé API invalide ou rôle data-provider manquant"
             if isinstance(exc, HdhAuthError)

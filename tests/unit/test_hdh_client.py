@@ -10,12 +10,11 @@ import httpx
 import pytest
 
 from dh_healthdcat.emit.hdh_client import (
-    HdhAuthError,
     HdhClient,
-    HdhClientError,
     HdhNotFoundError,
     HdhTransportError,
 )
+from dh_healthdcat.hdh_catalog import HdhAuthError, HdhCatalogError
 
 CLIENT = HdhClient(base_url="https://hdh.test", api_key="mdc_secret")
 
@@ -99,10 +98,10 @@ def test_404_raises_hdh_not_found_error(monkeypatch):
     assert exc_info.value.status_code == 404
 
 
-def test_other_status_raises_generic_hdh_client_error_with_response_text(monkeypatch):
+def test_other_status_raises_generic_hdh_catalog_error_with_response_text(monkeypatch):
     monkeypatch.setattr(httpx, "delete", lambda url, **kw: httpx.Response(500, text="boom"))
 
-    with pytest.raises(HdhClientError) as exc_info:
+    with pytest.raises(HdhCatalogError) as exc_info:
         CLIENT.delete_dataset("id-1")
     assert exc_info.value.status_code == 500
     assert exc_info.value.detail == "boom"
@@ -113,7 +112,7 @@ def test_error_body_without_a_detail_key_falls_back_to_the_whole_body(monkeypatc
         httpx, "post", lambda url, **kw: httpx.Response(400, json={"error": "oops"})
     )
 
-    with pytest.raises(HdhClientError) as exc_info:
+    with pytest.raises(HdhCatalogError) as exc_info:
         CLIENT.create_dataset("ttl")
     assert exc_info.value.detail == str({"error": "oops"})
 
@@ -143,7 +142,7 @@ def _answer(monkeypatch, body: bytes) -> None:
 def test_unreadable_creation_warns_that_the_dataset_may_exist(monkeypatch, body):
     _answer(monkeypatch, body)
 
-    with pytest.raises(HdhClientError, match="peut-être été créé") as exc_info:
+    with pytest.raises(HdhCatalogError, match="peut-être été créé") as exc_info:
         CLIENT.create_dataset("ttl")
     assert exc_info.value.status_code == 200
     assert exc_info.value.unconfirmed
@@ -153,7 +152,7 @@ def test_unreadable_creation_warns_that_the_dataset_may_exist(monkeypatch, body)
 def test_unreadable_update_is_an_error_without_the_creation_warning(monkeypatch, body):
     _answer(monkeypatch, body)
 
-    with pytest.raises(HdhClientError, match="réponse illisible") as exc_info:
+    with pytest.raises(HdhCatalogError, match="réponse illisible") as exc_info:
         CLIENT.update_dataset("orig-1", "ttl")
     assert "créé" not in exc_info.value.detail
 
@@ -162,14 +161,14 @@ def test_unreadable_update_is_an_error_without_the_creation_warning(monkeypatch,
 def test_unreadable_whoami_is_an_error(monkeypatch, body):
     _answer(monkeypatch, body)
 
-    with pytest.raises(HdhClientError, match="réponse illisible"):
+    with pytest.raises(HdhCatalogError, match="réponse illisible"):
         CLIENT.whoami()
 
 
 def test_unreadable_answer_is_quoted_but_shortened(monkeypatch):
     _answer(monkeypatch, b"<html>Portail" + b"x" * 5000)
 
-    with pytest.raises(HdhClientError) as exc_info:
+    with pytest.raises(HdhCatalogError) as exc_info:
         CLIENT.update_dataset("orig-1", "ttl")
     assert "<html>Portail" in exc_info.value.detail
     assert len(exc_info.value.detail) < 400
@@ -179,7 +178,7 @@ def test_unreadable_answer_is_quoted_but_shortened(monkeypatch):
 def test_error_body_that_is_not_an_object_is_quoted_as_is(monkeypatch, body):
     monkeypatch.setattr(httpx, "put", lambda url, **kw: httpx.Response(500, text=body))
 
-    with pytest.raises(HdhClientError) as exc_info:
+    with pytest.raises(HdhCatalogError) as exc_info:
         CLIENT.update_dataset("orig-1", "ttl")
     assert exc_info.value.status_code == 500
     assert exc_info.value.detail == body
@@ -221,7 +220,7 @@ def _answer_with(monkeypatch, outcome: httpx.Response | httpx.HTTPError) -> None
 def test_creation_without_a_clear_answer_is_unconfirmed(monkeypatch, outcome):
     _answer_with(monkeypatch, outcome)
 
-    with pytest.raises(HdhClientError, match="peut-être été créé") as exc_info:
+    with pytest.raises(HdhCatalogError, match="peut-être été créé") as exc_info:
         CLIENT.create_dataset("ttl")
     assert exc_info.value.unconfirmed
     assert "double" not in str(exc_info.value)  # la relance ne le recrée pas
@@ -231,7 +230,7 @@ def test_creation_without_a_clear_answer_is_unconfirmed(monkeypatch, outcome):
 def test_creation_that_the_hdh_failed_only_warns_of_a_duplicate(monkeypatch, outcome):
     _answer_with(monkeypatch, outcome)
 
-    with pytest.raises(HdhClientError, match="peut-être été créé") as exc_info:
+    with pytest.raises(HdhCatalogError, match="peut-être été créé") as exc_info:
         CLIENT.create_dataset("ttl")
     assert not exc_info.value.unconfirmed
     assert "double" in str(exc_info.value)
@@ -241,7 +240,7 @@ def test_creation_that_the_hdh_failed_only_warns_of_a_duplicate(monkeypatch, out
 def test_creation_that_cannot_have_succeeded_gives_no_warning(monkeypatch, outcome):
     _answer_with(monkeypatch, outcome)
 
-    with pytest.raises(HdhClientError) as exc_info:
+    with pytest.raises(HdhCatalogError) as exc_info:
         CLIENT.create_dataset("ttl")
     assert "créé" not in str(exc_info.value)
     assert not exc_info.value.unconfirmed
@@ -251,7 +250,7 @@ def test_creation_that_cannot_have_succeeded_gives_no_warning(monkeypatch, outco
 def test_update_never_warns_of_a_duplicate(monkeypatch, outcome):
     _answer_with(monkeypatch, outcome)
 
-    with pytest.raises(HdhClientError) as exc_info:
+    with pytest.raises(HdhCatalogError) as exc_info:
         CLIENT.update_dataset("orig-1", "ttl")
     assert "créé" not in str(exc_info.value)
     assert not exc_info.value.unconfirmed

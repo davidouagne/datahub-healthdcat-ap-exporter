@@ -125,7 +125,7 @@ aujourd'hui porter l'URL en dur dans le workflow.
 
 | ID | Exigence | Critère d'acceptation |
 |----|----------|------------------------|
-| REQ-101 | `HdhClient` est couvert hors ligne (construction des 4 URLs, en-tête `X-API-Key`, traduction des statuts) via l'injection d'un `httpx.BaseTransport` | Given un `httpx.MockTransport`, When `create_dataset`/`update_dataset`/`whoami` sont appelées, Then la méthode, le chemin, les en-têtes et les paramètres attendus sont observés, et 401/404/500/erreur de transport produisent respectivement `HdhAuthError`/`HdhNotFoundError`/`HdhClientError`/`HdhTransportError`. `HdhClient` reste `frozen` |
+| REQ-101 | `HdhClient` est couvert hors ligne (construction des 4 URLs, en-tête `X-API-Key`, traduction des statuts) via l'injection d'un `httpx.BaseTransport` | Given un `httpx.MockTransport`, When `create_dataset`/`update_dataset`/`whoami` sont appelées, Then la méthode, le chemin, les en-têtes et les paramètres attendus sont observés, et 401/404/500/erreur de transport produisent respectivement `HdhAuthError`/`HdhNotFoundError`/`HdhCatalogError`/`HdhTransportError`. `HdhClient` reste `frozen` |
 | REQ-102 | `record()` relit-fusionne-écrit : il ne réécrit que son propre compartiment | Given deux processus poussant vers deux instances avec le même `--state-file`, When ils enregistrent chacun un id, Then les deux compartiments survivent |
 | REQ-103 | Une mise à jour renvoyant 404 (id périmé) retombe sur une création et purge l'id obsolète | Given un id d'état absent de l'instance visée, When la poussée s'exécute, Then le jeu est créé et l'état corrigé, au lieu d'un `PushFailed` |
 

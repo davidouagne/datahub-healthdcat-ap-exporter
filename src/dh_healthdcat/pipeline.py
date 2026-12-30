@@ -38,13 +38,14 @@ from functools import partial
 
 from rdflib import Graph, Literal, URIRef
 
-from dh_healthdcat.emit.hdh_client import HdhClientError, HdhTarget
+from dh_healthdcat.emit.hdh_client import HdhTarget
 from dh_healthdcat.emit.push_registry import (
     PushRegistry,
     PushRegistryError,
     RetryableCreationError,
     StateWriteError,
 )
+from dh_healthdcat.hdh_catalog import HdhCatalogError
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.output_contract import check_output
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
@@ -376,7 +377,7 @@ def push(
                 not_sent=tuple(ordered_urns[position:]),
             )
             return
-        except (PushRegistryError, HdhClientError) as exc:
+        except (PushRegistryError, HdhCatalogError) as exc:
             yield PushFailed(
                 urn=outcome.urn, dataset=outcome.dataset, issues=outcome.issues, error=str(exc)
             )
@@ -409,7 +410,7 @@ def _deliver(target: HdhTarget, turtle: str, known_id: str | None) -> str:
         return target.update_dataset(known_id, turtle)
     try:
         return target.create_dataset(turtle)
-    except HdhClientError as exc:
+    except HdhCatalogError as exc:
         if exc.unconfirmed:
             raise
         raise RetryableCreationError(str(exc)) from exc
