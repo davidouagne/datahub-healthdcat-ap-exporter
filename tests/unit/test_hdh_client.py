@@ -146,6 +146,7 @@ def test_unreadable_creation_warns_that_the_dataset_may_exist(monkeypatch, body)
     with pytest.raises(HdhClientError, match="peut-être été créé") as exc_info:
         CLIENT.create_dataset("ttl")
     assert exc_info.value.status_code == 200
+    assert exc_info.value.unconfirmed
 
 
 @pytest.mark.parametrize("body", [*UNREADABLE, *WITHOUT_ID])
@@ -186,15 +187,18 @@ def test_error_body_that_is_not_an_object_is_quoted_as_is(monkeypatch, body):
 
 # --- Création dont l'issue est inconnue (#274) ---------------------------------
 
-UNKNOWN_OUTCOME = [
+UNCONFIRMED = [  # rien ne dit que le HDH a échoué : le jeu ne sera pas renvoyé (#364)
     pytest.param(httpx.ReadTimeout("délai dépassé"), id="délai de lecture"),
     pytest.param(httpx.ReadError("connexion coupée"), id="connexion coupée"),
     pytest.param(httpx.RemoteProtocolError("réponse tronquée"), id="réponse tronquée"),
     pytest.param(httpx.DecodingError("gzip invalide"), id="réponse indécodable"),
+    pytest.param(httpx.Response(502, text="Bad Gateway"), id="502 d'un proxy"),
+    pytest.param(httpx.Response(503, text="Service Unavailable"), id="503 d'un proxy"),
+    pytest.param(httpx.Response(504, text="Gateway Timeout"), id="504 d'un proxy"),
+]
+FAILED_BY_THE_HDH = [  # le HDH répond aussi 500 à des jeux qu'il ne crée pas (#354)
     pytest.param(httpx.Response(500, text="Failed to set source provider"), id="erreur du HDH"),
     pytest.param(httpx.Response(599, text="?"), id="statut non standard"),
-    pytest.param(httpx.Response(502, text="Bad Gateway"), id="502 d'un proxy"),
-    pytest.param(httpx.Response(504, text="Gateway Timeout"), id="504 d'un proxy"),
 ]
 NOTHING_CREATED = [
     pytest.param(httpx.ConnectError("connexion refusée"), id="connexion refusée"),
@@ -213,12 +217,24 @@ def _answer_with(monkeypatch, outcome: httpx.Response | httpx.HTTPError) -> None
     monkeypatch.setattr(httpx, "put", request)
 
 
-@pytest.mark.parametrize("outcome", UNKNOWN_OUTCOME)
-def test_creation_that_may_have_reached_the_hdh_warns_of_a_duplicate(monkeypatch, outcome):
+@pytest.mark.parametrize("outcome", UNCONFIRMED)
+def test_creation_without_a_clear_answer_is_unconfirmed(monkeypatch, outcome):
     _answer_with(monkeypatch, outcome)
 
-    with pytest.raises(HdhClientError, match="peut-être été créé"):
+    with pytest.raises(HdhClientError, match="peut-être été créé") as exc_info:
         CLIENT.create_dataset("ttl")
+    assert exc_info.value.unconfirmed
+    assert "double" not in str(exc_info.value)  # la relance ne le recrée pas
+
+
+@pytest.mark.parametrize("outcome", FAILED_BY_THE_HDH)
+def test_creation_that_the_hdh_failed_only_warns_of_a_duplicate(monkeypatch, outcome):
+    _answer_with(monkeypatch, outcome)
+
+    with pytest.raises(HdhClientError, match="peut-être été créé") as exc_info:
+        CLIENT.create_dataset("ttl")
+    assert not exc_info.value.unconfirmed
+    assert "double" in str(exc_info.value)
 
 
 @pytest.mark.parametrize("outcome", NOTHING_CREATED)
@@ -228,12 +244,14 @@ def test_creation_that_cannot_have_succeeded_gives_no_warning(monkeypatch, outco
     with pytest.raises(HdhClientError) as exc_info:
         CLIENT.create_dataset("ttl")
     assert "créé" not in str(exc_info.value)
+    assert not exc_info.value.unconfirmed
 
 
-@pytest.mark.parametrize("outcome", UNKNOWN_OUTCOME)
+@pytest.mark.parametrize("outcome", [*UNCONFIRMED, *FAILED_BY_THE_HDH])
 def test_update_never_warns_of_a_duplicate(monkeypatch, outcome):
     _answer_with(monkeypatch, outcome)
 
     with pytest.raises(HdhClientError) as exc_info:
         CLIENT.update_dataset("orig-1", "ttl")
     assert "créé" not in str(exc_info.value)
+    assert not exc_info.value.unconfirmed

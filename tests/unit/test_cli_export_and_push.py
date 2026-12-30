@@ -8,6 +8,8 @@ jusqu'ici jamais exercés par la suite (issue #79)."""
 
 from __future__ import annotations
 
+import os
+
 import httpx
 import pytest
 from rdflib import RDF, Graph
@@ -638,7 +640,7 @@ def test_export_file_that_cannot_be_written_is_an_error_without_a_traceback(
     assert list(tmp_path.iterdir()) == []
 
 
-def _push_two(tmp_path, monkeypatch, state_path):
+def _push_two(tmp_path, monkeypatch, state_path, *options):
     """Envoi de deux jeux valides, avec un HDH qui accepte tout."""
 
     other_urn = "urn:li:dataProduct:autre"
@@ -657,19 +659,32 @@ def _push_two(tmp_path, monkeypatch, state_path):
     monkeypatch.setattr(HdhClient, "update_dataset", lambda self, original_id, turtle: original_id)
     args = ["push-hdh", "--base-uri", BASE_URI, "--hdh-url", "https://hdh.test"]
     args += ["--api-key", "mdc_x", "--config", str(_write_config(tmp_path))]
-    args += ["--urn", DATAPRODUCT_URN, "--urn", other_urn, "--state-file", str(state_path)]
+    args += [
+        "--urn",
+        DATAPRODUCT_URN,
+        "--urn",
+        other_urn,
+        "--state-file",
+        str(state_path),
+        *options,
+    ]
     return runner.invoke(cli_module.app, args), created
 
 
-def _lock_state(monkeypatch):
+def _lock_state(monkeypatch, *, writes_before: int = 0):
+    replace, writes = os.replace, []
+
     def locked(src, dst):
-        raise PermissionError(13, "fichier verrouillé")
+        if len(writes) == writes_before:
+            raise PermissionError(13, "fichier verrouillé")
+        writes.append(dst)
+        replace(src, dst)
 
     monkeypatch.setattr("os.replace", locked)
 
 
 def test_push_hdh_shows_the_id_that_could_not_be_recorded(tmp_path, monkeypatch):
-    _lock_state(monkeypatch)
+    _lock_state(monkeypatch, writes_before=1)  # la note de la création
 
     result, created = _push_two(tmp_path, monkeypatch, tmp_path / "state.json")
 
@@ -683,8 +698,39 @@ def test_push_hdh_shows_the_id_that_could_not_be_recorded(tmp_path, monkeypatch)
     registry = PushRegistry.open(repaired, instance="https://hdh.test")
     assert registry.hdh_id_for(DATAPRODUCT_URN) == "hdh-new-1"
     assert "fichier verrouillé" in result.output
-    assert "double" in result.output
+    assert "double" not in result.output  # la création reste notée : rien ne la refera
     assert "1 jeu(x) suivant(s) non traité(s)" in result.output
+
+
+@pytest.mark.parametrize("option", [[], ["--dry-run"]])
+def test_push_hdh_says_how_to_solve_an_unconfirmed_creation(tmp_path, monkeypatch, option):
+    """#364 : la commande précédente a été interrompue pendant la création."""
+
+    def interrupted(known_id):
+        raise KeyboardInterrupt
+
+    state_path = tmp_path / "state.json"
+    registry = PushRegistry.open(state_path, instance="https://hdh.test")
+    with pytest.raises(KeyboardInterrupt):
+        registry.send(DATAPRODUCT_URN, "envoyé", interrupted)
+    before = state_path.read_bytes()
+
+    result, created = _push_two(tmp_path, monkeypatch, state_path, *option)
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert len(created) == (0 if option else 1)  # l'autre jeu
+    assert "Venues et sejours des patients" in result.output
+    assert registry.unconfirmed_since(DATAPRODUCT_URN) in result.output
+    assert str(state_path) in result.output
+    # Recopié tel quel, l'exemple affiché lève le blocage.
+    start, end = result.output.index("{\n"), result.output.index("\n}\n") + 2
+    repaired = tmp_path / "repare.json"
+    repaired.write_text(result.output[start:end], encoding="utf-8")
+    assert PushRegistry.open(repaired, instance="https://hdh.test").hdh_id_for(DATAPRODUCT_URN)
+    assert f"S'il n'existe pas, retirez \"{DATAPRODUCT_URN}\"" in result.output
+    if option:
+        assert state_path.read_bytes() == before
 
 
 def test_push_hdh_does_not_mention_duplicates_after_an_update(tmp_path, monkeypatch):

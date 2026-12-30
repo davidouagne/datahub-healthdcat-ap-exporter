@@ -201,9 +201,33 @@ dh-healthdcat push-hdh --hdh-url https://catalogue.health-data-hub.fr
 
 Idempotent : une correspondance URN DataHub → id HDH est conservée (`.dh-healthdcat-state.json` par défaut) pour mettre à jour un jeu déjà poussé plutôt que d'en créer un doublon. Aucune requête réseau n'est émise pour un jeu qui ne passe pas la validation SHACL.
 
-L'état est écrit immédiatement après chaque jeu poussé avec succès (écriture atomique), pas seulement à la fin du lot : une poussée interrompue (Ctrl-C, coupure réseau) reprend sans dupliquer les jeux déjà envoyés. Exception : si une création échoue sans que l'on sache si le HDH a créé le jeu (délai dépassé, connexion coupée, erreur 5xx, réponse illisible), `push-hdh` signale le jeu en échec et demande de vérifier dans le Catalogue s'il a été créé, avant de relancer. Si l'état ne peut pas être écrit (disque plein, fichier verrouillé), l'envoi s'arrête ; après une création, il affiche l'id attribué par le HDH, à ajouter à la main dans le fichier. Un fichier d'état inaccessible, ou dont le contenu n'est pas un état de poussée, est refusé avant tout envoi. L'état est cloisonné par instance (par URL normalisée) : pousser vers deux instances avec le même `--state-file` ne mélange jamais leurs ids.
+L'état est écrit immédiatement après chaque jeu poussé avec succès (écriture atomique), pas seulement à la fin du lot : une poussée interrompue (Ctrl-C, coupure réseau) reprend sans dupliquer les jeux déjà envoyés. Si l'état ne peut pas être écrit (disque plein, fichier verrouillé), l'envoi s'arrête, avant toute nouvelle création ; s'il cesse d'être accessible juste après une création, `push-hdh` affiche l'id attribué par le HDH, à ajouter à la main dans le fichier. Un fichier d'état inaccessible, ou dont le contenu n'est pas un état de poussée, est refusé avant tout envoi. L'état est cloisonné par instance (par URL normalisée) : pousser vers deux instances avec le même `--state-file` ne mélange jamais leurs ids.
 
 **Ne lancez qu'un `push-hdh` à la fois par instance**, et par état s'il est partagé entre instances : l'état n'a pas de verrou. Deux envois simultanés peuvent créer un jeu en double, ou perdre un id que l'autre vient d'enregistrer.
+
+#### Création non confirmée
+
+Chaque création est notée dans l'état avant d'être envoyée. Si `push-hdh` est interrompu pendant l'envoi, ou si aucune réponse claire n'arrive (délai dépassé, connexion coupée, réponse illisible, erreur 502, 503 ou 504), le jeu existe peut-être dans le Catalogue, sans que son id soit connu. Aux envois suivants, ce jeu n'est pas envoyé, les autres continuent, et le code de sortie vaut 1. `--dry-run` l'annonce aussi.
+
+Cherchez le jeu dans le Catalogue, puis corrigez l'état à la main :
+
+- **Le jeu existe** : ajoutez son id dans `instances`, comme le montre le message. La note s'efface à l'envoi suivant.
+- **Il n'existe pas** : retirez sa ligne de la section `unconfirmed`. Il sera créé à l'envoi suivant.
+
+```json
+{
+  "version": 2,
+  "instances": {"https://catalogue.health-data-hub.fr": {"urn:li:dataProduct:autre": "3f0c…"}},
+  "unconfirmed": {
+    "https://catalogue.health-data-hub.fr": {"urn:li:dataProduct:essai": "2026-12-30T16:05:12+00:00"}
+  }
+}
+```
+
+Deux cas restent à surveiller :
+
+- **Erreur 500 du HDH** : elle ne bloque pas le jeu, car le HDH y répond aussi pour des jeux qu'il ne crée pas. Le message demande de vérifier dans le Catalogue avant de relancer, sinon un doublon est possible.
+- **Jeu créé sans propriétaire** : si le HDH échoue juste après la création, le jeu existe, mais toute mise à jour est refusée (404). Demandez à l'administrateur du Catalogue de le supprimer, puis retirez de l'état son id et, si elle y est encore, sa ligne de la section `unconfirmed`.
 
 #### Turtle envoyé
 

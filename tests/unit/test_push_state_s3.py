@@ -300,8 +300,19 @@ def test_unusable_state_is_refused_and_left_untouched(tmp_path, s3, hdh, content
     assert s3.objects[STATE_KEY] == content
 
 
-def test_push_stops_at_the_first_id_that_cannot_be_recorded(tmp_path, s3, hdh):
+def test_nothing_is_created_if_the_state_cannot_be_written(tmp_path, s3, hdh):
     s3.refused = {"PUT"}
+
+    result = _push(tmp_path, s3)
+
+    assert result.exit_code == 1
+    assert hdh == []
+    assert "AccessDenied" in result.output
+    assert "1 jeu(x) suivant(s) non traité(s)" in result.output
+
+
+def test_push_stops_at_the_first_id_that_cannot_be_recorded(tmp_path, s3, hdh):
+    s3.writes_before_refusal = 1  # la note de la création
 
     result = _push(tmp_path, s3)
 
@@ -312,7 +323,7 @@ def test_push_stops_at_the_first_id_that_cannot_be_recorded(tmp_path, s3, hdh):
 
 
 def test_each_id_is_recorded_before_the_next_dataset(tmp_path, s3, hdh):
-    s3.writes_before_refusal = 1
+    s3.writes_before_refusal = 2  # la note de la création, puis l'id
 
     _push(tmp_path, s3)
 
