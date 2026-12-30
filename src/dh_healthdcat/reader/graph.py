@@ -45,6 +45,7 @@ SemitypedEntity: TypeAlias = "AspectBag"
 # avec acryl-datahub (ADR-0004 §4).
 DataProductProperties: TypeAlias = "DataProductPropertiesClass"
 SchemaField: TypeAlias = "SchemaFieldClass"
+DatasetProfile: TypeAlias = "DatasetProfileClass"
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,7 +96,7 @@ class DataHubSource(Protocol):
         """Aspects `ASPECTS_READ` de l'entité. Vide si DataHub ne la connaît pas."""
         ...
 
-    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfileClass | None:
+    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfile | None:
         """Dernier `datasetProfile` du Dataset, seule source de `dcat:byteSize`."""
         ...
 
@@ -265,7 +266,7 @@ def aspect_from_json(name: str, raw: dict[str, Any]) -> Any | None:  # noqa: ANN
     return None if aspect_class is None else aspect_class.from_obj(raw)
 
 
-def profile_for_snapshot(profile: DatasetProfileClass) -> DatasetProfileClass:
+def profile_for_snapshot(profile: DatasetProfile) -> DatasetProfile:
     """Le profil réduit à ce que le reader en lit. Le reste ne doit pas quitter DataHub : le
     profil des colonnes contient des valeurs réelles, donc ici des données de santé."""
 
@@ -285,7 +286,7 @@ class DataHubServerSource:
     def get_entity(self, urn: str) -> SemitypedEntity:
         return self._client.get_entity_semityped(urn, aspects=list(aspects_to_read(urn)))
 
-    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfileClass | None:
+    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfile | None:
         """`datasetProfile` est un aspect timeseries : `get_entity_semityped()` ne le rend
         jamais, et `get_aspect` lève `TypeError`. Il se lit par un autre endpoint."""
 
@@ -347,7 +348,7 @@ class ReadContext:
 
     source: DataHubSource
     _entity_cache: dict[str, SemitypedEntity] = field(default_factory=dict, init=False)
-    _profile_cache: dict[str, DatasetProfileClass | None] = field(
+    _profile_cache: dict[str, DatasetProfile | None] = field(
         default_factory=dict, init=False, repr=False
     )
     _property_definitions: dict[str, PropertyDefinition] | None = field(
@@ -365,7 +366,7 @@ class ReadContext:
             self._entity_cache[urn] = cached
         return cached
 
-    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfileClass | None:
+    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfile | None:
         """Dernier `datasetProfile` d'un Dataset, ou None ; mémoïsé, None compris."""
 
         if dataset_urn not in self._profile_cache:

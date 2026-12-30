@@ -45,12 +45,12 @@ from dh_healthdcat.emit.push_registry import (
     StateWriteError,
 )
 from dh_healthdcat.hdh_catalog import HdhCatalog, HdhCatalogError
+from dh_healthdcat.iri import is_absolute_iri
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.output_contract import check_output
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
 from dh_healthdcat.reader.dataproduct import read_data_product
 from dh_healthdcat.reader.graph import ReadContext
-from dh_healthdcat.reader.values import is_absolute_iri
 from dh_healthdcat.validate.shacl import ShaclResult, validate_graph
 
 

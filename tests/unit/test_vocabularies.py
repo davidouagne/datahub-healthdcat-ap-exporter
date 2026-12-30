@@ -1,5 +1,5 @@
 """Résolution des vocabulaires contrôlés : succès et échec explicite (pas de
-repli silencieux façon "NA"@en — voir mapping/vocabularies.py)."""
+repli silencieux façon "NA"@en — voir vocabularies.py)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from dh_healthdcat import sp_definitions
-from dh_healthdcat.mapping import vocabularies as v
+from dh_healthdcat import vocabularies as v
 from dh_healthdcat.model import IssueReport, ValidationIssue
 
 

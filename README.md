@@ -341,9 +341,11 @@ src/dh_healthdcat/
   verification.py          # verify-hdh : ce que le HDH a conservé des jeux envoyés
   model.py                 # modèle pivot (HealthDataset, Distribution, Agent...)
   selection.py             # filtres --urn/--domain/--tag, partagés par les deux commandes
+  vocabularies.py, vocab/  # vocabulaires contrôlés : code court → URI d'autorité
+  iri.py                   # règle des IRI acceptées
   config.py                # résolution de l'instance du Catalogue de métadonnées (profils)
   reader/                  # DataHub → modèle pivot
-  mapping/                 # modèle pivot → triples RDF, vocabulaires contrôlés
+  mapping/                 # modèle pivot → triples RDF
   emit/                    # sérialisation fichier, client API HDH, registre des envois (ids HDH, Turtle envoyés)
   validate/                # validation SHACL, règles officielles de la Release 8 (release8/, généré)
 tests/                     # tests unitaires, fixtures sans dépendance réseau

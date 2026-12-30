@@ -7,7 +7,7 @@ import pytest
 from rdflib import URIRef
 
 from dh_healthdcat import sp
-from dh_healthdcat.mapping import vocabularies as v
+from dh_healthdcat import vocabularies as v
 from dh_healthdcat.mapping.namespaces import ADMS, DCAT, DCT
 from dh_healthdcat.model import Severity
 from dh_healthdcat.pipeline import Prepared, prepare

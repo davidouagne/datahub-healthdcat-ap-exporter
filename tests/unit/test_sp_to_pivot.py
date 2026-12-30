@@ -12,8 +12,7 @@ from typing import Any, NamedTuple
 
 import pytest
 
-from dh_healthdcat import sp_definitions
-from dh_healthdcat.mapping import vocabularies
+from dh_healthdcat import sp_definitions, vocabularies
 from dh_healthdcat.model import HealthDataset
 from dh_healthdcat.reader.dataproduct import read_data_product
 from tests.fixtures.fake_datahub import ASSET_URN, BASE_URI, DATAPRODUCT_URN, build_context

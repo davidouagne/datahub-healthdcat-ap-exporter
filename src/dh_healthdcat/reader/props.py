@@ -25,7 +25,7 @@ from collections.abc import Sequence
 from typing import TypedDict, TypeVar
 
 from dh_healthdcat import sp, sp_definitions
-from dh_healthdcat.mapping.vocabularies import Vocabulary, load, resolve_or_warn
+from dh_healthdcat.iri import is_absolute_iri
 from dh_healthdcat.model import IssueReport
 from dh_healthdcat.reader import urns
 from dh_healthdcat.reader.graph import SemitypedEntity
@@ -33,9 +33,9 @@ from dh_healthdcat.reader.values import (
     absolute_iri_or_warn,
     count_or_warn,
     email_or_warn,
-    is_absolute_iri,
     is_filled,
 )
+from dh_healthdcat.vocabularies import Vocabulary, load, resolve_or_warn
 
 _T = TypeVar("_T")
 _B = TypeVar("_B", int, dt.date)  # borne

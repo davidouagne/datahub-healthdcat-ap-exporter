@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from rdflib import URIRef
 
-from dh_healthdcat.mapping import vocabularies as v
+from dh_healthdcat import vocabularies as v
 from dh_healthdcat.mapping.namespaces import ADMS, DCAT, DCT
 from dh_healthdcat.pipeline import Prepared, prepare
 from tests.fixtures.fake_datahub import (

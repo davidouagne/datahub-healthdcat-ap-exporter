@@ -20,7 +20,7 @@ Fichiers vendus : `AccessRights`, `ApplicableRegulations`, `DatasetType`,
 (`PersonalData`, `HealthCategories`, `HealthTheme`, `DatasetType`, `PublisherType`,
 `FileType`, `ApplicableRegulations`) et
 leurs corrections sont consignés dans
-[`docs/research/hdh-healthdcat-ap-gaps.md`](../../../../docs/research/hdh-healthdcat-ap-gaps.md),
+[`docs/research/hdh-healthdcat-ap-gaps.md`](../../../docs/research/hdh-healthdcat-ap-gaps.md),
 avec la politique appliquée.
 
 `ApplicableRegulations` porte `accepts_any_uri` : en plus de ses codes, toute URI absolue est émise

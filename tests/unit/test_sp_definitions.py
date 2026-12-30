@@ -11,8 +11,7 @@ from datahub.api.entities.structuredproperties.structuredproperties import Struc
 from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
-from dh_healthdcat import sp, sp_definitions
-from dh_healthdcat.mapping import vocabularies
+from dh_healthdcat import sp, sp_definitions, vocabularies
 
 
 def test_definitions_file_holds_local_names_only():

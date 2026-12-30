@@ -54,12 +54,12 @@ déjà résolues, entre le reader DataHub et le mapping RDF. Ne connaît ni Data
 _Avoid_: DTO, représentation intermédiaire, modèle interne
 
 **Vocabulaire d'auteur**:
-Un fichier `mapping/vocab/*.yml` écrit par ce projet (pas repris du HDH), mappant des
+Un fichier `vocab/*.yml` écrit par ce projet (pas repris du HDH), mappant des
 codes courts vers des URIs d'autorité.
 _Avoid_: custom vocab, vocabulaire local
 
 **Vocabulaire vendu**:
-Un fichier `mapping/vocab/*.yml` issu des dictionnaires du Catalogue HDH, puis corrigé là où
+Un fichier `vocab/*.yml` issu des dictionnaires du Catalogue HDH, puis corrigé là où
 la documentation officielle (HealthDCAT-AP, DPV) le contredit : c'est elle qui fait foi
 (ADR-0007). Écarts et corrections consignés dans `docs/research/hdh-healthdcat-ap-gaps.md`.
 _Avoid_: vocabulaire importé, vocabulaire miroir

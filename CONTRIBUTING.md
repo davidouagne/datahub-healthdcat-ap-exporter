@@ -51,12 +51,15 @@ reader/  →  mapping/  →  validate/  →  emit/
   en modèle pivot (`model.py`). `snapshot.py` enregistre ces lectures et les rejoue ; un aspect
   ajouté à `ASPECTS_READ` demande d'augmenter son `FORMAT`.
 - **`mapping/`** — convertit le modèle pivot en triples RDF HealthDCAT-AP
-  (namespaces, vocabulaires contrôlés dans `mapping/vocab/*.yml`, `agent.py`,
-  `dataset.py`, `distribution.py`). Toute propriété émise doit être décrite dans le contrat de
+  (namespaces, `agent.py`, `dataset.py`, `distribution.py`). Toute propriété émise doit être décrite dans le contrat de
   sortie, `mapping/output_contract.yml` : `pipeline.py` y compare chaque graphe avant SHACL, et
   un écart arrête la commande. Une propriété ou une classe qu'aucune règle embarquée de la
   Release 8 ne nomme y porte une `justification`, et une entrée qu'aucun export de référence
   n'émet est à retirer : des tests le vérifient.
+- **`vocabularies.py`** — vocabulaires contrôlés, dans `vocab/*.yml` : code court DataHub → URI
+  d'autorité. Partagés par `reader/`, `mapping/` et les définitions de SP.
+- **`iri.py`** — `is_absolute_iri`, la règle des IRI acceptées. Les contrôles qui avertissent, comme
+  `absolute_iri_or_warn`, restent dans `reader/values.py`.
 - **`validate/`** — valide le graphe RDF produit avec les règles officielles de
   la Release 8 (`validate/release8/`, généré par `scripts/build_embedded_rules.py`).
 - **`emit/`** — sérialise le graphe vers un fichier (Turtle, JSON-LD,
@@ -404,7 +407,7 @@ et [`docs/adr/0003-chaine-ci-cd.md`](docs/adr/0003-chaine-ci-cd.md).
 1. `uv run pytest` doit passer.
 2. Toute nouvelle correspondance de champ DataHub → HealthDCAT-AP doit être
    reflétée dans `docs/mapping.md`.
-3. Si le changement touche un vocabulaire contrôlé (`mapping/vocab/*.yml`),
+3. Si le changement touche un vocabulaire contrôlé (`vocab/*.yml`),
    vérifier la valeur exacte dans la documentation officielle (ADR-0007), puis avec
    le validateur officiel, plutôt que de supposer l'identifiant DPV/DCAT-AP nu
-   (voir `mapping/vocab/README.md`).
+   (voir `vocab/README.md`).

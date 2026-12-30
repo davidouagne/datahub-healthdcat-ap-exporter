@@ -12,13 +12,10 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime, timedelta
-from urllib.parse import urlsplit
 
+from dh_healthdcat.iri import is_absolute_iri
 from dh_healthdcat.model import IssueReport
 
-# Caractères interdits dans une IRIREF (grammaire Turtle), espaces Unicode, et
-# demi-codets isolés, qui n'ont pas de forme UTF-8.
-_FORBIDDEN_IN_IRI = re.compile(r'[\x00-\x20<>"{}|^`\\\s\ud800-\udfff]')
 # Une seule adresse, sans nom d'affichage ; le reste est du ressort d'`is_absolute_iri`.
 _EMAIL = re.compile(r"(?!/)[^@,;:()\[\]]+@[\w-]+(\.[\w-]+)+")
 _MAILTO = "mailto:"
@@ -35,19 +32,6 @@ def is_filled(value: str | float) -> bool:
     """Valeur de SP réellement saisie : un texte vide compte comme absent (#279)."""
 
     return not isinstance(value, str) or text_or_none(value) is not None
-
-
-def is_absolute_iri(value: str) -> bool:
-    """Schéma suivi d'une adresse, pas `https://` seul, sans aucun caractère que rdflib
-    refuserait d'écrire."""
-
-    if _FORBIDDEN_IN_IRI.search(value):
-        return False
-    try:
-        parts = urlsplit(value)
-    except ValueError:  # ex. `http://[x` : crochet d'adresse IPv6 non fermé
-        return False
-    return bool(parts.scheme and (parts.netloc or parts.path))
 
 
 def absolute_iri_or_warn(

@@ -18,8 +18,7 @@ from typing import Any
 
 import yaml
 
-from dh_healthdcat import sp
-from dh_healthdcat.mapping import vocabularies
+from dh_healthdcat import sp, vocabularies
 
 DEFINITIONS_FILE = Path(__file__).with_name("sp_definitions.yml")
 DEFAULT_FILE_NAME = "structured-properties.yml"

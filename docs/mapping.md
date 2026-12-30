@@ -236,7 +236,7 @@ incomplets).
 | `csvw:Table` → `csvw:column` | | | `schemaMetadata.fields` ; `csvw:name` = `fieldPath` brut ; `csvw:title` = chemin lisible (`adresse.ville` pour une colonne imbriquée) ; `dct:description` = description saisie dans l'interface (`editableSchemaMetadata`), sinon celle de l'ingestion (`schemaMetadata`). Obligatoire en Release 8 : à défaut, le titre de la colonne, avec un WARNING par table (#222, #241). Colonne en double : la première est gardée ; description saisie pour une colonne absente du schéma : ignorée ; un WARNING dans les deux cas (#302) |
 | `csvw:Table` → `csvw:tableSchema` → `csvw:Schema` | | | schéma de la table, défini par [CSVW](https://www.w3.org/ns/csvw) (W3C) et non par la Release 8 : `csvw:column`, les mêmes colonnes que la table, et `csvw:primaryKey`, le `csvw:name` de chaque colonne de la clé primaire. Clé de la source : `schemaMetadata.primaryKeys` et colonnes `isPartOfKey`, réunis ; sinon seulement, clé saisie dans DataHub (`editablePrimaryKeys`), comme dans l'interface. Clé saisie en plus de celle de la source, ou chemin qui ne désigne pas une seule colonne → WARNING, ignoré (#343) |
 
-## Vocabulaires (`mapping/vocab/`)
+## Vocabulaires (`vocab/`)
 
 11 fichiers vendus depuis
 `hdh/.../controlled_vocabulary/controled_voc_dicts/` (voir `vocab/README.md`

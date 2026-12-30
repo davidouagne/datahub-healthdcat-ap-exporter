@@ -22,8 +22,8 @@ from dh_healthdcat.mapping.cited import cite
 from dh_healthdcat.mapping.namespaces import ADMS, CSVW, DCAT, DCATAP, DCT
 from dh_healthdcat.mapping.nodes import node_uri
 from dh_healthdcat.mapping.requirements import MappingReport
-from dh_healthdcat.mapping.vocabularies import MEDIA_TYPE_BY_FORMAT
 from dh_healthdcat.model import Distribution, Table
+from dh_healthdcat.vocabularies import MEDIA_TYPE_BY_FORMAT
 
 
 def add_distribution(
