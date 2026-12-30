@@ -77,9 +77,9 @@ reader/  →  mapping/  →  validate/  →  emit/
 - **`config.py`** — résout l'instance du HDH pour `push-hdh` et `verify-hdh` (URL, clé), l'URI de base
   et l'emplacement de l'état de poussée
   par profils nommés déclarés dans `.dh-healthdcat.yml`. Séparé en deux :
-  chargement (I/O sur le fichier YAML) et résolution (fonction pure,
-  `resolve_target`, sans accès à `os.environ` — l'environnement lui est
-  injecté), pour rester testable hors ligne sans `monkeypatch`.
+  chargement (I/O sur le fichier YAML) et résolution (une fonction pure par
+  commande, `resolve_export`, `resolve_push` et `resolve_verification`, qui rend tous ses réglages
+  en un seul appel, sans accès à `os.environ` — l'environnement lui est injecté), pour rester testable hors ligne sans `monkeypatch`.
 - **`pipeline.py`** — orchestre les quatre étapes ci-dessus et produit une
   séquence d'outcomes typés (`Prepared`/`Unreadable`/`Rejected` pour
   `prepare()`, plus `Pushed`/`Planned`/`PushFailed`/`Unconfirmed`/`Unrecorded` pour `push()`) : c'est le

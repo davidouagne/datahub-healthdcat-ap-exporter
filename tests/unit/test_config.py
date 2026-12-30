@@ -7,9 +7,10 @@ appel réseau :
 1. `normalize_url` — fonction pure, l'unique normalisation du dépôt (REQ-010).
 2. `find_config_file`/`load_config` — I/O sur `tmp_path`, jamais sur le
    répertoire courant ou le home réels du poste qui exécute la suite.
-3. `resolve_target` — fonction pure (REQ-007) : `env` est toujours injecté en
-   dict, jamais lu depuis `os.environ` réel, donc aucun `monkeypatch` requis
-   nulle part dans ce fichier."""
+3. `resolve_export`, `resolve_push`, `resolve_verification` — fonctions pures
+   (REQ-007) : `env` est toujours injecté en dict, jamais lu depuis
+   `os.environ` réel, donc aucun `monkeypatch` requis nulle part dans ce
+   fichier."""
 
 from __future__ import annotations
 
@@ -22,13 +23,14 @@ from dh_healthdcat.config import (
     Config,
     ConfigError,
     Profile,
+    PushSettings,
     S3Location,
     find_config_file,
     load_config,
     normalize_url,
-    resolve_base_uri,
-    resolve_state_location,
-    resolve_target,
+    resolve_export,
+    resolve_push,
+    resolve_verification,
 )
 
 
@@ -211,13 +213,28 @@ class TestLoadConfig:
             load_config(path)
 
 
-class TestResolveTarget:
+API_KEYS = {
+    "CLI_KEY": "clé de CLI_KEY",
+    "PROFILE_KEY": "clé de PROFILE_KEY",
+    DEFAULT_API_KEY_ENV: "clé par défaut",
+}
+
+
+def _push(*, config: Config | None, env: dict[str, str], **options: str | None) -> PushSettings:
+    """`resolve_push`, où un test ne donne que les options qu'il vise."""
+
+    given = dict.fromkeys(("cli_url", "cli_profile", "cli_state_file", "cli_api_key_env"))
+    given |= {"cli_base_uri": "https://example.org", "cli_api_key": "mdc_x"}
+    return resolve_push(config=config, env=env, **{**given, **options})
+
+
+class TestResolvePush:
     def test_cli_url_wins_over_env_and_profile(self):
         config = Config(
             path=None, profiles={"prod": Profile(name="prod", url="https://profile.test")}
         )
 
-        resolved = resolve_target(
+        resolved = _push(
             config=config,
             env={"HDH_URL": "https://env.test"},
             cli_url="https://cli.test",
@@ -232,7 +249,7 @@ class TestResolveTarget:
             path=None, profiles={"prod": Profile(name="prod", url="https://profile.test")}
         )
 
-        resolved = resolve_target(
+        resolved = _push(
             config=config,
             env={"HDH_URL": "https://env.test"},
             cli_url=None,
@@ -247,7 +264,7 @@ class TestResolveTarget:
             path=None, profiles={"prod": Profile(name="prod", url="https://profile.test")}
         )
 
-        resolved = resolve_target(
+        resolved = _push(
             config=config, env={}, cli_url=None, cli_profile="prod", cli_api_key_env=None
         )
 
@@ -259,7 +276,7 @@ class TestResolveTarget:
             path=None, profiles={"prod": Profile(name="prod", url="https://Profile.test:443/")}
         )
 
-        resolved = resolve_target(
+        resolved = _push(
             config=config, env={}, cli_url=None, cli_profile="prod", cli_api_key_env=None
         )
 
@@ -267,9 +284,7 @@ class TestResolveTarget:
 
     def test_no_url_anywhere_raises(self):
         with pytest.raises(ConfigError, match="URL"):
-            resolve_target(
-                config=None, env={}, cli_url=None, cli_profile=None, cli_api_key_env=None
-            )
+            _push(config=None, env={}, cli_url=None, cli_profile=None, cli_api_key_env=None)
 
     def test_unknown_profile_raises_listing_known_profiles(self):
         config = Config(
@@ -281,9 +296,7 @@ class TestResolveTarget:
         )
 
         with pytest.raises(ConfigError, match="dev") as excinfo:
-            resolve_target(
-                config=config, env={}, cli_url=None, cli_profile="preprd", cli_api_key_env=None
-            )
+            _push(config=config, env={}, cli_url=None, cli_profile="preprd", cli_api_key_env=None)
 
         assert "prod" in str(excinfo.value)
 
@@ -294,7 +307,7 @@ class TestResolveTarget:
         config = Config(path=None, profiles={"dev": Profile(name="dev", url="https://dev.test")})
 
         with pytest.raises(ConfigError, match="preprd"):
-            resolve_target(
+            _push(
                 config=config,
                 env={},
                 cli_url="https://cli.test",
@@ -305,7 +318,7 @@ class TestResolveTarget:
     def test_sole_profile_used_when_no_selection(self):
         config = Config(path=None, profiles={"only": Profile(name="only", url="https://only.test")})
 
-        resolved = resolve_target(
+        resolved = _push(
             config=config, env={}, cli_url=None, cli_profile=None, cli_api_key_env=None
         )
 
@@ -321,7 +334,7 @@ class TestResolveTarget:
             },
         )
 
-        resolved = resolve_target(
+        resolved = _push(
             config=config,
             env={},
             cli_url="https://cli.test",
@@ -342,7 +355,7 @@ class TestResolveTarget:
             default_profile="prod",
         )
 
-        resolved = resolve_target(
+        resolved = _push(
             config=config, env={}, cli_url=None, cli_profile=None, cli_api_key_env=None
         )
 
@@ -358,7 +371,7 @@ class TestResolveTarget:
             default_profile="prod",
         )
 
-        resolved = resolve_target(
+        resolved = _push(
             config=config,
             env={"HDH_PROFILE": "prod"},
             cli_url=None,
@@ -376,11 +389,16 @@ class TestResolveTarget:
             },
         )
 
-        resolved = resolve_target(
-            config=config, env={}, cli_url=None, cli_profile="prod", cli_api_key_env="CLI_KEY"
+        resolved = _push(
+            config=config,
+            env=API_KEYS,
+            cli_api_key=None,
+            cli_url=None,
+            cli_profile="prod",
+            cli_api_key_env="CLI_KEY",
         )
 
-        assert resolved.api_key_env == "CLI_KEY"
+        assert resolved.api_key == "clé de CLI_KEY"
 
     def test_profile_api_key_env_used_when_no_cli_override(self):
         config = Config(
@@ -390,18 +408,28 @@ class TestResolveTarget:
             },
         )
 
-        resolved = resolve_target(
-            config=config, env={}, cli_url=None, cli_profile="prod", cli_api_key_env=None
+        resolved = _push(
+            config=config,
+            env=API_KEYS,
+            cli_api_key=None,
+            cli_url=None,
+            cli_profile="prod",
+            cli_api_key_env=None,
         )
 
-        assert resolved.api_key_env == "PROFILE_KEY"
+        assert resolved.api_key == "clé de PROFILE_KEY"
 
     def test_default_api_key_env_when_nothing_declared(self):
-        resolved = resolve_target(
-            config=None, env={}, cli_url="https://cli.test", cli_profile=None, cli_api_key_env=None
+        resolved = _push(
+            config=None,
+            env=API_KEYS,
+            cli_api_key=None,
+            cli_url="https://cli.test",
+            cli_profile=None,
+            cli_api_key_env=None,
         )
 
-        assert resolved.api_key_env == DEFAULT_API_KEY_ENV
+        assert resolved.api_key == "clé par défaut"
 
     def test_resolution_is_field_by_field_not_source_by_source(self):
         """REQ-005 : --profile prod --api-key-env K prend l'URL du profil et
@@ -415,18 +443,48 @@ class TestResolveTarget:
             },
         )
 
-        resolved = resolve_target(
-            config=config, env={}, cli_url=None, cli_profile="prod", cli_api_key_env="CLI_KEY"
+        resolved = _push(
+            config=config,
+            env=API_KEYS,
+            cli_api_key=None,
+            cli_url=None,
+            cli_profile="prod",
+            cli_api_key_env="CLI_KEY",
         )
 
         assert resolved.url == "https://prod.test"
-        assert resolved.api_key_env == "CLI_KEY"
+        assert resolved.api_key == "clé de CLI_KEY"
+
+    def test_empty_api_key_option_falls_back_to_the_environment(self):
+        resolved = _push(config=None, env=API_KEYS, cli_url="https://cli.test", cli_api_key="")
+
+        assert resolved.api_key == "clé par défaut"
 
 
-class TestResolveBaseUri:
+class TestApiKeyIsNeverShown:
+    def test_push_settings(self):
+        settings = _push(config=None, env={}, cli_url="https://hdh.test", cli_api_key="mdc_SECRET")
+
+        assert settings.api_key == "mdc_SECRET"
+        assert "SECRET" not in repr(settings)
+
+    def test_verification_settings(self):
+        settings = resolve_verification(
+            config=None,
+            env={DEFAULT_API_KEY_ENV: "mdc_SECRET"},
+            cli_profile=None,
+            cli_url="https://hdh.test",
+            cli_state_file=None,
+        )
+
+        assert settings.api_key == "mdc_SECRET"
+        assert "SECRET" not in repr(settings)
+
+
+class TestResolveExport:
     """URI de base (ADR-0005 §4) : `--base-uri` > `base_uri` du profil
     sélectionné, jamais de défaut. Mêmes règles de sélection de profil que
-    `resolve_target`."""
+    `resolve_push`."""
 
     def _config(self, **profiles: str | None) -> Config:
         return Config(
@@ -438,7 +496,7 @@ class TestResolveBaseUri:
         config = self._config(prod="https://data.exemple.fr")
 
         assert (
-            resolve_base_uri(config=config, env={}, cli_base_uri=None, cli_profile=None)
+            resolve_export(config=config, env={}, cli_base_uri=None, cli_profile=None).base_uri
             == "https://data.exemple.fr"
         )
 
@@ -446,25 +504,25 @@ class TestResolveBaseUri:
         config = self._config(prod="https://data.exemple.fr")
 
         assert (
-            resolve_base_uri(
+            resolve_export(
                 config=config, env={}, cli_base_uri="https://autre.fr/", cli_profile="prod"
-            )
+            ).base_uri
             == "https://autre.fr"
         )
 
-    def test_profile_is_selected_like_resolve_target(self):
+    def test_profile_is_selected_like_resolve_push(self):
         config = self._config(dev="https://dev.fr", prod="https://prod.fr")
 
         assert (
-            resolve_base_uri(
+            resolve_export(
                 config=config, env={"HDH_PROFILE": "prod"}, cli_base_uri=None, cli_profile=None
-            )
+            ).base_uri
             == "https://prod.fr"
         )
 
     def test_nothing_declared_says_how_to_declare_it(self):
         with pytest.raises(ConfigError, match="--base-uri") as exc:
-            resolve_base_uri(config=None, env={}, cli_base_uri=None, cli_profile=None)
+            resolve_export(config=None, env={}, cli_base_uri=None, cli_profile=None)
 
         assert "base_uri" in str(exc.value)
 
@@ -472,27 +530,25 @@ class TestResolveBaseUri:
         config = self._config(prod=None)
 
         with pytest.raises(ConfigError, match="profil 'prod'"):
-            resolve_base_uri(config=config, env={}, cli_base_uri=None, cli_profile=None)
+            resolve_export(config=config, env={}, cli_base_uri=None, cli_profile=None)
 
     def test_relative_option_is_rejected(self):
         with pytest.raises(ConfigError, match="--base-uri doit être une URI http"):
-            resolve_base_uri(config=None, env={}, cli_base_uri="exemple.fr", cli_profile=None)
+            resolve_export(config=None, env={}, cli_base_uri="exemple.fr", cli_profile=None)
 
     @pytest.mark.parametrize("value", ["https://exa mple.org", "https://x.org/a b", "http://[x"])
     def test_invalid_iri_is_rejected(self, value):
         with pytest.raises(ConfigError, match="--base-uri doit être une URI http"):
-            resolve_base_uri(config=None, env={}, cli_base_uri=value, cli_profile=None)
+            resolve_export(config=None, env={}, cli_base_uri=value, cli_profile=None)
 
     def test_invalid_port_is_rejected(self):
         with pytest.raises(ConfigError, match="--base-uri a un port invalide"):
-            resolve_base_uri(
-                config=None, env={}, cli_base_uri="https://x.org:abc", cli_profile=None
-            )
+            resolve_export(config=None, env={}, cli_base_uri="https://x.org:abc", cli_profile=None)
 
     @pytest.mark.parametrize("value", ["https://x.org/#c", "https://x.org/?a=b", "https://x.org/#"])
     def test_query_or_fragment_is_rejected(self, value):
         with pytest.raises(ConfigError, match=r"--base-uri .*`\?` ni `#`"):
-            resolve_base_uri(config=None, env={}, cli_base_uri=value, cli_profile=None)
+            resolve_export(config=None, env={}, cli_base_uri=value, cli_profile=None)
 
     def test_profile_base_uri_is_validated_at_load(self, tmp_path):
         path = tmp_path / "config.yml"
@@ -519,9 +575,13 @@ class TestStateLocation:
         return load_config(path)
 
     def _resolve(self, config: Config | None, cli_state_file: str | None = None):
-        return resolve_state_location(
-            config=config, env={}, cli_state_file=cli_state_file, cli_profile=None
-        )
+        return resolve_verification(
+            config=config,
+            env={},
+            cli_profile=None,
+            cli_url="https://hdh.test",
+            cli_state_file=cli_state_file,
+        ).state_location
 
     def test_default_is_the_local_file(self):
         assert self._resolve(None) == Path(".dh-healthdcat-state.json")
