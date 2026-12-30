@@ -28,7 +28,7 @@ def _read(urn: str, name: str, *values: str):
     """Jeu lu, anomalies de la lecture et du mapping, et graphe."""
 
     ctx = build_context()
-    entity = ctx.graph.asset(urn) if urn == ASSET_URN else ctx.graph.data_product(urn)
+    entity = ctx.source.asset(urn) if urn == ASSET_URN else ctx.source.data_product(urn)
     if name.startswith("creator"):  # sans nom, un creator est omis
         entity.set_sp("creatorName", "Créateur")
     entity.set_sp(name, *values)
@@ -116,7 +116,7 @@ def test_accepted_addresses_survive_every_output_format():
 @pytest.mark.parametrize("value", INVALID_ADDRESSES)
 def test_landing_page_and_pages_get_the_same_check(value):
     ctx = build_context()
-    ctx.graph.data_product().set_documentation(external_url=value, links=[value])
+    ctx.source.data_product().set_documentation(external_url=value, links=[value])
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -130,7 +130,7 @@ def test_parent_with_an_unusable_id_is_ignored_with_a_warning():
     """L'identifiant fautif est celui du parent : l'enfant reste exporté."""
 
     ctx = build_context()
-    ctx.graph.data_product().set_parent("urn:li:dataProduct:mon jeu")
+    ctx.source.data_product().set_parent("urn:li:dataProduct:mon jeu")
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -175,7 +175,7 @@ def test_invalid_email_is_ignored_with_a_warning(name, value):
 
 def _prepare(name: str, *values: str, strict: bool = True):
     ctx = build_context()
-    ctx.graph.data_product().set_sp(name, *values)
+    ctx.source.data_product().set_sp(name, *values)
     [outcome] = prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI, strict=strict)
     return outcome
 
@@ -198,7 +198,7 @@ def test_contact_point_needs_only_an_email_or_a_url(name, kept, values):
 
 def test_contact_point_with_only_a_url_is_exported():
     ctx = build_context()
-    data_product = ctx.graph.data_product()
+    data_product = ctx.source.data_product()
     data_product.set_sp("contactPointName")
     data_product.set_sp("contactPointEmail")
     data_product.set_sp("contactPointUrl", "https://x.fr/contact")
@@ -213,7 +213,7 @@ def test_contact_point_with_only_a_url_is_exported():
 
 def test_contact_point_without_a_name_reports_each_invalid_value():
     ctx = build_context()
-    data_product = ctx.graph.data_product()
+    data_product = ctx.source.data_product()
     data_product.set_sp("contactPointName")
     data_product.set_sp("contactPointEmail", "x")
     data_product.set_sp("contactPointUrl", "www.x.fr")
@@ -280,7 +280,7 @@ def _context_with_an_unwritable_dataproduct(faulty_urn: str = UNWRITABLE_URN):
     """Deux DataProducts valides, dont un avec un identifiant inutilisable en IRI."""
 
     ctx = build_context()
-    ctx.graph.copy_data_product(faulty_urn, title="Jeu à identifiant invalide")
+    ctx.source.copy_data_product(faulty_urn, title="Jeu à identifiant invalide")
     return ctx
 
 
@@ -303,7 +303,7 @@ def test_unwritable_dataset_is_rejected_and_the_others_are_prepared(strict):
 
 def _context_with_an_invalid_mandatory_address():
     ctx = _context_with_an_unwritable_dataproduct("urn:li:dataProduct:adresse")
-    data_product = ctx.graph.data_product("urn:li:dataProduct:adresse")
+    data_product = ctx.source.data_product("urn:li:dataProduct:adresse")
     data_product.set_sp("hdabHomepage", "https://x.fr/a b")
     data_product.set_sp("hdabEmail")
     return ctx

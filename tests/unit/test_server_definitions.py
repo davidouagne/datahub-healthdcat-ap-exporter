@@ -35,9 +35,9 @@ def _mismatches(outcome) -> list[tuple[Severity, str, str, str]]:
 
 def test_only_the_data_product_whose_asset_fills_the_property_is_excluded():
     ctx = build_context()
-    ctx.graph.copy_asset(OTHER_ASSET_URN, title="Autre")
-    ctx.graph.copy_data_product(OTHER_URN, title="Autre").replace_asset(ASSET_URN, OTHER_ASSET_URN)
-    ctx.graph.asset(ASSET_URN).set_sp("downloadUrl", "https://x.fr/a")
+    ctx.source.copy_asset(OTHER_ASSET_URN, title="Autre")
+    ctx.source.copy_data_product(OTHER_URN, title="Autre").replace_asset(ASSET_URN, OTHER_ASSET_URN)
+    ctx.source.asset(ASSET_URN).set_sp("downloadUrl", "https://x.fr/a")
     redefine(ctx, "downloadUrl", cardinality="MULTIPLE")
 
     filled, unfilled = _prepare(ctx, DATAPRODUCT_URN, OTHER_URN)
@@ -87,7 +87,7 @@ def test_property_filled_by_several_assets_is_reported_for_each():
 )
 def test_string_and_rich_text_are_equivalent(name, server_type):
     ctx = build_context()
-    ctx.graph.data_product().set_sp(name, "Texte")
+    ctx.source.data_product().set_sp(name, "Texte")
     redefine(ctx, name, value_type=server_type)
 
     [outcome] = _prepare(ctx)
@@ -99,7 +99,7 @@ def test_string_and_rich_text_are_equivalent(name, server_type):
 @pytest.mark.parametrize("values", [(), ("  ",)])
 def test_property_left_empty_never_excludes_the_dataset(values):
     ctx = build_context()
-    ctx.graph.data_product().set_sp("acronym", *values)
+    ctx.source.data_product().set_sp("acronym", *values)
     redefine(ctx, "acronym", cardinality="MULTIPLE")
 
     [outcome] = _prepare(ctx)
@@ -112,8 +112,8 @@ def test_incomplete_sample_still_excludes_the_dataset():
     """D5 vaut pour tout asset lu, même un échantillon omis faute de `accessUrl`."""
 
     ctx = build_context()
-    ctx.graph.asset(SAMPLE_URN).set_sp("accessUrl")
-    ctx.graph.asset(SAMPLE_URN).set_sp("downloadUrl", "https://x.fr/a")
+    ctx.source.asset(SAMPLE_URN).set_sp("accessUrl")
+    ctx.source.asset(SAMPLE_URN).set_sp("downloadUrl", "https://x.fr/a")
     redefine(ctx, "downloadUrl", cardinality="MULTIPLE")
 
     [outcome] = _prepare(ctx)
@@ -124,9 +124,11 @@ def test_incomplete_sample_still_excludes_the_dataset():
 
 def test_asset_outside_the_output_ports_is_not_checked():
     ctx = build_context()
-    ctx.graph.copy_asset(OTHER_ASSET_URN, title="Hors port").set_sp("downloadUrl", "https://x.fr/a")
-    ctx.graph.data_product().add_asset(OTHER_ASSET_URN)
-    ctx.graph.data_product().set_output_ports(ASSET_URN)
+    ctx.source.copy_asset(OTHER_ASSET_URN, title="Hors port").set_sp(
+        "downloadUrl", "https://x.fr/a"
+    )
+    ctx.source.data_product().add_asset(OTHER_ASSET_URN)
+    ctx.source.data_product().set_output_ports(ASSET_URN)
     redefine(ctx, "downloadUrl", cardinality="MULTIPLE")
 
     [outcome] = _prepare(ctx)
@@ -138,7 +140,7 @@ def test_asset_outside_the_output_ports_is_not_checked():
 def test_property_unknown_to_the_server_is_a_warning_only(urn):
     name = "acronym" if urn == DATAPRODUCT_URN else "downloadUrl"
     ctx = build_context()
-    entity = ctx.graph.data_product() if urn == DATAPRODUCT_URN else ctx.graph.asset(urn)
+    entity = ctx.source.data_product() if urn == DATAPRODUCT_URN else ctx.source.asset(urn)
     entity.set_sp(name, "https://x.fr/a")
     del ctx.property_definitions[sp.qualified(name)]
 

@@ -3,7 +3,7 @@ REQ-402 à 405, ADR-0008 §4).
 
 Il ne contient ni adresse ni jeton DataHub, ni l'URI de base, à fournir au rejeu.
 
-Le rejeu passe par le même `ReadContext` que la lecture : seul le `GraphLike` change."""
+Le rejeu passe par le même `ReadContext` que la lecture : seul le `DataHubSource` change."""
 
 from __future__ import annotations
 
@@ -103,7 +103,7 @@ def load(content: bytes) -> tuple[ReadContext, list[str]]:
         selected = [str(urn) for urn in document["selection"]]
     except Exception as exc:  # avrogen lève aussi des `Exception` nues
         raise SnapshotError(f"contenu invalide ({type(exc).__name__} : {exc})") from exc
-    ctx = ReadContext(graph=graph, _property_definitions=definitions, _server_info=server)
+    ctx = ReadContext(source=graph, _property_definitions=definitions, _server_info=server)
     return ctx, selected
 
 
@@ -115,7 +115,7 @@ def _decode_entity(aspects: dict[str, Any]) -> SemitypedEntity:
 
 
 class _SnapshotGraph:
-    """`GraphLike` qui ne répond qu'avec ce que l'instantané contient."""
+    """`DataHubSource` qui ne répond qu'avec ce que l'instantané contient."""
 
     def __init__(
         self,

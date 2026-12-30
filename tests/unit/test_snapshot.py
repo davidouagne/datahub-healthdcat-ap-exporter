@@ -32,7 +32,7 @@ def ctx(monkeypatch):
     context = build_context()
     if not hasattr(dh, "DataProductsClass"):  # aspect que le client 1.7.0 écarte
         for urn in (ASSET_URN, SAMPLE_URN):
-            context.graph.asset(urn).remove_memberships()
+            context.source.asset(urn).remove_memberships()
     monkeypatch.setattr(cli_module, "from_env", lambda: context)
     return context
 
@@ -73,8 +73,8 @@ def test_a_replayed_export_is_identical_to_the_original(tmp_path, ctx, no_datahu
 
 
 def test_a_split_export_replays_the_same_files(tmp_path, ctx, no_datahub):
-    ctx.graph.copy_data_product("urn:li:dataProduct:autre", title="Autre jeu")
-    ctx.graph.search_results = [*ALL_DATAPRODUCT_URNS, "urn:li:dataProduct:autre"]
+    ctx.source.copy_data_product("urn:li:dataProduct:autre", title="Autre jeu")
+    ctx.source.search_results = [*ALL_DATAPRODUCT_URNS, "urn:li:dataProduct:autre"]
     snapshot = tmp_path / "instantane.json"
     _export(tmp_path / "a", "--save-snapshot", snapshot, "--split-per-dataset")
     no_datahub()
@@ -133,8 +133,8 @@ def test_the_snapshot_has_no_base_uri_and_the_replay_requires_one(tmp_path, ctx,
 def test_the_snapshot_has_no_connection_secret(tmp_path, ctx):
     """`/config` et la connexion ne sont pas recopiés : seule la version du serveur l'est."""
 
-    ctx.graph.config["telemetry"] = {"token": "jeton-secret"}
-    ctx.graph.config["gms"] = "https://datahub.interne.test"
+    ctx.source.config["telemetry"] = {"token": "jeton-secret"}
+    ctx.source.config["gms"] = "https://datahub.interne.test"
     snapshot = tmp_path / "instantane.json"
 
     _export(tmp_path / "o.ttl", "--save-snapshot", snapshot)
@@ -147,7 +147,7 @@ def test_the_snapshot_has_no_connection_secret(tmp_path, ctx):
 def test_the_snapshot_leaves_out_the_values_sampled_by_profiling(tmp_path, ctx):
     """Le profil d'une colonne contient des valeurs réelles, que l'export ne lit pas."""
 
-    profile = ctx.graph.get_latest_timeseries_value(ASSET_URN, dh.DatasetProfileClass, {})
+    profile = ctx.source.get_latest_timeseries_value(ASSET_URN, dh.DatasetProfileClass, {})
     profile.fieldProfiles = [
         dh.DatasetFieldProfileClass(fieldPath="nom", sampleValues=["Dupont, né en 1950"])
     ]
@@ -268,16 +268,16 @@ def test_a_failed_reading_is_replayed_as_such(tmp_path, ctx, no_datahub, monkeyp
     """Une réponse illisible de DataHub n'exclut que son jeu, au rejeu aussi."""
 
     other = "urn:li:dataProduct:zzz"
-    ctx.graph.copy_data_product(other, title="Autre jeu").replace_asset(ASSET_URN, SAMPLE_URN)
-    ctx.graph.search_results = [DATAPRODUCT_URN, other]
-    read = getattr(ctx.graph, reading)
+    ctx.source.copy_data_product(other, title="Autre jeu").replace_asset(ASSET_URN, SAMPLE_URN)
+    ctx.source.search_results = [DATAPRODUCT_URN, other]
+    read = getattr(ctx.source, reading)
 
     def failing(urn, *args, **kwargs):
         if urn == ASSET_URN:
             raise ValueError("réponse illisible")
         return read(urn, *args, **kwargs)
 
-    monkeypatch.setattr(ctx.graph, reading, failing)
+    monkeypatch.setattr(ctx.source, reading, failing)
     path = tmp_path / "instantane.json"
     original = _export(tmp_path / "a.ttl", "--save-snapshot", path, "--no-strict")
     no_datahub()
@@ -293,9 +293,9 @@ def test_a_reading_that_fails_once_is_replayed_as_such(tmp_path, ctx, no_datahub
     """Le premier jeu est illisible ; le suivant, qui relit le même asset, est exporté."""
 
     other = "urn:li:dataProduct:zzz"
-    ctx.graph.copy_data_product(other, title="Autre jeu")
-    ctx.graph.search_results = [DATAPRODUCT_URN, other]
-    read = ctx.graph.get_entity_semityped
+    ctx.source.copy_data_product(other, title="Autre jeu")
+    ctx.source.search_results = [DATAPRODUCT_URN, other]
+    read = ctx.source.get_entity_semityped
     failures = [ValueError("réponse illisible")]
 
     def failing_once(urn, *args, **kwargs):
@@ -303,7 +303,7 @@ def test_a_reading_that_fails_once_is_replayed_as_such(tmp_path, ctx, no_datahub
             raise failures.pop()
         return read(urn, *args, **kwargs)
 
-    monkeypatch.setattr(ctx.graph, "get_entity_semityped", failing_once)
+    monkeypatch.setattr(ctx.source, "get_entity_semityped", failing_once)
     path = tmp_path / "instantane.json"
     original = _export(tmp_path / "a.ttl", "--save-snapshot", path)
     no_datahub()
@@ -340,7 +340,7 @@ def test_a_snapshot_that_cannot_be_written_fails_the_command(tmp_path, ctx):
 def test_a_text_without_utf8_form_is_kept(tmp_path, ctx, no_datahub):
     """Un jeu impossible à écrire en RDF se rejoue aussi."""
 
-    ctx.graph.data_product().set_title("Venues \ud800")
+    ctx.source.data_product().set_title("Venues \ud800")
     path = tmp_path / "instantane.json"
     original = _export(tmp_path / "a.ttl", "--save-snapshot", path, "--urn", DATAPRODUCT_URN)
     no_datahub()

@@ -2,7 +2,7 @@
 properties, et les deux fabriques de connexion `from_env`/`from_config` —
 jusqu'ici jamais exercées par la suite (issue #79). `StructuredProperties.list`
 est monkeypatché : c'est un appel réseau réel côté acryl-datahub, hors de
-portée de `GraphLike` (voir `tests/fixtures/fake_datahub.py::build_context`,
+portée de `DataHubSource` (voir `tests/fixtures/fake_datahub.py::build_context`,
 qui court-circuite `_property_definitions` pour la même raison)."""
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ def test_property_definitions_are_loaded_indexed_and_cached(monkeypatch):
 
     monkeypatch.setattr(StructuredProperties, "list", staticmethod(fake_list))
 
-    ctx = ReadContext(graph=object())
+    ctx = ReadContext(source=object())
     definitions = ctx.property_definitions
 
     assert set(definitions) == {"healthdcatap.x", "healthdcatap.y"}
@@ -75,7 +75,7 @@ def test_from_env_wires_the_default_graph_into_a_read_context(monkeypatch):
 
     ctx = from_env()
 
-    assert ctx.graph is sentinel_graph
+    assert ctx.source is sentinel_graph
 
 
 def test_from_config_builds_a_datahub_graph_client_from_server_and_token(monkeypatch):
@@ -91,7 +91,7 @@ def test_from_config_builds_a_datahub_graph_client_from_server_and_token(monkeyp
 
     ctx = from_config("https://gms.test", token="tok")
 
-    assert isinstance(ctx.graph, FakeDataHubGraph)
+    assert isinstance(ctx.source, FakeDataHubGraph)
     assert captured["config"].server == "https://gms.test"
     assert captured["config"].token == "tok"
 
@@ -167,16 +167,16 @@ class TestFindDataProductUrns:
         result = ctx.find_data_product_urns(DataProductQuery(tags=("urn:li:tag:a",)))
 
         assert result == sorted(ALL_DATAPRODUCT_URNS)
-        assert ctx.graph.last_extra_or_filters == [
+        assert ctx.source.last_extra_or_filters == [
             {"and": [{"field": "tags", "condition": "EQUAL", "values": ["urn:li:tag:a"]}]}
         ]
-        assert ctx.graph.get_entity_semityped_calls == []
+        assert ctx.source.get_entity_semityped_calls == []
 
     def test_empty_query_searches_without_filter(self):
         ctx = build_context()
         ctx.find_data_product_urns(DataProductQuery())
 
-        assert ctx.graph.last_extra_or_filters is None
+        assert ctx.source.last_extra_or_filters is None
 
 
 class TestGetEntity:
@@ -184,14 +184,14 @@ class TestGetEntity:
         ctx = build_context()
         ctx.get_entity(DATAPRODUCT_URN)
 
-        assert ctx.graph.requested_aspects[DATAPRODUCT_URN] == list(ASPECTS_READ["dataProduct"])
+        assert ctx.source.requested_aspects[DATAPRODUCT_URN] == list(ASPECTS_READ["dataProduct"])
 
     def test_entity_is_fetched_once(self):
         ctx = build_context()
         ctx.get_entity(DATAPRODUCT_URN)
         ctx.get_entity(DATAPRODUCT_URN)
 
-        assert ctx.graph.get_entity_semityped_calls == [DATAPRODUCT_URN]
+        assert ctx.source.get_entity_semityped_calls == [DATAPRODUCT_URN]
 
     def test_undeclared_entity_type_fails_loudly(self):
         with pytest.raises(ValueError, match="ASPECTS_READ"):

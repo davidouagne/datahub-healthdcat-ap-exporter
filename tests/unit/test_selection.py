@@ -77,8 +77,8 @@ class TestSelectDataProductUrns:
         ctx = build_context()
         select_data_product_urns(ctx, urns=[], domains=[], tags=["access"])
 
-        assert ctx.graph.get_entity_semityped_calls == []
-        assert ctx.graph.last_extra_or_filters == [
+        assert ctx.source.get_entity_semityped_calls == []
+        assert ctx.source.last_extra_or_filters == [
             {"and": [{"field": "tags", "condition": "EQUAL", "values": ["urn:li:tag:access"]}]}
         ]
 
@@ -87,15 +87,15 @@ class TestSelectDataProductUrns:
         result = select_data_product_urns(ctx, urns=[], domains=[], tags=[])
 
         assert result == sorted(ALL_DATAPRODUCT_URNS)
-        assert ctx.graph.get_entity_semityped_calls == []
-        assert ctx.graph.last_extra_or_filters is None
+        assert ctx.source.get_entity_semityped_calls == []
+        assert ctx.source.last_extra_or_filters is None
 
     @pytest.mark.parametrize("found", [["c", "a", "b"], ["b", "c", "a"]])
     def test_found_urns_are_sorted_whatever_the_search_order(self, found):
         """L'ordre de la recherche DataHub peut varier d'un appel à l'autre."""
 
         ctx = build_context()
-        ctx.graph.search_results = [f"urn:li:dataProduct:{name}" for name in found]
+        ctx.source.search_results = [f"urn:li:dataProduct:{name}" for name in found]
 
         assert select_data_product_urns(ctx, urns=[], domains=[], tags=[]) == [
             "urn:li:dataProduct:a",
@@ -115,8 +115,8 @@ class TestSelectDataProductUrns:
         )
 
         assert result == ["urn:li:dataProduct:explicit"]
-        assert ctx.graph.get_entity_semityped_calls == []
-        assert ctx.graph.last_extra_or_filters is None  # get_urns_by_filter jamais appelé
+        assert ctx.source.get_entity_semityped_calls == []
+        assert ctx.source.last_extra_or_filters is None  # get_urns_by_filter jamais appelé
 
     def test_explicit_urn_with_filters_warns_and_ignores_filters(self):
         ctx = build_context()

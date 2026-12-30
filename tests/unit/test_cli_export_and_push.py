@@ -67,8 +67,8 @@ def _export_cardio_and_onco(output, monkeypatch, *options: str):
     """Deux DataProducts dont les ids ne diffèrent que devant le « : » (#268)."""
 
     ctx = build_context()
-    ctx.graph.copy_data_product(CARDIO_URN, title="Cardiologie")
-    ctx.graph.copy_data_product(ONCO_URN, title="Oncologie")
+    ctx.source.copy_data_product(CARDIO_URN, title="Cardiologie")
+    ctx.source.copy_data_product(ONCO_URN, title="Oncologie")
     monkeypatch.setattr(cli_module, "from_env", lambda: ctx)
     args = ["export-file", "--base-uri", BASE_URI, "--output", str(output), *options]
     result = runner.invoke(cli_module.app, [*args, "--urn", CARDIO_URN, "--urn", ONCO_URN])
@@ -115,9 +115,9 @@ def _search_finds_homonyms(monkeypatch, found: tuple[str, str]) -> None:
     """La recherche DataHub rend ces deux homonymes à la casse près, dans cet ordre."""
 
     ctx = build_context()
-    ctx.graph.copy_data_product(UPPER_URN, title="Majuscule")
-    ctx.graph.copy_data_product(LOWER_URN, title="Minuscule")
-    ctx.graph.search_results = list(found)
+    ctx.source.copy_data_product(UPPER_URN, title="Majuscule")
+    ctx.source.copy_data_product(LOWER_URN, title="Minuscule")
+    ctx.source.search_results = list(found)
     monkeypatch.setattr(cli_module, "from_env", lambda: ctx)
 
 
@@ -276,7 +276,7 @@ def test_export_file_no_match_exits_1_and_writes_nothing(tmp_path, monkeypatch):
         def get_urns_by_filter(self, *, entity_types=None, extra_or_filters=None):
             return []
 
-    monkeypatch.setattr(cli_module, "from_env", lambda: ReadContext(graph=_EmptyGraph()))
+    monkeypatch.setattr(cli_module, "from_env", lambda: ReadContext(source=_EmptyGraph()))
     output = tmp_path / "out.ttl"
 
     result = runner.invoke(
@@ -647,7 +647,7 @@ def _push_two(tmp_path, monkeypatch, state_path, *options):
 
     def context():
         ctx = build_context()
-        ctx.graph.copy_data_product(other_urn, title="Autre jeu")
+        ctx.source.copy_data_product(other_urn, title="Autre jeu")
         return ctx
 
     monkeypatch.setattr(cli_module, "from_env", context)

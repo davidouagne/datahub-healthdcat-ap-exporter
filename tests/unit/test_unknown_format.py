@@ -27,7 +27,7 @@ def _prepare(asset_urn: str, *, declared: str | None = None):
     """Remplace un asset du jeu par une table, au format déclaré ou absent."""
 
     ctx = build_context()
-    asset = ctx.graph.rename_asset(asset_urn, TABLE_URN)
+    asset = ctx.source.rename_asset(asset_urn, TABLE_URN)
     asset.set_sp("distributionFormat", *([declared] if declared else []))
     [outcome] = prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI)
     return outcome

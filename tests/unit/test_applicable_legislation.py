@@ -22,7 +22,7 @@ DATA_GOVERNANCE_URI = "http://data.europa.eu/eli/reg/2022/868/oj"
 
 def _context(*values: str):
     ctx = build_context()
-    ctx.graph.data_product().set_sp("applicableLegislation", *values)
+    ctx.source.data_product().set_sp("applicableLegislation", *values)
     return ctx
 
 
@@ -91,7 +91,7 @@ def test_a_text_entered_by_its_code_and_by_its_uri_is_kept_once():
 
 def _prepare(*values: str, access_right: str = "NON_PUBLIC"):
     ctx = _context(*values)
-    ctx.graph.data_product().set_sp("accessRights", access_right)
+    ctx.source.data_product().set_sp("accessRights", access_right)
     [outcome] = prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI)
     return outcome
 

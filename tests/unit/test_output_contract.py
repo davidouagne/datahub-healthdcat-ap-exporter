@@ -206,10 +206,10 @@ def test_two_column_names_that_differ_only_by_an_invalid_character_keep_two_node
     """Un même nœud porterait deux `csvw:name` : une saisie arrêterait tout le lot."""
 
     ctx = build_context()
-    ctx.graph.asset().add_column("a\ud800")
-    ctx.graph.asset().add_column("a\\ud800")
-    ctx.graph.copy_data_product("urn:li:dataProduct:autre", title="Autre")
-    ctx.graph.data_product("urn:li:dataProduct:autre").replace_asset(ASSET_URN, SAMPLE_URN)
+    ctx.source.asset().add_column("a\ud800")
+    ctx.source.asset().add_column("a\\ud800")
+    ctx.source.copy_data_product("urn:li:dataProduct:autre", title="Autre")
+    ctx.source.data_product("urn:li:dataProduct:autre").replace_asset(ASSET_URN, SAMPLE_URN)
 
     outcomes = list(
         pipeline.prepare(ctx, [DATAPRODUCT_URN, "urn:li:dataProduct:autre"], base_uri=BASE_URI)

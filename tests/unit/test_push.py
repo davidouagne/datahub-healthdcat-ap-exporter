@@ -205,7 +205,7 @@ def test_a_creation_with_an_unknown_outcome_only_fails_its_own_dataset(
     """#269, #274 : page HTML reçue avec un statut 200, ou délai dépassé."""
 
     ctx = build_context()
-    ctx.graph.copy_data_product(OTHER_URN, title="Autre jeu")
+    ctx.source.copy_data_product(OTHER_URN, title="Autre jeu")
     answers = iter([first_answer, lambda: httpx.Response(200, json={"id": "u2"})])
     monkeypatch.setattr(httpx, "post", lambda url, **kw: next(answers)())
     registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
@@ -228,7 +228,7 @@ def test_a_creation_with_an_unknown_outcome_only_fails_its_own_dataset(
 
 def _push_two(target, registry) -> list:
     ctx = build_context()
-    ctx.graph.copy_data_product(OTHER_URN, title="Autre jeu")
+    ctx.source.copy_data_product(OTHER_URN, title="Autre jeu")
     urns = [DATAPRODUCT_URN, OTHER_URN]
     return list(push(ctx, urns, base_uri=BASE_URI, target=target, registry=registry))
 

@@ -109,7 +109,7 @@ def test_outcome_gathers_the_issues_of_every_step_once_and_in_order():
 
     ctx = build_context()
     other_urn = "urn:li:dataProduct:mon jeu"  # une espace : impossible à écrire
-    ctx.graph.copy_data_product(other_urn, title="Copie").set_sp("healthTheme", "inconnu")
+    ctx.source.copy_data_product(other_urn, title="Copie").set_sp("healthTheme", "inconnu")
 
     _, outcome = prepare(ctx, [DATAPRODUCT_URN, other_urn], base_uri=BASE_URI)
 
@@ -130,7 +130,7 @@ def test_non_finite_number_does_not_stop_the_batch():
     """#255 : une valeur infinie ne coûte que son champ, ni le jeu ni le lot."""
 
     ctx = build_context()
-    ctx.graph.data_product().set_sp("minTypicalAge", "inf")
+    ctx.source.data_product().set_sp("minTypicalAge", "inf")
 
     outcomes = list(prepare(ctx, ALL_DATAPRODUCT_URNS, base_uri=BASE_URI))
 
@@ -156,7 +156,7 @@ def test_missing_license_gives_one_warning_per_dataproduct():
     """#261 : héritée, elle manque à la distribution et à l'échantillon à la fois."""
 
     ctx = build_context()
-    ctx.graph.data_product().set_sp("license")
+    ctx.source.data_product().set_sp("license")
 
     [outcome] = list(prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI))
 
@@ -173,7 +173,7 @@ TWIN_DATAPRODUCT_URN = "urn:li:dataProduct:twin"
 def _add_twin_sharing_assets(ctx) -> None:
     """Second DataProduct membre des mêmes assets, sous une autre licence."""
 
-    twin = ctx.graph.copy_data_product(TWIN_DATAPRODUCT_URN, title="Jumeau")
+    twin = ctx.source.copy_data_product(TWIN_DATAPRODUCT_URN, title="Jumeau")
     twin.set_sp("license", "https://eds.aphp.fr/autre-licence")
 
 
@@ -221,7 +221,7 @@ def test_rejected_dataproduct_is_not_cited_as_sharing_an_asset():
     """#286 : un DataProduct non conforme n'exporte pas ses assets."""
 
     ctx = build_context()
-    ctx.graph.data_product(NONCONFORMING_DATAPRODUCT_URN).add_asset(ASSET_URN)
+    ctx.source.data_product(NONCONFORMING_DATAPRODUCT_URN).add_asset(ASSET_URN)
 
     rejected, kept = prepare(
         ctx, [NONCONFORMING_DATAPRODUCT_URN, DATAPRODUCT_URN], base_uri=BASE_URI
@@ -235,7 +235,7 @@ def test_rejected_dataproduct_is_not_cited_as_sharing_an_asset():
 def test_unwritable_dataproduct_is_not_cited_even_without_strict():
     ctx = build_context()
     unwritable_urn = "urn:li:dataProduct:mon jeu"  # une espace : impossible à écrire
-    ctx.graph.copy_data_product(unwritable_urn, title="Copie")
+    ctx.source.copy_data_product(unwritable_urn, title="Copie")
 
     rejected, kept = prepare(
         ctx, [unwritable_urn, DATAPRODUCT_URN], base_uri=BASE_URI, strict=False
@@ -249,7 +249,7 @@ def test_shared_asset_cites_the_first_dataproduct_kept():
     """Le premier est exclu : le troisième partage l'asset avec le deuxième."""
 
     ctx = build_context()
-    ctx.graph.data_product(NONCONFORMING_DATAPRODUCT_URN).add_asset(ASSET_URN)
+    ctx.source.data_product(NONCONFORMING_DATAPRODUCT_URN).add_asset(ASSET_URN)
     _add_twin_sharing_assets(ctx)
     urns = [NONCONFORMING_DATAPRODUCT_URN, DATAPRODUCT_URN, TWIN_DATAPRODUCT_URN]
 
@@ -262,7 +262,7 @@ def test_shared_asset_cites_the_first_dataproduct_kept():
 
 def test_nonconforming_dataproduct_kept_without_strict_is_cited():
     ctx = build_context()
-    ctx.graph.data_product(NONCONFORMING_DATAPRODUCT_URN).add_asset(ASSET_URN)
+    ctx.source.data_product(NONCONFORMING_DATAPRODUCT_URN).add_asset(ASSET_URN)
 
     first, second = prepare(
         ctx, [NONCONFORMING_DATAPRODUCT_URN, DATAPRODUCT_URN], base_uri=BASE_URI, strict=False
@@ -281,7 +281,7 @@ def test_asset_shared_with_an_unselected_dataproduct_is_reported():
     même quand l'autre DataProduct n'est pas sélectionné."""
 
     ctx = build_context()
-    ctx.graph.asset(ASSET_URN).add_membership(UNSELECTED_DATAPRODUCT_URN)
+    ctx.source.asset(ASSET_URN).add_membership(UNSELECTED_DATAPRODUCT_URN)
 
     [outcome] = list(prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI))
 
@@ -299,7 +299,7 @@ def test_asset_shared_with_an_unselected_dataproduct_is_reported_once():
 
     ctx = build_context()
     for _ in range(2):
-        ctx.graph.asset(ASSET_URN).add_membership(UNSELECTED_DATAPRODUCT_URN)
+        ctx.source.asset(ASSET_URN).add_membership(UNSELECTED_DATAPRODUCT_URN)
 
     [outcome] = list(prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI))
 
@@ -313,7 +313,7 @@ def test_asset_shared_within_the_selection_is_reported_once():
     ctx = build_context()
     _add_twin_sharing_assets(ctx)
     for asset in (ASSET_URN, SAMPLE_URN):
-        ctx.graph.asset(asset).add_membership(TWIN_DATAPRODUCT_URN)
+        ctx.source.asset(asset).add_membership(TWIN_DATAPRODUCT_URN)
 
     first, second = list(prepare(ctx, [DATAPRODUCT_URN, TWIN_DATAPRODUCT_URN], base_uri=BASE_URI))
 
@@ -327,7 +327,7 @@ def test_without_data_products_aspect_nothing_is_reported():
 
     ctx = build_context()
     for asset in (ASSET_URN, SAMPLE_URN):
-        ctx.graph.asset(asset).remove_memberships()
+        ctx.source.asset(asset).remove_memberships()
 
     [outcome] = list(prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI))
 

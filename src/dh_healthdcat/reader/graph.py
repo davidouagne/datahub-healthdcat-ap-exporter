@@ -55,7 +55,7 @@ DataProductProperties: TypeAlias = "DataProductPropertiesClass"
 SchemaField: TypeAlias = "SchemaFieldClass"
 
 
-class GraphLike(Protocol):
+class DataHubSource(Protocol):
     """Sous-ensemble de `DataHubGraph` dont le reader dépend. N'importe quel
     objet respectant cette interface (y compris un double de test) convient."""
 
@@ -270,7 +270,7 @@ def profile_for_snapshot(profile: DatasetProfileClass) -> DatasetProfileClass:
 
 @dataclass(slots=True)
 class ReadContext:
-    graph: GraphLike
+    source: DataHubSource
     _entity_cache: dict[str, SemitypedEntity] = field(default_factory=dict)
     _property_definitions: dict[str, PropertyDefinition] | None = field(default=None, repr=False)
     _profile_cache: dict[str, DatasetProfileClass | None] = field(default_factory=dict, repr=False)
@@ -307,7 +307,7 @@ class ReadContext:
                     "(reader/graph.py) : déclarer les aspects lus"
                 )
             try:
-                cached = self.graph.get_entity_semityped(urn, aspects=list(aspects))
+                cached = self.source.get_entity_semityped(urn, aspects=list(aspects))
             except ValueError as exc:
                 self.entity_failures[urn] = str(exc)
                 raise
@@ -329,7 +329,7 @@ class ReadContext:
         from datahub.metadata.schema_classes import DatasetProfileClass
 
         try:
-            profile = self.graph.get_latest_timeseries_value(dataset_urn, DatasetProfileClass, {})
+            profile = self.source.get_latest_timeseries_value(dataset_urn, DatasetProfileClass, {})
         except ValueError as exc:
             self.profile_failures[dataset_urn] = str(exc)
             raise
@@ -349,7 +349,7 @@ class ReadContext:
 
     def _load_server_info(self) -> ServerInfo:
         try:
-            config = self.graph.get_config()
+            config = self.source.get_config()
         except Exception:  # réseau, authentification, réponse illisible
             return ServerInfo(version=None, unreachable=True)
         versions = config.get("versions") or {}
@@ -368,7 +368,7 @@ class ReadContext:
         l'ordre d'envoi comme le fichier refusé entre homonymes en dépendent."""
 
         return sorted(
-            self.graph.get_urns_by_filter(
+            self.source.get_urns_by_filter(
                 entity_types=["dataProduct"], extra_or_filters=to_datahub_filter(query)
             )
         )
@@ -387,7 +387,7 @@ class ReadContext:
         )
 
         definitions: dict[str, PropertyDefinition] = {}
-        for prop in StructuredProperties.list(self.graph):  # type: ignore[arg-type]
+        for prop in StructuredProperties.list(self.source):  # type: ignore[arg-type]
             qualified_name = prop.qualified_name
             urn = prop.urn
             if qualified_name is None or urn is None:
@@ -409,7 +409,7 @@ def from_env() -> ReadContext:
     from datahub.ingestion.graph.client import DataHubGraph, get_default_graph
 
     graph: DataHubGraph = get_default_graph()
-    return ReadContext(graph=graph)
+    return ReadContext(source=graph)
 
 
 def from_config(server: str, token: str | None = None) -> ReadContext:
@@ -417,4 +417,4 @@ def from_config(server: str, token: str | None = None) -> ReadContext:
     from datahub.ingestion.graph.config import DatahubClientConfig
 
     graph = DataHubGraph(DatahubClientConfig(server=server, token=token))
-    return ReadContext(graph=graph)
+    return ReadContext(source=graph)

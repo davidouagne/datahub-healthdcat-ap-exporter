@@ -87,7 +87,7 @@ class TestCli:
         assert result.exit_code == 1
         assert result.output.count(sp.MIGRATION_GUIDE) == 1
         assert not (tmp_path / "out.ttl").exists()
-        assert contexts[0].graph.get_entity_semityped_calls == []
+        assert contexts[0].source.get_entity_semityped_calls == []
 
     def test_instance_with_both_prefixes_exports(self, tmp_path, monkeypatch):
         monkeypatch.setattr(
