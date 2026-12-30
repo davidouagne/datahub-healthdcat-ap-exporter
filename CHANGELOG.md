@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.11.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.10.0...v0.11.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* `push-hdh` sans clé API sort avec le code 2 au lieu de 1. Adapter les scripts qui testent ce code.
+* `export-file --base-uri …` avec un profil inconnu sort avec le code 2 au lieu d'exporter. Corriger ou retirer `--profile` et `$HDH_PROFILE`.
+* un état de poussée à l'ancien format `{urn: id}`, sans numéro de version, est refusé avant tout envoi. Aucune version publiée ne l'a écrit.
+
+### Features
+
+* garder les envois au HDH dans un seul registre ([653e2db](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/653e2dba343253f8337d6e849e76d868e4573adb)), refs [#359](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/359)
+
+
+### Bug Fixes
+
+* ne pas recréer un jeu dont la création n'est pas confirmée ([4075748](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/40757484f1230b34601f93aebd6219a5860f2a5b)), refs [#364](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/364)
+* refuser un profil inconnu même avec --base-uri ([2355627](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/235562725860230ca1eb6823e25364d5f8b0c573))
+* sortir avec le code 2 quand la clé API manque ([0b8ee24](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/commit/0b8ee2460b3b51522b07abb4ab9a194251cb8cc4)), refs [#363](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/issues/363)
+
 ## [0.10.0](https://github.com/davidouagne/datahub-healthdcat-ap-exporter/compare/v0.9.0...v0.10.0) (2026-12-28)
 
 
