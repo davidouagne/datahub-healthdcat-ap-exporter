@@ -50,6 +50,8 @@ dev = [
     "types-PyYAML>=6.0",
     # Tests sur entrées générées (#302).
     "hypothesis>=6.150,<7.0",
+    # Sens des dépendances du paquet (ADR-0009).
+    "pytestarch>=5.1,<6.0",
     # Extra `s3` : les tests l'exercent. Même contrainte que l'extra.
     "boto3>=1.36,<2.0",
 ]
