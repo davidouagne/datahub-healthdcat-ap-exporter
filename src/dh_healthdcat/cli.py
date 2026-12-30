@@ -9,7 +9,9 @@ sortie du processus."""
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -18,6 +20,7 @@ import typer
 from rdflib import Graph
 
 from dh_healthdcat import assembly, pipeline
+from dh_healthdcat import config as config_module
 from dh_healthdcat.emit.files import ExportFormat, FileReport, write_export
 from dh_healthdcat.emit.storage import LocalFile, StorageError
 from dh_healthdcat.hdh_catalog import HdhAuthError, HdhCatalogError
@@ -30,7 +33,6 @@ from dh_healthdcat.validate.shacl import ShaclResult, validate_graph
 
 if TYPE_CHECKING:
     from dh_healthdcat import verification
-    from dh_healthdcat.config import Config, Resolved, S3Location
     from dh_healthdcat.emit.hdh_comparison import Difference
     from dh_healthdcat.emit.push_registry import PushRegistry
 
@@ -95,64 +97,26 @@ def _echo_unconfirmed(outcome: pipeline.Unconfirmed, *, registry: PushRegistry) 
     typer.secho("\n".join(lines), fg=typer.colors.RED, err=True)
 
 
-def _resolve_target_or_exit(
-    *,
-    cli_url: str | None,
-    cli_profile: str | None,
-    cli_config: Path | None,
-    cli_api_key_env: str | None,
-) -> Resolved:
-    import os
-
-    from dh_healthdcat import config as config_module
+@contextmanager
+def _exit_on_config_error() -> Iterator[None]:
+    """Erreur de configuration : son message, puis le code 2 (1 pour une clé API absente)."""
 
     try:
-        return config_module.resolve_target(
-            config=_load_config(cli_config),
-            env=os.environ,
-            cli_url=cli_url,
-            cli_profile=cli_profile,
-            cli_api_key_env=cli_api_key_env,
-        )
+        yield
     except config_module.ConfigError as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=2) from exc
+        code = 1 if isinstance(exc, config_module.MissingApiKeyError) else 2
+        raise typer.Exit(code=code) from exc
 
 
-def _load_config(cli_config: Path | None) -> Config | None:
+def _load_config(cli_config: Path | None) -> config_module.Config | None:
     """Fichier de configuration résolu (`--config` > `$HDH_CONFIG` > `./` >
     `~`), ou None. Lève `ConfigError`."""
-
-    import os
-
-    from dh_healthdcat import config as config_module
 
     config_path = config_module.find_config_file(
         explicit=cli_config, env=os.environ, cwd=Path.cwd(), home=Path.home()
     )
     return config_module.load_config(config_path) if config_path else None
-
-
-def _resolve_base_uri_or_exit(
-    *, cli_base_uri: str | None, cli_profile: str | None, cli_config: Path | None
-) -> str:
-    """URI de base (`--base-uri` > profil), résolue avant tout appel réseau ;
-    absente ou invalide : erreur de configuration, code 2."""
-
-    import os
-
-    from dh_healthdcat import config as config_module
-
-    try:
-        return config_module.resolve_base_uri(
-            config=_load_config(cli_config),
-            env=os.environ,
-            cli_base_uri=cli_base_uri,
-            cli_profile=cli_profile,
-        )
-    except config_module.ConfigError as exc:
-        typer.secho(str(exc), fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=2) from exc
 
 
 def _check_server_version_or_exit(ctx: ReadContext, *, strict_version: bool) -> None:
@@ -402,9 +366,13 @@ def export_file(
         output=output,
         selection={"--urn": urn, "--domain": domain, "--tag": tag, "--exclude-tag": exclude_tag},
     )
-    resolved_base_uri = _resolve_base_uri_or_exit(
-        cli_base_uri=base_uri, cli_profile=profile, cli_config=config
-    )
+    with _exit_on_config_error():
+        settings = config_module.resolve_export(
+            config=_load_config(config),
+            env=os.environ,
+            cli_profile=profile,
+            cli_base_uri=base_uri,
+        )
     selected: list[str] | None = None
     recorder: SnapshotRecorder | None = None
     if from_snapshot is not None:
@@ -422,7 +390,7 @@ def export_file(
         )
 
     tally = _ExportTally()
-    outcomes = pipeline.prepare(ctx, selected, base_uri=resolved_base_uri, strict=strict)
+    outcomes = pipeline.prepare(ctx, selected, base_uri=settings.base_uri, strict=strict)
     reports = write_export(
         _echo_and_keep(outcomes, tally), output, fmt=fmt, split=split_per_dataset
     )
@@ -514,34 +482,10 @@ def validate(
     raise typer.Exit(code=1)
 
 
-def _resolve_state_location_or_exit(
-    *, cli_state_file: str | None, cli_profile: str | None, cli_config: Path | None
-) -> Path | S3Location:
-    """Emplacement de l'état (`--state-file` > profil > fichier local) ; invalide : erreur
-    de configuration, code 2."""
-
-    import os
-
-    from dh_healthdcat import config as config_module
-
-    try:
-        return config_module.resolve_state_location(
-            config=_load_config(cli_config),
-            env=os.environ,
-            cli_state_file=cli_state_file,
-            cli_profile=cli_profile,
-        )
-    except config_module.ConfigError as exc:
-        typer.secho(str(exc), fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=2) from exc
-
-
 def _open_registry_or_exit(
-    location: Path | S3Location, *, instance: str, sending: bool = True
+    location: Path | config_module.S3Location, *, instance: str, sending: bool = True
 ) -> PushRegistry:
     """`sending` : la commande envoie des jeux, qu'un état perdu ferait créer en double."""
-
-    import os
 
     from dh_healthdcat.emit import push_registry
     from dh_healthdcat.emit.storage import state_storage
@@ -712,28 +656,19 @@ def push_hdh(
     `--no-strict` : ne jamais envoyer de données invalides au HDH est une
     propriété de sûreté, pas une préférence configurable."""
 
-    import os
-
-    resolved = _resolve_target_or_exit(
-        cli_url=hdh_url, cli_profile=profile, cli_config=config, cli_api_key_env=api_key_env
-    )
-    resolved_base_uri = _resolve_base_uri_or_exit(
-        cli_base_uri=base_uri, cli_profile=profile, cli_config=config
-    )
-    state_location = _resolve_state_location_or_exit(
-        cli_state_file=state_file, cli_profile=profile, cli_config=config
-    )
-
-    resolved_key = api_key or os.environ.get(resolved.api_key_env)
-    if not resolved_key:
-        typer.secho(
-            f"Aucune clé API : passez --api-key ou définissez ${resolved.api_key_env}.",
-            fg=typer.colors.RED,
-            err=True,
+    with _exit_on_config_error():
+        settings = config_module.resolve_push(
+            config=_load_config(config),
+            env=os.environ,
+            cli_profile=profile,
+            cli_url=hdh_url,
+            cli_base_uri=base_uri,
+            cli_state_file=state_file,
+            cli_api_key=api_key,
+            cli_api_key_env=api_key_env,
         )
-        raise typer.Exit(code=1)
 
-    hdh = assembly.open_hdh(resolved.url, resolved_key)
+    hdh = assembly.open_hdh(settings.url, settings.api_key)
     try:
         who = hdh.whoami()
     except HdhCatalogError as exc:
@@ -744,8 +679,8 @@ def push_hdh(
         )
         typer.secho(f"{reason} : {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
-    profile_label = f" (profil {resolved.profile_name})" if resolved.profile_name else ""
-    typer.echo(f"Connecté à {resolved.url}{profile_label} ({who}).")
+    profile_label = f" (profil {settings.profile_name})" if settings.profile_name else ""
+    typer.echo(f"Connecté à {settings.url}{profile_label} ({who}).")
 
     ctx = assembly.open_datahub()
     _check_server_version_or_exit(ctx, strict_version=strict_version)
@@ -754,7 +689,7 @@ def push_hdh(
         ctx, urn=urn, domain=domain, tag=tag, tag_mode=tag_mode, exclude_tag=exclude_tag
     )
 
-    registry = _open_registry_or_exit(state_location, instance=resolved.url)
+    registry = _open_registry_or_exit(settings.state_location, instance=settings.url)
     any_failure = False
 
     for outcome in pipeline.push(
@@ -762,7 +697,7 @@ def push_hdh(
         selected,
         target=hdh,
         registry=registry,
-        base_uri=resolved_base_uri,
+        base_uri=settings.base_uri,
         dry_run=dry_run,
     ):
         any_failure |= not _echo_push_outcome(outcome, registry=registry)
@@ -844,28 +779,28 @@ def verify_hdh(
     N'écrit rien et ne lit pas DataHub. Code de sortie 1 si un jeu a un écart qui n'est pas
     un changement connu du HDH, ou ne peut pas être lu."""
 
-    import os
-
     from dh_healthdcat import verification
 
-    resolved = _resolve_target_or_exit(
-        cli_url=hdh_url, cli_profile=profile, cli_config=config, cli_api_key_env=None
-    )
-    location = _resolve_state_location_or_exit(
-        cli_state_file=state_file, cli_profile=profile, cli_config=config
-    )
-    registry = _open_registry_or_exit(location, instance=resolved.url, sending=False)
+    with _exit_on_config_error():
+        settings = config_module.resolve_verification(
+            config=_load_config(config),
+            env=os.environ,
+            cli_profile=profile,
+            cli_url=hdh_url,
+            cli_state_file=state_file,
+        )
+    registry = _open_registry_or_exit(settings.state_location, instance=settings.url, sending=False)
     if not registry.known_ids():
         # Pas un succès : l'URL ou l'emplacement de l'état est sans doute faux.
         typer.secho(
             f"Aucun jeu à vérifier : l'état de poussée {registry.location} n'en a aucun pour "
-            f"{resolved.url}.",
+            f"{settings.url}.",
             fg=typer.colors.YELLOW,
             err=True,
         )
         raise typer.Exit(code=1)
 
-    hdh = assembly.open_hdh(resolved.url, os.environ.get(resolved.api_key_env, ""))
+    hdh = assembly.open_hdh(settings.url, settings.api_key or "")
     results = [_echo_verification(outcome) for outcome in verification.verify(registry, hdh)]
     if not all(results):
         raise typer.Exit(code=1)

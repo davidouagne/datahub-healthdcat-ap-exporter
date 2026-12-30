@@ -1,11 +1,12 @@
 """Résolution de l'instance du Catalogue de métadonnées —
 docs/specs/feature-catalogue-instance-config.md.
 
-Sépare strictement l'I/O (`find_config_file`, `load_config`) de la décision
-(`resolve_target`) : c'est ce qui rend la précédence
+Sépare strictement l'I/O (`find_config_file`, `load_config`) de la décision : une
+fonction par commande, `resolve_export`, `resolve_push` et `resolve_verification`, rend tous
+ses réglages en un seul appel. C'est ce qui rend la précédence
 `--hdh-url` > `$HDH_URL` > profil testable sans réseau, sans fichier, sans
 `monkeypatch` sur `os.environ` (REQ-007) — même contrainte que le reste du
-dépôt (CONTRIBUTING.md, « Lancer les tests »). `resolve_target` reçoit `config` et `env` déjà
+dépôt (CONTRIBUTING.md, « Lancer les tests »). Elles reçoivent `config` et `env` déjà
 construits ; c'est `cli.py` qui fait le pont vers le système de fichiers et
 `os.environ` réels."""
 
@@ -44,6 +45,10 @@ class ConfigError(Exception):
     avant tout appel réseau."""
 
 
+class MissingApiKeyError(ConfigError):
+    """Aucune clé API pour une commande qui en a besoin."""
+
+
 @dataclass(frozen=True, slots=True)
 class S3Location:
     """Dossier `s3://bucket/prefix`, sur AWS ou à l'adresse `endpoint_url`."""
@@ -71,10 +76,24 @@ class Config:
 
 
 @dataclass(frozen=True, slots=True)
-class Resolved:
-    url: str
-    api_key_env: str
+class ExportSettings:
+    base_uri: str
+
+
+@dataclass(frozen=True, slots=True)
+class PushSettings:
+    url: str  # normalisée
+    api_key: str = field(repr=False)
+    base_uri: str
+    state_location: Path | S3Location
     profile_name: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class VerificationSettings:
+    url: str  # normalisée
+    state_location: Path | S3Location
+    api_key: str | None = field(repr=False)
 
 
 def normalize_url(raw: str) -> str:
@@ -247,8 +266,7 @@ def _load_profile(name: str, raw_body: object, path: Path) -> Profile:
 
 
 def load_config(path: Path) -> Config:
-    """Charge et valide le fichier YAML de configuration. Avec
-    `resolve_target`, seule fonction du module à faire de l'I/O."""
+    """Charge et valide le fichier YAML de configuration."""
 
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -304,16 +322,9 @@ def select_profile(
     return profile
 
 
-def resolve_base_uri(
-    *,
-    config: Config | None,
-    env: Mapping[str, str],
-    cli_base_uri: str | None,
-    cli_profile: str | None,
-) -> str:
-    """URI de base (ADR-0005 §4) : `--base-uri` > `base_uri` du profil
-    sélectionné. Jamais de valeur par défaut : sans l'une ni l'autre,
-    `ConfigError` (REQ-004). Fonction pure, comme `resolve_target`."""
+def _base_uri(profile: Profile | None, cli_base_uri: str | None) -> str:
+    """URI de base (ADR-0005 §4) : `--base-uri` > `base_uri` du profil. Jamais de valeur
+    par défaut (REQ-004)."""
 
     if cli_base_uri is not None:
         try:
@@ -321,7 +332,6 @@ def resolve_base_uri(
         except ValueError as exc:
             raise ConfigError(f"--base-uri {exc}") from None
 
-    profile = select_profile(config=config, env=env, cli_profile=cli_profile)
     if profile is not None and profile.base_uri is not None:
         return profile.base_uri
     where = f"le profil {profile.name!r}" if profile else "un profil du fichier de configuration"
@@ -331,18 +341,10 @@ def resolve_base_uri(
     )
 
 
-def resolve_state_location(
-    *,
-    config: Config | None,
-    env: Mapping[str, str],
-    cli_state_file: str | None,
-    cli_profile: str | None,
-) -> Path | S3Location:
+def _state_location(profile: Profile | None, cli_state_file: str | None) -> Path | S3Location:
     """Emplacement de l'état de poussée (#307) : `--state-file` > `state_file` du profil
-    sélectionné > fichier local par défaut. L'adresse d'un S3 hors AWS vient toujours du
-    profil. Fonction pure, comme `resolve_target`."""
+    > fichier local par défaut. L'adresse d'un S3 hors AWS vient toujours du profil."""
 
-    profile = select_profile(config=config, env=env, cli_profile=cli_profile)
     location = profile.state_file if profile else None
     if cli_state_file is not None:
         try:
@@ -354,20 +356,8 @@ def resolve_state_location(
     return location or DEFAULT_STATE_PATH
 
 
-def resolve_target(
-    *,
-    config: Config | None,
-    env: Mapping[str, str],
-    cli_url: str | None,
-    cli_profile: str | None,
-    cli_api_key_env: str | None,
-) -> Resolved:
-    """Résolution champ par champ (REQ-005), pas source par source : l'URL et
-    la variable de clé se résolvent indépendamment. Fonction pure (REQ-007) :
-    ni I/O ni accès à `os.environ` — `config` et `env` sont injectés."""
-
-    profile = select_profile(config=config, env=env, cli_profile=cli_profile)
-    profile_name = profile.name if profile else None
+def _hdh_url(profile: Profile | None, env: Mapping[str, str], cli_url: str | None) -> str:
+    """URL du HDH, normalisée : `--hdh-url` > `$HDH_URL` > `url` du profil (REQ-001)."""
 
     raw_url = cli_url or env.get("HDH_URL") or (profile.url if profile else None)
     if not raw_url:
@@ -375,9 +365,76 @@ def resolve_target(
             "Aucune URL de catalogue : passez --hdh-url, définissez $HDH_URL, ou déclarez `url` "
             "dans le profil sélectionné."
         )
+    return normalize_url(raw_url)
 
-    api_key_env = (
-        cli_api_key_env or (profile.api_key_env if profile else None) or DEFAULT_API_KEY_ENV
+
+def _api_key_env(profile: Profile | None, cli_api_key_env: str | None = None) -> str:
+    """Variable d'environnement de la clé : `--api-key-env` > `api_key_env` du profil
+    > `HDH_API_KEY`."""
+
+    return cli_api_key_env or (profile.api_key_env if profile else None) or DEFAULT_API_KEY_ENV
+
+
+def resolve_export(
+    *,
+    config: Config | None,
+    env: Mapping[str, str],
+    cli_profile: str | None,
+    cli_base_uri: str | None,
+) -> ExportSettings:
+    """Réglages d'`export-file`. Comme `resolve_push` et `resolve_verification`, fonction
+    pure (REQ-007) : `config` et `env` sont injectés. Chaque champ se résout indépendamment
+    (REQ-005), et la première erreur arrête tout."""
+
+    profile = None
+    if cli_base_uri is None:
+        profile = select_profile(config=config, env=env, cli_profile=cli_profile)
+    return ExportSettings(base_uri=_base_uri(profile, cli_base_uri))
+
+
+def resolve_push(
+    *,
+    config: Config | None,
+    env: Mapping[str, str],
+    cli_profile: str | None,
+    cli_url: str | None,
+    cli_base_uri: str | None,
+    cli_state_file: str | None,
+    cli_api_key: str | None,
+    cli_api_key_env: str | None,
+) -> PushSettings:
+    """Réglages de `push-hdh`, dans l'ordre où leurs erreurs sont annoncées."""
+
+    profile = select_profile(config=config, env=env, cli_profile=cli_profile)
+    url = _hdh_url(profile, env, cli_url)
+    base_uri = _base_uri(profile, cli_base_uri)
+    state_location = _state_location(profile, cli_state_file)
+    api_key_env = _api_key_env(profile, cli_api_key_env)
+    api_key = cli_api_key or env.get(api_key_env)
+    if not api_key:
+        raise MissingApiKeyError(f"Aucune clé API : passez --api-key ou définissez ${api_key_env}.")
+    return PushSettings(
+        url=url,
+        api_key=api_key,
+        base_uri=base_uri,
+        state_location=state_location,
+        profile_name=profile.name if profile else None,
     )
 
-    return Resolved(url=normalize_url(raw_url), api_key_env=api_key_env, profile_name=profile_name)
+
+def resolve_verification(
+    *,
+    config: Config | None,
+    env: Mapping[str, str],
+    cli_profile: str | None,
+    cli_url: str | None,
+    cli_state_file: str | None,
+) -> VerificationSettings:
+    """Réglages de `verify-hdh`, qui se passe de clé."""
+
+    profile = select_profile(config=config, env=env, cli_profile=cli_profile)
+    return VerificationSettings(
+        url=_hdh_url(profile, env, cli_url),
+        state_location=_state_location(profile, cli_state_file),
+        api_key=env.get(_api_key_env(profile)) or None,
+    )
