@@ -39,7 +39,12 @@ from functools import partial
 from rdflib import Graph, Literal, URIRef
 
 from dh_healthdcat.emit.hdh_client import HdhClientError, HdhTarget
-from dh_healthdcat.emit.push_registry import PushRegistry, PushRegistryError
+from dh_healthdcat.emit.push_registry import (
+    PushRegistry,
+    PushRegistryError,
+    RetryableCreationError,
+    StateWriteError,
+)
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.output_contract import check_output
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
@@ -271,12 +276,26 @@ class Planned:
 class PushFailed:
     """Échec HDH (statut d'erreur, transport ou réponse illisible) sur ce jeu
     précis, ou ancien Turtle impossible à supprimer avant l'envoi (#308) ; les
-    jeux suivants du lot ne sont pas affectés (story 13)."""
+    jeux suivants du lot ne sont pas affectés (story 13). Sauf si la création n'a pas pu
+    être notée dans l'état de poussée (#364) : c'est alors le dernier outcome du lot, et
+    `not_sent` sont les URN suivants."""
 
     urn: str
     dataset: HealthDataset
     issues: tuple[ValidationIssue, ...]
     error: str
+    not_sent: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Unconfirmed:
+    """Jeu non envoyé : sa création, notée à la date `since`, n'a pas été confirmée (#364).
+    Le steward doit vérifier dans le Catalogue, puis corriger l'état de poussée."""
+
+    urn: str
+    dataset: HealthDataset
+    issues: tuple[ValidationIssue, ...]
+    since: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,7 +313,8 @@ class Unrecorded:
     turtle_error: str | None = None  # comme dans `Pushed`
 
 
-PushOutcome = Pushed | Planned | PushFailed | Unrecorded | Unreadable | Rejected
+PushFailure = Rejected | PushFailed | Unconfirmed | Unrecorded  # jeu lisible, mais non poussé
+PushOutcome = Pushed | Planned | Unreadable | PushFailure
 
 
 def push(
@@ -311,14 +331,23 @@ def push(
     invalide : consomme `prepare(strict=True)`, politique fixée à un seul
     endroit (`push-hdh` n'expose pas de `--no-strict`, story 9).
 
-    S'arrête au premier id impossible à enregistrer (`Unrecorded`) : continuer
-    créerait d'autres jeux dont l'id serait perdu (#280)."""
+    Un jeu dont la création n'est pas confirmée n'est pas envoyé (`Unconfirmed`, #364).
+
+    S'arrête au premier jeu dont la création ne peut pas être notée dans l'état de poussée
+    (`PushFailed`), ou dont l'id ne peut pas y être enregistré (`Unrecorded`) :
+    continuer créerait d'autres jeux dont l'id serait perdu (#280)."""
 
     ordered_urns = list(urns)
     outcomes = prepare(ctx, ordered_urns, base_uri=base_uri, strict=True)
     for position, outcome in enumerate(outcomes, start=1):  # un outcome par URN, dans l'ordre
         if not isinstance(outcome, Prepared):
             yield outcome
+            continue
+
+        if (since := registry.unconfirmed_since(outcome.urn)) is not None:
+            yield Unconfirmed(
+                urn=outcome.urn, dataset=outcome.dataset, issues=outcome.issues, since=since
+            )
             continue
 
         turtle = outcome.graph.serialize(format="turtle")
@@ -338,6 +367,15 @@ def push(
 
         try:
             sent = registry.send(outcome.urn, turtle, partial(_deliver, target, turtle))
+        except StateWriteError as exc:
+            yield PushFailed(
+                urn=outcome.urn,
+                dataset=outcome.dataset,
+                issues=outcome.issues,
+                error=str(exc),
+                not_sent=tuple(ordered_urns[position:]),
+            )
+            return
         except (PushRegistryError, HdhClientError) as exc:
             yield PushFailed(
                 urn=outcome.urn, dataset=outcome.dataset, issues=outcome.issues, error=str(exc)
@@ -369,4 +407,9 @@ def push(
 def _deliver(target: HdhTarget, turtle: str, known_id: str | None) -> str:
     if known_id:
         return target.update_dataset(known_id, turtle)
-    return target.create_dataset(turtle)
+    try:
+        return target.create_dataset(turtle)
+    except HdhClientError as exc:
+        if exc.unconfirmed:
+            raise
+        raise RetryableCreationError(str(exc)) from exc

@@ -80,6 +80,11 @@ Le fichier du registre des envois qui garde l'id HDH de chaque DataProduct, par 
 ferait créer les jeux en double.
 _Avoid_: registre (il comprend aussi les Turtle envoyés), fichier de suivi
 
+**Création non confirmée**:
+Une création envoyée au HDH dont l'exporteur ne connaît pas le résultat : le jeu existe peut-être
+dans le Catalogue. L'état de poussée la garde jusqu'à ce que le steward ait vérifié.
+_Avoid_: création en cours, échec de création (le HDH a répondu : refus, ou erreur 500), verrou
+
 ### Profils & validation
 
 **Contrat d'entrée**:

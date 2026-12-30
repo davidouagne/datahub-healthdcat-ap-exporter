@@ -3,12 +3,21 @@ dans l'ordre qui évite les doublons (#280, #308, #359). Sans DataHub ni pipelin
 
 from __future__ import annotations
 
+import json
 import os
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 
-from dh_healthdcat.emit.push_registry import PushRegistry, PushRegistryError, StateAccessError
+from dh_healthdcat.emit.push_registry import (
+    PushRegistry,
+    PushRegistryError,
+    RetryableCreationError,
+    StateAccessError,
+    StateWriteError,
+    UnconfirmedCreationError,
+)
 
 INSTANCE = "https://a.test"
 URN = "urn:li:dataProduct:a"
@@ -48,7 +57,7 @@ def test_the_id_is_written_before_the_turtle(tmp_path, monkeypatch):
     monkeypatch.setattr("os.replace", record)
     _open(tmp_path).send(URN, "envoyé", lambda known: "id-1")
 
-    assert written == [".json", ".ttl"]
+    assert written == [".json", ".json", ".ttl"]  # la note de la création, l'id, le Turtle
 
 
 # --- Échecs autour de l'envoi --------------------------------------------------
@@ -94,13 +103,23 @@ def test_a_failed_sending_goes_through_and_leaves_no_turtle(tmp_path):
     assert (reopened.hdh_id_for(URN), reopened.sent_turtle(URN)) == ("id-1", None)
 
 
+def _then_lock_state(tmp_path: Path, hdh_id: str):
+    """Envoi réussi, après lequel l'état ne peut plus être écrit."""
+
+    def deliver(known_id):
+        (tmp_path / "etat.json").unlink()
+        (tmp_path / "etat.json").mkdir()
+        return hdh_id
+
+    return deliver
+
+
 def test_the_id_and_the_turtle_survive_a_state_that_cannot_be_written(tmp_path):
     """Le steward ajoute l'id à la main, et `verify-hdh` a besoin du Turtle."""
 
     registry = _open(tmp_path)
-    (tmp_path / "etat.json").mkdir()
 
-    sent = registry.send(URN, "envoyé", lambda known: "id-1")
+    sent = registry.send(URN, "envoyé", _then_lock_state(tmp_path, "id-1"))
 
     assert sent.hdh_id == "id-1"
     assert str(tmp_path / "etat.json") in sent.id_error
@@ -108,14 +127,17 @@ def test_the_id_and_the_turtle_survive_a_state_that_cannot_be_written(tmp_path):
     assert registry.sent_turtle(URN) == "envoyé"
 
 
-def test_an_id_that_cannot_be_encoded_leaves_the_state_as_it_was(tmp_path):
-    _open(tmp_path).send("urn:li:dataProduct:b", "b", lambda known: "id-b")
-    before = (tmp_path / "etat.json").read_bytes()
+def test_a_creation_whose_id_cannot_be_recorded_stays_unconfirmed(tmp_path):
+    """#280 : relancer sans avoir ajouté l'id ne crée pas de doublon."""
 
-    sent = _open(tmp_path).send(URN, "a", lambda known: "\ud800")
+    _open(tmp_path).send("urn:li:dataProduct:b", "b", lambda known: "id-b")
+
+    sent = _open(tmp_path).send(URN, "a", lambda known: "\ud800")  # impossible à encoder
 
     assert sent.id_error is not None
-    assert (tmp_path / "etat.json").read_bytes() == before
+    reopened = _open(tmp_path)
+    assert reopened.known_ids() == {"urn:li:dataProduct:b": "id-b"}
+    assert reopened.unconfirmed_since(URN) is not None
 
 
 def test_the_id_is_recorded_even_if_the_turtle_cannot_be_kept(tmp_path):
@@ -151,6 +173,133 @@ def test_a_kept_turtle_that_cannot_be_read_is_an_error(tmp_path):
 
     with pytest.raises(PushRegistryError, match=r"Turtle envoyé .* illisible"):
         _open(tmp_path).sent_turtle(URN)
+
+
+# --- Création non confirmée (#364) ----------------------------------------------
+
+
+def _interrupt(known_id):
+    raise KeyboardInterrupt
+
+
+def _interrupted_creation(tmp_path: Path, urn: str = URN, instance: str = INSTANCE) -> None:
+    with pytest.raises(KeyboardInterrupt):
+        _open(tmp_path, instance).send(urn, "envoyé", _interrupt)
+
+
+def _edit_state(tmp_path: Path, change) -> None:
+    """Correction à la main par le steward."""
+
+    path = tmp_path / "etat.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    change(document)
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+
+def test_a_creation_is_noted_before_it_is_sent(tmp_path):
+    seen = []
+
+    def deliver(known_id):
+        seen.append(_open(tmp_path).unconfirmed_since(URN))
+        return "id-1"
+
+    _open(tmp_path).send(URN, "envoyé", deliver)
+
+    [since] = seen
+    assert datetime.fromisoformat(since).tzinfo is not None
+    assert _open(tmp_path).unconfirmed_since(URN) is None
+
+
+def test_an_interrupted_creation_is_not_sent_again(tmp_path):
+    _interrupted_creation(tmp_path)
+    before = _files(tmp_path)
+    calls = []
+
+    with pytest.raises(UnconfirmedCreationError):
+        _open(tmp_path).send(URN, "envoyé", lambda known: calls.append(known) or "id-2")
+
+    assert calls == []
+    assert _files(tmp_path) == before
+
+
+def test_a_rejected_creation_can_be_sent_again(tmp_path):
+    def reject(known_id):
+        raise RetryableCreationError("refusé")
+
+    with pytest.raises(RetryableCreationError, match="refusé"):
+        _open(tmp_path).send(URN, "envoyé", reject)
+
+    assert _open(tmp_path).unconfirmed_since(URN) is None
+    assert _open(tmp_path).send(URN, "envoyé", lambda known: "id-1").hdh_id == "id-1"
+
+
+def test_a_note_that_cannot_be_erased_after_a_rejection_is_reported(tmp_path):
+    lock = _then_lock_state(tmp_path, "")
+
+    def reject(known_id):
+        lock(known_id)
+        raise RetryableCreationError("refusé")
+
+    with pytest.raises(RetryableCreationError) as error:
+        _open(tmp_path).send(URN, "envoyé", reject)
+
+    message = str(error.value)
+    assert "refusé" in message
+    assert str(tmp_path / "etat.json") in message
+    assert "ne sera pas renvoyé" in message
+    # Retirer la note sans vérifier pourrait créer un doublon, après un 500 du HDH.
+    assert "après avoir vérifié dans le Catalogue qu'il n'existe pas" in message
+
+
+def test_nothing_is_created_if_it_cannot_be_noted(tmp_path):
+    registry = _open(tmp_path)
+    (tmp_path / "etat.json").mkdir()
+    calls = []
+
+    with pytest.raises(StateWriteError) as error:
+        registry.send(URN, "envoyé", lambda known: calls.append(known) or "id-1")
+
+    assert str(tmp_path / "etat.json") in str(error.value)
+    assert calls == []
+
+
+def test_an_interrupted_update_is_not_an_unconfirmed_creation(tmp_path):
+    _open(tmp_path).send(URN, "ancien", lambda known: "id-1")
+    before = (tmp_path / "etat.json").read_bytes()
+
+    _interrupted_creation(tmp_path)
+
+    assert (tmp_path / "etat.json").read_bytes() == before
+    assert _open(tmp_path).unconfirmed_since(URN) is None
+
+
+def test_an_id_added_by_hand_wins_over_the_note_left_in_place(tmp_path):
+    _interrupted_creation(tmp_path)
+    _edit_state(tmp_path, lambda d: d["instances"].update({INSTANCE: {URN: "id-1"}}))
+    known = []
+
+    assert _open(tmp_path).unconfirmed_since(URN) is None
+    _open(tmp_path).send(URN, "envoyé", lambda known_id: known.append(known_id) or known_id)
+
+    assert known == ["id-1"]
+    assert "unconfirmed" not in json.loads((tmp_path / "etat.json").read_text(encoding="utf-8"))
+
+
+def test_a_note_removed_by_hand_allows_a_new_creation(tmp_path):
+    _interrupted_creation(tmp_path)
+    _edit_state(tmp_path, lambda d: d["unconfirmed"][INSTANCE].pop(URN))
+
+    assert _open(tmp_path).send(URN, "envoyé", lambda known: "id-1").hdh_id == "id-1"
+
+
+def test_notes_belong_to_one_instance_and_survive_the_writes_of_another(tmp_path):
+    _interrupted_creation(tmp_path)
+
+    other = _open(tmp_path, "https://b.test")
+    assert other.unconfirmed_since(URN) is None
+    other.send(URN, "envoyé", lambda known: "id-b")
+
+    assert _open(tmp_path).unconfirmed_since(URN) is not None
 
 
 # --- État de poussée -----------------------------------------------------------
@@ -259,6 +408,11 @@ def test_a_state_edited_with_a_windows_editor_is_accepted(tmp_path):
         pytest.param(b'{"version": 2, "instances": []}', id="instances mal formées"),
         pytest.param(b'{"version": 2, "instances": {"x": 1}}', id="instance mal formée"),
         pytest.param(b'{"version": 2, "instances": {"x": {"urn": 1}}}', id="id mal formé"),
+        pytest.param(b'{"version": 2, "instances": {}, "unconfirmed": []}', id="notes mal formées"),
+        pytest.param(
+            b'{"version": 2, "instances": {}, "unconfirmed": {"x": {"urn": 1}}}',
+            id="date mal formée",
+        ),
         pytest.param(b'{"urn:li:dataProduct:a": "id-1"}', id="sans version"),
         pytest.param(b"{}", id="objet vide"),
     ],

@@ -42,19 +42,31 @@ _NOTHING_SENT = (
     httpx.ProxyError,
     httpx.UnsupportedProtocol,
 )
+# Un proxy peut répondre ainsi alors que le HDH a reçu la requête et la traite.
+_PROXY_ERRORS = (
+    HTTPStatus.BAD_GATEWAY,
+    HTTPStatus.SERVICE_UNAVAILABLE,
+    HTTPStatus.GATEWAY_TIMEOUT,
+)
+_UNCONFIRMED_WARNING = (
+    " — le jeu a peut-être été créé : le vérifier dans le Catalogue. D'ici là, il ne sera pas "
+    "renvoyé"
+)
 _DUPLICATE_WARNING = (
     " — le jeu a peut-être été créé : le vérifier dans le Catalogue avant de relancer, "
-    "sinon il risque d'être créé en double"
+    "pour ne pas le créer en double"
 )
 
 
 class HdhClientError(Exception):
     """Échec d'un appel au HDH (statut d'erreur, transport, réponse illisible),
-    avec assez de contexte pour agir sans relire le code."""
+    avec assez de contexte pour agir sans relire le code. `unconfirmed` : une création dont
+    rien ne dit si elle a réussi, à ne pas refaire (#364)."""
 
     def __init__(self, status_code: int, detail: str) -> None:
         self.status_code = status_code
         self.detail = detail
+        self.unconfirmed = False
         super().__init__(status_code, detail)
 
     def __str__(self) -> str:
@@ -129,7 +141,12 @@ class HdhClient:
         try:
             return self._post_dataset(turtle)
         except HdhClientError as exc:
-            if _may_be_created(exc):
+            if _is_unconfirmed(exc):
+                exc.unconfirmed = True
+                exc.detail += _UNCONFIRMED_WARNING
+            elif httpx.codes.is_server_error(exc.status_code):
+                # Ni confirmée, ni bloquée : le HDH crée le jeu avant d'enregistrer son
+                # propriétaire, mais répond aussi 500 à des jeux qu'il ne crée pas (#354).
                 exc.detail += _DUPLICATE_WARNING
             raise
 
@@ -200,15 +217,13 @@ class HdhClient:
         raise HdhClientError(response.status_code, detail)
 
 
-def _may_be_created(exc: HdhClientError) -> bool:
-    """Le jeu existe peut-être malgré l'échec : réponse 2xx illisible, échec de transport
-    après l'envoi, ou 5xx. Le HDH crée le jeu avant d'enregistrer son propriétaire : une
-    erreur à cette seconde étape le laisse en place. Un proxy peut aussi répondre 502 ou
-    504 alors que le HDH a reçu la requête."""
+def _is_unconfirmed(exc: HdhClientError) -> bool:
+    """Le HDH n'a pas donné de résultat à la création : réponse 2xx illisible, échec de
+    transport après l'envoi, ou erreur d'un proxy."""
 
     if isinstance(exc, HdhTransportError):
         return not isinstance(exc.__cause__, _NOTHING_SENT)
-    return httpx.codes.is_success(exc.status_code) or httpx.codes.is_server_error(exc.status_code)
+    return httpx.codes.is_success(exc.status_code) or exc.status_code in _PROXY_ERRORS
 
 
 def _json_object(response: httpx.Response) -> dict[str, Any]:

@@ -9,7 +9,6 @@ sortie du processus."""
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -51,26 +50,47 @@ def _echo_shacl_violation(dataset: HealthDataset, shacl: ShaclResult) -> None:
         typer.echo(shacl.report_text, err=True)
 
 
-def _echo_unrecorded(outcome: pipeline.Unrecorded, *, instance: str) -> None:
+def _echo_unrecorded(outcome: pipeline.Unrecorded, *, registry: PushRegistry) -> None:
     """Jeu envoyé dont l'id n'est pas enregistré (#280) : le steward doit pouvoir
     l'ajouter lui-même à l'état de poussée."""
 
     title = outcome.dataset.title
     if outcome.action is pipeline.PushAction.CREATED:
-        example = {"version": 2, "instances": {instance: {outcome.urn: outcome.hdh_id}}}
         lines = [
             f'ÉCHEC "{title}" : créé au HDH sous l\'id {outcome.hdh_id}, mais {outcome.error}.',
-            "Relancé tel quel, l'envoi le créerait en double. Corrigez d'abord la cause, puis "
-            "ajoutez cet id aux autres dans l'état de poussée :",
-            json.dumps(example, indent=2, ensure_ascii=False),
+            "Ce jeu ne sera pas renvoyé tant que cet id manque. Corrigez d'abord la cause, puis "
+            "ajoutez l'id aux autres dans l'état de poussée :",
+            registry.example_with(outcome.urn, outcome.hdh_id),
         ]
     else:
         lines = [
             f'ÉCHEC "{title}" ({outcome.urn}) : mis à jour au HDH sous l\'id {outcome.hdh_id}, '
             f"mais {outcome.error}."
         ]
-    if outcome.not_sent:
-        lines.append(f"Envoi arrêté : {len(outcome.not_sent)} jeu(x) suivant(s) non traité(s).")
+    typer.secho("\n".join(lines), fg=typer.colors.RED, err=True)
+    _echo_stopped(outcome.not_sent)
+
+
+def _echo_stopped(not_sent: tuple[str, ...]) -> None:
+    if not_sent:
+        typer.secho(
+            f"Envoi arrêté : {len(not_sent)} jeu(x) suivant(s) non traité(s).",
+            fg=typer.colors.RED,
+            err=True,
+        )
+
+
+def _echo_unconfirmed(outcome: pipeline.Unconfirmed, *, registry: PushRegistry) -> None:
+    """Création non confirmée (#364) : ce que le steward doit vérifier, puis écrire."""
+
+    lines = [
+        f'NON ENVOYÉ "{outcome.dataset.title}" : sa création, notée le {outcome.since}, '
+        "n'a pas été confirmée. Le jeu existe peut-être déjà : vérifiez dans le Catalogue, puis "
+        f"corrigez l'état de poussée {registry.location}.",
+        "S'il existe, ajoutez son id aux autres :",
+        registry.example_with(outcome.urn, "<id du jeu dans le Catalogue>"),
+        f'S\'il n\'existe pas, retirez "{outcome.urn}" de la section "unconfirmed".',
+    ]
     typer.secho("\n".join(lines), fg=typer.colors.RED, err=True)
 
 
@@ -552,7 +572,27 @@ def _echo_turtle_error(outcome: pipeline.Pushed | pipeline.Unrecorded) -> None:
         )
 
 
-def _echo_push_outcome(outcome: pipeline.PushOutcome, *, instance: str) -> bool:
+def _echo_push_failure(outcome: pipeline.PushFailure, *, registry: PushRegistry) -> None:
+    title = outcome.dataset.title
+    if isinstance(outcome, pipeline.Rejected):
+        typer.secho(
+            f'IGNORÉ "{title}" : invalide (voir les erreurs ci-dessus)',
+            fg=typer.colors.RED,
+            err=True,
+        )
+        if not outcome.shacl.conforms:
+            typer.echo(outcome.shacl.report_text, err=True)
+    elif isinstance(outcome, pipeline.PushFailed):
+        typer.secho(f'ÉCHEC "{title}" : {outcome.error}', fg=typer.colors.RED, err=True)
+        _echo_stopped(outcome.not_sent)
+    elif isinstance(outcome, pipeline.Unconfirmed):
+        _echo_unconfirmed(outcome, registry=registry)
+    else:
+        _echo_unrecorded(outcome, registry=registry)
+        _echo_turtle_error(outcome)
+
+
+def _echo_push_outcome(outcome: pipeline.PushOutcome, *, registry: PushRegistry) -> bool:
     """Affiche le résultat d'un jeu ; False si c'est un échec."""
 
     if isinstance(outcome, pipeline.Unreadable):
@@ -562,14 +602,8 @@ def _echo_push_outcome(outcome: pipeline.PushOutcome, *, instance: str) -> bool:
     dataset = outcome.dataset
     _echo_issues(outcome.issues)
 
-    if isinstance(outcome, pipeline.Rejected):
-        typer.secho(
-            f'IGNORÉ "{dataset.title}" : invalide (voir les erreurs ci-dessus)',
-            fg=typer.colors.RED,
-            err=True,
-        )
-        if not outcome.shacl.conforms:
-            typer.echo(outcome.shacl.report_text, err=True)
+    if isinstance(outcome, pipeline.PushFailure):
+        _echo_push_failure(outcome, registry=registry)
         return False
 
     if isinstance(outcome, pipeline.Planned):
@@ -582,15 +616,6 @@ def _echo_push_outcome(outcome: pipeline.PushOutcome, *, instance: str) -> bool:
             f'[dry-run] "{dataset.title}" -> {action} · {outcome.turtle_bytes} octets Turtle'
         )
         return True
-
-    if isinstance(outcome, pipeline.PushFailed):
-        typer.secho(f'ÉCHEC "{dataset.title}" : {outcome.error}', fg=typer.colors.RED, err=True)
-        return False
-
-    if isinstance(outcome, pipeline.Unrecorded):
-        _echo_unrecorded(outcome, instance=instance)
-        _echo_turtle_error(outcome)
-        return False
 
     # pipeline.Pushed — story 10 : indiquer création vs mise à jour.
     action_label = "créé" if outcome.action is pipeline.PushAction.CREATED else "mis à jour"
@@ -737,7 +762,7 @@ def push_hdh(
         base_uri=resolved_base_uri,
         dry_run=dry_run,
     ):
-        any_failure |= not _echo_push_outcome(outcome, instance=resolved.url)
+        any_failure |= not _echo_push_outcome(outcome, registry=registry)
 
     if any_failure:
         raise typer.Exit(code=1)

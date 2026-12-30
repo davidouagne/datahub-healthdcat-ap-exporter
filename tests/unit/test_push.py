@@ -21,6 +21,7 @@ from dh_healthdcat.pipeline import (
     Pushed,
     PushFailed,
     Rejected,
+    Unconfirmed,
     Unreadable,
     Unrecorded,
     push,
@@ -221,8 +222,8 @@ def test_a_creation_with_an_unknown_outcome_only_fails_its_own_dataset(
 
     assert [type(o) for o in outcomes] == [PushFailed, Pushed]
     assert "peut-être été créé" in outcomes[0].error
-    assert registry.hdh_id_for(DATAPRODUCT_URN) is None
-    assert registry.hdh_id_for(OTHER_URN) == "u2"
+    assert registry.known_ids() == {OTHER_URN: "u2"}
+    assert registry.unconfirmed_since(DATAPRODUCT_URN) is not None
 
 
 def _push_two(target, registry) -> list:
@@ -276,13 +277,24 @@ def test_an_id_that_cannot_be_recorded_is_given_and_stops_the_push(tmp_path, kno
     """#280 : l'id attribué par le HDH ne doit pas se perdre, ni un autre jeu être créé."""
 
     path = tmp_path / "state.json"
-    target = InMemoryHdhCatalog()
     registry = PushRegistry.open(path, instance="https://hdh.test")
     if known_id:
         registry.send(DATAPRODUCT_URN, "ancien", lambda known: known_id)
-        path.unlink()
-    path.mkdir()  # l'état ne peut plus être écrit
 
+    class Target(InMemoryHdhCatalog):
+        """Après l'envoi, l'état ne peut plus être écrit."""
+
+        def create_dataset(self, turtle):
+            path.unlink()
+            path.mkdir()
+            return super().create_dataset(turtle)
+
+        def update_dataset(self, original_id, turtle):
+            path.unlink()
+            path.mkdir()
+            return super().update_dataset(original_id, turtle)
+
+    target = Target()
     [outcome] = _push_two(target, registry)
 
     assert isinstance(outcome, Unrecorded)
@@ -291,3 +303,116 @@ def test_an_id_that_cannot_be_recorded_is_given_and_stops_the_push(tmp_path, kno
     assert str(path) in outcome.error
     assert outcome.not_sent == (OTHER_URN,)
     assert len(target.created) + len(target.updated) == 1
+
+
+# --- Création non confirmée (#364) ----------------------------------------------
+
+
+class _Interrupted(InMemoryHdhCatalog):
+    """Le jeu est créé, mais la commande s'arrête avant de recevoir son id."""
+
+    def create_dataset(self, turtle):
+        super().create_dataset(turtle)
+        raise KeyboardInterrupt
+
+
+@pytest.fixture
+def interrupted(tmp_path) -> Path:
+    """État laissé par une création interrompue."""
+
+    path = tmp_path / "state.json"
+    with pytest.raises(KeyboardInterrupt):
+        _push_two(_Interrupted(), PushRegistry.open(path, instance="https://hdh.test"))
+    return path
+
+
+def test_an_interrupted_creation_is_not_sent_again_and_the_others_are(interrupted):
+    target = InMemoryHdhCatalog()
+    registry = PushRegistry.open(interrupted, instance="https://hdh.test")
+
+    blocked, other = _push_two(target, registry)
+
+    assert isinstance(blocked, Unconfirmed)
+    assert blocked.urn == DATAPRODUCT_URN
+    assert blocked.since == registry.unconfirmed_since(DATAPRODUCT_URN)
+    assert isinstance(other, Pushed)
+    assert target.created == [registry.sent_turtle(OTHER_URN)]
+
+
+def test_dry_run_announces_the_unconfirmed_creation_without_writing(tmp_path, interrupted):
+    registry = PushRegistry.open(interrupted, instance="https://hdh.test")
+    before = _files(tmp_path)
+
+    [outcome] = list(
+        push(
+            build_context(),
+            [DATAPRODUCT_URN],
+            base_uri=BASE_URI,
+            target=InMemoryHdhCatalog(),
+            registry=registry,
+            dry_run=True,
+        )
+    )
+
+    assert isinstance(outcome, Unconfirmed)
+    assert _files(tmp_path) == before
+
+
+def test_nothing_is_created_once_a_creation_cannot_be_noted(tmp_path):
+    path = tmp_path / "state.json"
+    registry = PushRegistry.open(path, instance="https://hdh.test")
+    path.mkdir()  # l'état ne peut pas être écrit
+    target = InMemoryHdhCatalog()
+
+    [outcome] = _push_two(target, registry)
+
+    assert isinstance(outcome, PushFailed)
+    assert "jeu non envoyé" in outcome.error
+    assert str(path) in outcome.error
+    assert outcome.not_sent == (OTHER_URN,)
+    assert target.created == []
+
+
+@pytest.mark.parametrize(
+    ("answer", "unconfirmed"),
+    [
+        pytest.param(httpx.ReadTimeout("délai dépassé"), True, id="délai dépassé"),
+        pytest.param(httpx.Response(200, text="<html>"), True, id="2xx illisible"),
+        pytest.param(httpx.Response(502, text="?"), True, id="502"),
+        pytest.param(httpx.Response(503, text="?"), True, id="503"),
+        pytest.param(httpx.Response(504, text="?"), True, id="504"),
+        pytest.param(httpx.ConnectError("connexion refusée"), False, id="rien d'envoyé"),
+        pytest.param(httpx.Response(400, text="?"), False, id="400"),
+        pytest.param(httpx.Response(403, text="?"), False, id="403"),
+        pytest.param(httpx.Response(500, text="?"), False, id="500"),
+    ],
+)
+def test_only_a_creation_without_a_clear_answer_is_blocked(
+    tmp_path, monkeypatch, answer, unconfirmed
+):
+    """Avec le vrai client HDH, de la réponse reçue jusqu'à l'envoi suivant."""
+
+    def post(url, **options):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(httpx, "post", post)
+    path = tmp_path / "state.json"
+
+    def send() -> list:
+        return list(
+            push(
+                build_context(),
+                [DATAPRODUCT_URN],
+                base_uri=BASE_URI,
+                target=HdhClient(base_url="https://hdh.test", api_key="mdc_x"),
+                registry=PushRegistry.open(path, instance="https://hdh.test"),
+            )
+        )
+
+    [first] = send()
+    [second] = send()
+
+    assert isinstance(first, PushFailed)
+    assert isinstance(second, Unconfirmed if unconfirmed else PushFailed)
