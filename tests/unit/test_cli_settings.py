@@ -98,3 +98,35 @@ def test_the_api_key_is_not_in_the_output_of_a_failing_command(
     assert [refused.exit_code, misconfigured.exit_code] == [1, 2]
     assert adapters.hdh_opened == [(HDH_URL, "mdc_SECRET")]
     assert "SECRET" not in refused.output + misconfigured.output
+
+
+@pytest.mark.parametrize("source", ["option", "environnement"])
+def test_export_refuses_an_unknown_profile_even_with_a_base_uri(
+    tmp_path, monkeypatch, adapters, source
+):
+    adapters.open_datahub = _unreachable
+    args = [*_command("export-file", tmp_path), "--base-uri", BASE_URI]
+    args += _config(tmp_path, "profiles: {dev: {}, prod: {}}")
+    if source == "option":
+        args += ["--profile", "inconnu"]
+    else:
+        monkeypatch.setenv("HDH_PROFILE", "inconnu")
+
+    result = CliRunner().invoke(app, args)
+
+    assert result.exit_code == 2
+    assert "Profil 'inconnu' inconnu" in result.output
+    assert "profils déclarés : dev, prod" in result.output
+
+
+def test_export_refuses_the_profile_of_the_environment_without_a_file(
+    tmp_path, monkeypatch, adapters
+):
+    adapters.open_datahub = _unreachable
+    monkeypatch.setattr(config_module, "find_config_file", lambda **options: None)
+    monkeypatch.setenv("HDH_PROFILE", "inconnu")
+
+    result = CliRunner().invoke(app, [*_command("export-file", tmp_path), "--base-uri", BASE_URI])
+
+    assert result.exit_code == 2
+    assert "Profil 'inconnu' inconnu — profils déclarés : aucun" in result.output

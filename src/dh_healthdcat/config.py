@@ -386,9 +386,7 @@ def resolve_export(
     pure (REQ-007) : `config` et `env` sont injectés. Chaque champ se résout indépendamment
     (REQ-005), et la première erreur arrête tout."""
 
-    profile = None
-    if cli_base_uri is None:
-        profile = select_profile(config=config, env=env, cli_profile=cli_profile)
+    profile = select_profile(config=config, env=env, cli_profile=cli_profile)
     return ExportSettings(base_uri=_base_uri(profile, cli_base_uri))
 
 
