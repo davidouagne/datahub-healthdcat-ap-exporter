@@ -172,8 +172,8 @@ TRANSLATED_WITHOUT_A_DECLARED_VOCABULARY = {"spatialCoverage"}
 def dataset() -> HealthDataset:
     ctx = build_context()
     entities = {
-        "dataProduct": ctx.graph.data_product(DATAPRODUCT_URN),
-        "dataset": ctx.graph.asset(ASSET_URN),
+        "dataProduct": ctx.source.data_product(DATAPRODUCT_URN),
+        "dataset": ctx.source.asset(ASSET_URN),
     }
     for (name, entity_type), case in CASES.items():
         entities[entity_type].set_sp(name, *case.entered)

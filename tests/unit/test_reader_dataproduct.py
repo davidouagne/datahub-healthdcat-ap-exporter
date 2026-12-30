@@ -83,7 +83,7 @@ def test_reference_specification_outside_the_eu_vocabulary_is_skipped_with_a_war
 
 def _read_with_reference_specification(*values: str):
     ctx = build_context()
-    ctx.graph.data_product().set_sp("referenceSpecification", *values)
+    ctx.source.data_product().set_sp("referenceSpecification", *values)
     return read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
 
@@ -126,7 +126,7 @@ def test_coding_systems_take_the_release_8_form(codes, systems, code_values):
     sont gardées en texte dans hasCodeValues, avec un WARNING (ADR-0007 §4)."""
 
     ctx = build_context()
-    ctx.graph.data_product().set_sp("coding", *codes)
+    ctx.source.data_product().set_sp("coding", *codes)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -195,7 +195,7 @@ def test_non_finite_number_is_ignored_with_a_warning(value):
     """#255 : int() lève OverflowError sur un infini, ValueError sur NaN."""
 
     ctx = build_context()
-    ctx.graph.data_product().set_sp("minTypicalAge", value)
+    ctx.source.data_product().set_sp("minTypicalAge", value)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -274,9 +274,9 @@ def test_asset_title_edited_in_datahub_wins(urn, technical_name, edited, ingeste
     """#285 : titre de l'interface, sinon de l'ingestion, sinon nom technique."""
 
     ctx = build_context()
-    ctx.graph.asset(urn).set_title(ingested)
-    ctx.graph.asset(urn).set_edited_title(edited)
-    ctx.graph.asset(urn).set_sp("downloadUrl", "www.x.fr")
+    ctx.source.asset(urn).set_title(ingested)
+    ctx.source.asset(urn).set_edited_title(edited)
+    ctx.source.asset(urn).set_sp("downloadUrl", "www.x.fr")
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -294,8 +294,8 @@ def test_modified_is_the_latest_distribution_modified():
     échantillon plus récent ne compte pas."""
 
     ctx = build_context()
-    ctx.graph.asset(ASSET_URN).set_last_modified(1_780_000_000_000)
-    ctx.graph.asset(SAMPLE_URN).set_last_modified(1_790_000_000_000)
+    ctx.source.asset(ASSET_URN).set_last_modified(1_780_000_000_000)
+    ctx.source.asset(SAMPLE_URN).set_last_modified(1_790_000_000_000)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -310,7 +310,7 @@ def test_modified_is_the_latest_distribution_modified():
 
 def test_modified_is_absent_when_no_distribution_has_one():
     ctx = build_context()
-    ctx.graph.asset(SAMPLE_URN).set_last_modified(1_790_000_000_000)
+    ctx.source.asset(SAMPLE_URN).set_last_modified(1_790_000_000_000)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -324,7 +324,7 @@ def test_landing_page_and_pages_are_exported():
     (un par lien, sans doublon), et le graphe reste conforme."""
 
     ctx = build_context()
-    ctx.graph.data_product().set_documentation(
+    ctx.source.data_product().set_documentation(
         external_url="https://eds.aphp.fr/produits/venues",
         links=["https://wiki.aphp.fr/venues", "https://wiki.aphp.fr/venues", "https://x.fr/a"],
     )
@@ -347,7 +347,7 @@ def test_landing_page_and_pages_are_exported():
 
 def test_non_absolute_iris_are_ignored_with_a_warning():
     ctx = build_context()
-    ctx.graph.data_product().set_documentation(
+    ctx.source.data_product().set_documentation(
         external_url="eds.aphp.fr/venues", links=["voir le wiki", "https://x.fr/a"]
     )
 
@@ -372,7 +372,7 @@ def test_tags_become_keywords_except_the_sample_tag():
     """docs/mapping.md : `dcat:sample` marque un échantillon, ce n'est pas un mot-clé (#268)."""
 
     ctx = build_context()
-    ctx.graph.data_product().set_tags(
+    ctx.source.data_product().set_tags(
         "urn:li:tag:aphp:access", "urn:li:tag:dcat:sample", "urn:li:tag:cardiologie"
     )
 
@@ -388,8 +388,8 @@ def _with_internal_asset(ctx, *, output_ports: tuple[str, ...] = ()) -> None:
     """Ajoute un asset interne (table de staging, sans accessUrl : il lèverait
     des ERREURS s'il était exporté) et marque `output_ports` comme ports."""
 
-    ctx.graph.copy_asset(INTERNAL_URN, title="stg_ehr__patient").clear_sps()
-    data_product = ctx.graph.data_product()
+    ctx.source.copy_asset(INTERNAL_URN, title="stg_ehr__patient").clear_sps()
+    data_product = ctx.source.data_product()
     data_product.add_asset(INTERNAL_URN)
     data_product.set_output_ports(*output_ports)
 
@@ -412,7 +412,7 @@ def test_output_ports_choose_the_distributions():
 
     ctx = build_context()
     _with_internal_asset(ctx, output_ports=(ASSET_URN,))
-    ctx.graph.asset(INTERNAL_URN).set_last_modified(1_790_000_000_000)
+    ctx.source.asset(INTERNAL_URN).set_last_modified(1_790_000_000_000)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -439,7 +439,7 @@ def test_asset_that_is_not_a_dataset_is_skipped_with_a_warning(output_port):
     continue sans lui (#191)."""
 
     ctx = build_context()
-    data_product = ctx.graph.data_product()
+    data_product = ctx.source.data_product()
     others = ["urn:li:api:dhhc-patient-search", "urn:li:dashboard:(looker,parcours)"]
     for urn in others:
         data_product.add_asset(urn)
@@ -453,7 +453,7 @@ def test_asset_that_is_not_a_dataset_is_skipped_with_a_warning(output_port):
     assert [i.dataset_urn for i in skipped] == others
     assert all(i.severity is Severity.WARNING for i in skipped)
     assert all(i.datahub_field == "dataProductProperties.assets" for i in skipped)
-    assert not any(u in ctx.graph.get_entity_semityped_calls for u in others)
+    assert not any(u in ctx.source.get_entity_semityped_calls for u in others)
 
 
 def test_asset_that_is_not_a_dataset_outside_the_ports_is_silently_ignored():
@@ -461,7 +461,7 @@ def test_asset_that_is_not_a_dataset_outside_the_ports_is_silently_ignored():
     l'export, quel que soit son type."""
 
     ctx = build_context()
-    data_product = ctx.graph.data_product()
+    data_product = ctx.source.data_product()
     api_urn = "urn:li:api:dhhc-patient-search"
     data_product.add_asset(api_urn)
     data_product.set_output_ports(ASSET_URN)
@@ -485,8 +485,8 @@ def test_parent_data_product_is_linked_by_a_direct_relation():
     sélectionné. La Release 8 refuse une dcat:qualifiedRelation vers une IRI nue."""
 
     ctx = build_context()
-    ctx.graph.copy_data_product(PARENT_URN, title="Parent")
-    ctx.graph.data_product().set_parent(PARENT_URN)
+    ctx.source.copy_data_product(PARENT_URN, title="Parent")
+    ctx.source.data_product().set_parent(PARENT_URN)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -502,8 +502,8 @@ def test_id_containing_a_colon_is_kept_whole_for_the_dataset_and_its_children():
 
     ctx = build_context()
     parent_urn = "urn:li:dataProduct:cardio:venues"
-    ctx.graph.copy_data_product(parent_urn, title="Venues en cardiologie")
-    ctx.graph.data_product().set_parent(parent_urn)
+    ctx.source.copy_data_product(parent_urn, title="Venues en cardiologie")
+    ctx.source.data_product().set_parent(parent_urn)
 
     parent = read_data_product(ctx, parent_urn, base_uri=BASE_URI)
     child = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
@@ -515,7 +515,7 @@ def test_id_containing_a_colon_is_kept_whole_for_the_dataset_and_its_children():
 
 def test_no_parent_emits_no_relation():
     ctx = build_context()
-    ctx.graph.data_product().set_parent(None)
+    ctx.source.data_product().set_parent(None)
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -528,8 +528,8 @@ def test_client_without_parent_field_emits_no_relation():
     l'attribut `parentDataProduct` du tout."""
 
     ctx = build_context()
-    ctx.graph.data_product().remove_parent_attribute()
-    assert not ctx.graph.data_product().has_parent_attribute
+    ctx.source.data_product().remove_parent_attribute()
+    assert not ctx.source.data_product().has_parent_attribute
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -542,7 +542,7 @@ def test_parent_that_is_not_a_data_product_urn_is_ignored_with_a_warning():
     toute autre valeur fabriquerait une IRI fausse."""
 
     ctx = build_context()
-    ctx.graph.data_product().set_parent("urn:li:dataset:(urn:li:dataPlatform:s3,a.b,PROD)")
+    ctx.source.data_product().set_parent("urn:li:dataset:(urn:li:dataPlatform:s3,a.b,PROD)")
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 

@@ -44,7 +44,7 @@ def hdh(monkeypatch):
 
     def context():
         ctx = build_context()
-        ctx.graph.copy_data_product(OTHER_URN, title="Autre jeu")
+        ctx.source.copy_data_product(OTHER_URN, title="Autre jeu")
         return ctx
 
     sent: list[str] = []

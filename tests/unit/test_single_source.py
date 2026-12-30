@@ -33,7 +33,7 @@ def _errors(outcome) -> list[tuple[str, str]]:
 @pytest.mark.parametrize("access_url", [(), ("www.x.fr",)])
 def test_external_url_never_replaces_the_access_url_of_a_distribution(access_url):
     ctx = build_context()
-    asset = ctx.graph.asset(ASSET_URN)
+    asset = ctx.source.asset(ASSET_URN)
     asset.set_sp("accessUrl", *access_url)
     asset.set_external_url("https://x.fr/a")
 
@@ -45,7 +45,7 @@ def test_external_url_never_replaces_the_access_url_of_a_distribution(access_url
 
 def test_external_url_never_replaces_the_access_url_of_a_sample():
     ctx = build_context()
-    sample = ctx.graph.asset(SAMPLE_URN)
+    sample = ctx.source.asset(SAMPLE_URN)
     sample.set_sp("accessUrl")
     sample.set_external_url("https://x.fr/a")
 
@@ -60,7 +60,7 @@ def test_external_url_never_replaces_the_access_url_of_a_sample():
 )
 def test_deprecation_never_changes_the_status(entered, expected):
     ctx = build_context()
-    asset = ctx.graph.asset()
+    asset = ctx.source.asset()
     asset.set_sp("distributionStatus", *entered)
     asset.set_deprecated(True)
 
@@ -74,7 +74,7 @@ def test_deprecation_never_changes_the_status(entered, expected):
 def test_format_is_never_deduced_from_the_technical_name(extension):
     urn = f"urn:li:dataset:(urn:li:dataPlatform:s3,Patient.{extension},PROD)"
     ctx = build_context()
-    ctx.graph.rename_asset(ASSET_URN, urn).set_sp("distributionFormat")
+    ctx.source.rename_asset(ASSET_URN, urn).set_sp("distributionFormat")
 
     outcome = _prepare(ctx)
 
@@ -103,7 +103,7 @@ def test_contact_point_without_a_name_is_exported_with_a_warning(access_rights, 
     """Un email ou une URL suffit à la Release 8, mais vCard demande un nom (#344)."""
 
     ctx = build_context()
-    data_product = ctx.graph.data_product()
+    data_product = ctx.source.data_product()
     data_product.set_sp("accessRights", access_rights)
     data_product.set_sp("contactPointName", *name)
     data_product.set_sp(missing)
@@ -124,7 +124,7 @@ def test_omitted_contact_point_does_not_ask_for_its_name():
     """Sans email ni URL, son propre avertissement dit déjà quoi remplir."""
 
     ctx = build_context()
-    data_product = ctx.graph.data_product()
+    data_product = ctx.source.data_product()
     data_product.set_sp("accessRights", "PUBLIC")
     for name in ("contactPointName", "contactPointEmail", "contactPointUrl"):
         data_product.set_sp(name)
@@ -136,8 +136,8 @@ def test_glossary_terms_never_replace_the_tags():
     """Jeu NON_PUBLIC : `dcat:keyword` y est exigé."""
 
     ctx = build_context()
-    ctx.graph.data_product().set_tags()
-    ctx.graph.data_product().set_glossary_terms("urn:li:glossaryTerm:sejour")
+    ctx.source.data_product().set_tags()
+    ctx.source.data_product().set_glossary_terms("urn:li:glossaryTerm:sejour")
 
     outcome = _prepare(ctx)
 

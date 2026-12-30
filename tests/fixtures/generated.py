@@ -102,9 +102,9 @@ def context(filled: Filled, *, complete: bool) -> ReadContext:
 
     ctx = build_context()
     entities = {
-        DATAPRODUCT_URN: ctx.graph.data_product(),
-        ASSET_URN: ctx.graph.asset(ASSET_URN),
-        SAMPLE_URN: ctx.graph.asset(SAMPLE_URN),
+        DATAPRODUCT_URN: ctx.source.data_product(),
+        ASSET_URN: ctx.source.asset(ASSET_URN),
+        SAMPLE_URN: ctx.source.asset(SAMPLE_URN),
     }
     if not complete:
         for entity in entities.values():
@@ -165,7 +165,7 @@ def altered_context(filled: Filled, changes: dict[str, Any], *, complete: bool) 
     """`context`, avec ces champs natifs modifiés ou absents."""
 
     ctx = context(filled, complete=complete)
-    graph = ctx.graph
+    graph = ctx.source
     data_product, asset = graph.data_product(), graph.asset()
     apply: dict[str, Callable[[Any], object]] = {
         "title": data_product.set_title,

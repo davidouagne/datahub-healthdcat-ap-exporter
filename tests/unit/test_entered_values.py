@@ -27,7 +27,7 @@ def _about(outcome, field: str) -> list[tuple[Severity, str]]:
 @pytest.mark.parametrize("name", ["hdabName", "accessRights"])
 def test_blank_required_field_excludes_the_dataset_with_one_error(name):
     ctx = build_context()
-    ctx.graph.data_product().set_sp(name, "   ")
+    ctx.source.data_product().set_sp(name, "   ")
 
     [outcome] = _prepare(ctx)
 
@@ -37,7 +37,7 @@ def test_blank_required_field_excludes_the_dataset_with_one_error(name):
 
 def test_blank_description_excludes_the_dataset():
     ctx = build_context()
-    ctx.graph.data_product().set_description("  ")
+    ctx.source.data_product().set_description("  ")
 
     [outcome] = _prepare(ctx)
 
@@ -47,7 +47,7 @@ def test_blank_description_excludes_the_dataset():
 
 def test_blank_title_makes_the_data_product_unreadable():
     ctx = build_context()
-    ctx.graph.data_product().set_title("  ")
+    ctx.source.data_product().set_title("  ")
 
     [outcome] = _prepare(ctx)
 
@@ -56,7 +56,7 @@ def test_blank_title_makes_the_data_product_unreadable():
 
 def test_blank_provenance_is_not_exported():
     ctx = build_context()
-    ctx.graph.data_product().set_sp("provenance", "  ")
+    ctx.source.data_product().set_sp("provenance", "  ")
 
     [outcome] = _prepare(ctx)
 
@@ -65,7 +65,7 @@ def test_blank_provenance_is_not_exported():
 
 def test_blank_asset_texts_count_as_missing():
     ctx = build_context()
-    asset = ctx.graph.asset()
+    asset = ctx.source.asset()
     asset.set_title(" ")
     asset.set_descriptions(ingested="Ressources FHIR", edited="  ")
     asset.set_sp("distributionFormat", " ")
@@ -80,9 +80,9 @@ def test_blank_asset_texts_count_as_missing():
 
 def test_invalid_timestamp_is_ignored_and_the_batch_goes_on():
     ctx = build_context()
-    ctx.graph.copy_data_product(SECOND_URN, title="Second")
-    ctx.graph.asset().set_last_modified(MICROSECONDS)
-    ctx.graph.asset().set_created(MICROSECONDS)
+    ctx.source.copy_data_product(SECOND_URN, title="Second")
+    ctx.source.asset().set_last_modified(MICROSECONDS)
+    ctx.source.asset().set_created(MICROSECONDS)
 
     outcomes = _prepare(ctx, DATAPRODUCT_URN, SECOND_URN)
 
@@ -100,7 +100,7 @@ def test_invalid_timestamp_is_ignored_and_the_batch_goes_on():
 
 def test_valid_timestamp_keeps_its_milliseconds():
     ctx = build_context()
-    ctx.graph.asset().set_last_modified(1_780_000_000_123)
+    ctx.source.asset().set_last_modified(1_780_000_000_123)
 
     [outcome] = _prepare(ctx)
 
@@ -110,7 +110,7 @@ def test_valid_timestamp_keeps_its_milliseconds():
 
 def test_negative_size_is_ignored_with_a_warning():
     ctx = build_context()
-    ctx.graph.set_size(-5)
+    ctx.source.set_size(-5)
 
     [outcome] = _prepare(ctx)
 
@@ -124,7 +124,7 @@ def test_negative_size_is_ignored_with_a_warning():
 @pytest.mark.parametrize("second", ["https://x.fr/b", "voir le wiki"])
 def test_ambiguous_optional_field_is_absent_and_the_dataset_is_exported(second):
     ctx = build_context()
-    ctx.graph.asset().set_sp("downloadUrl", "https://x.fr/a", second)
+    ctx.source.asset().set_sp("downloadUrl", "https://x.fr/a", second)
 
     [outcome] = _prepare(ctx)
 
@@ -139,7 +139,7 @@ def test_ambiguous_optional_field_is_absent_and_the_dataset_is_exported(second):
 def test_ambiguous_required_field_excludes_the_dataset_whatever_the_order():
     def issues(*values: str) -> list[str]:
         ctx = build_context()
-        ctx.graph.data_product().set_sp("accessRights", *values)
+        ctx.source.data_product().set_sp("accessRights", *values)
         [outcome] = _prepare(ctx)
         assert isinstance(outcome, Rejected)
         assert [severity for severity, _ in _about(outcome, "accessRights")] == [
@@ -166,7 +166,7 @@ BOUNDS = [
 
 def _prepare_bounds(start: str, end: str, low, high):
     ctx = build_context()
-    data_product = ctx.graph.data_product()
+    data_product = ctx.source.data_product()
     data_product.set_sp(start, *([] if low is None else [low]))
     data_product.set_sp(end, *([] if high is None else [high]))
     [outcome] = _prepare(ctx)

@@ -128,7 +128,7 @@ def test_property_filled_on_the_wrong_entity_is_a_warning(urn, name, entity):
 def test_property_the_project_does_not_define_is_cited_only_with_its_prefix(qualified, cited):
     ctx = context({}, complete=True)
     declare(ctx, qualified)
-    ctx.graph.data_product().assign(qualified, "x")
+    ctx.source.data_product().assign(qualified, "x")
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -182,7 +182,7 @@ def test_every_input_gives_the_same_typed_outcome_twice(filled, changes, complet
     def outcomes() -> list:
         ctx = altered_context(filled, changes, complete=complete)
         urn = f"urn:li:dataProduct:{dataset_id}"
-        ctx.graph.rename_data_product(urn)
+        ctx.source.rename_data_product(urn)
         return list(prepare(ctx, [urn], base_uri=BASE_URI))
 
     first, second = outcomes(), outcomes()
@@ -231,7 +231,7 @@ def test_every_native_text_is_exported_or_cited(
     """Chaque texte est émis sous sa propre propriété, ou cité par une anomalie de celle-ci."""
 
     ctx = context({}, complete=True)
-    data_product, asset = ctx.graph.data_product(), ctx.graph.asset()
+    data_product, asset = ctx.source.data_product(), ctx.source.asset()
     data_product.set_description(description)
     data_product.set_documentation(external_url=external_url, links=links)
     data_product.set_tags(*(f"urn:li:tag:{tag}" for tag in tags))
@@ -264,7 +264,7 @@ def test_every_native_text_is_exported_or_cited(
 
 def test_two_columns_with_the_same_path_are_reported():
     ctx = context({}, complete=True)
-    ctx.graph.asset().add_column("id", "Autre identifiant")
+    ctx.source.asset().add_column("id", "Autre identifiant")
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -278,7 +278,7 @@ def test_two_columns_with_the_same_path_are_reported():
 @pytest.mark.parametrize("tag", ["urn:li:tag:", "urn:li:tag:aphp:", "urn:li:tag:  "])
 def test_tag_without_a_name_is_ignored_with_a_warning(tag):
     ctx = context({}, complete=True)
-    ctx.graph.data_product().set_tags(tag, "urn:li:tag:cardiologie")
+    ctx.source.data_product().set_tags(tag, "urn:li:tag:cardiologie")
 
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
 
@@ -300,7 +300,7 @@ def test_text_that_cannot_be_written_excludes_the_dataset():
     """Un demi-codet isolé n'a pas de forme UTF-8 : rdflib écrirait « ? » à sa place."""
 
     ctx = context({}, complete=True)
-    ctx.graph.asset().set_title("a\ud800")
+    ctx.source.asset().set_title("a\ud800")
 
     [outcome] = prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI, strict=False)
 

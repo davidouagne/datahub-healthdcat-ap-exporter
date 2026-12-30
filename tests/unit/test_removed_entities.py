@@ -28,7 +28,7 @@ def _prepare(ctx, *urns: str):
 
 def test_removed_data_product_is_unreadable_until_it_is_restored():
     ctx = build_context()
-    ctx.graph.data_product().set_removed(True)
+    ctx.source.data_product().set_removed(True)
 
     [removed] = _prepare(ctx)
 
@@ -36,7 +36,7 @@ def test_removed_data_product_is_unreadable_until_it_is_restored():
     assert "supprimé dans DataHub" in removed.reason
 
     ctx = build_context()
-    ctx.graph.data_product().set_removed(False)
+    ctx.source.data_product().set_removed(False)
     [restored] = _prepare(ctx)
     assert isinstance(restored, Prepared)
 
@@ -44,9 +44,9 @@ def test_removed_data_product_is_unreadable_until_it_is_restored():
 @pytest.mark.parametrize("asset_urn", [ASSET_URN, SAMPLE_URN])
 def test_removed_asset_still_cited_excludes_only_its_data_product(asset_urn):
     ctx = build_context()
-    ctx.graph.copy_asset(OTHER_ASSET_URN, title="Autre")
-    ctx.graph.copy_data_product(OTHER_URN, title="Autre").replace_asset(asset_urn, OTHER_ASSET_URN)
-    ctx.graph.asset(asset_urn).set_removed(True)
+    ctx.source.copy_asset(OTHER_ASSET_URN, title="Autre")
+    ctx.source.copy_data_product(OTHER_URN, title="Autre").replace_asset(asset_urn, OTHER_ASSET_URN)
+    ctx.source.asset(asset_urn).set_removed(True)
 
     citing, other = _prepare(ctx, DATAPRODUCT_URN, OTHER_URN)
 
@@ -61,7 +61,7 @@ def test_removed_asset_still_cited_excludes_only_its_data_product(asset_urn):
 
 def test_restored_asset_is_exported():
     ctx = build_context()
-    ctx.graph.asset().set_removed(False)
+    ctx.source.asset().set_removed(False)
 
     [outcome] = _prepare(ctx)
 
@@ -71,9 +71,9 @@ def test_restored_asset_is_exported():
 
 def test_removed_asset_outside_the_output_ports_is_not_an_issue():
     ctx = build_context()
-    ctx.graph.copy_asset(OTHER_ASSET_URN, title="Hors port").set_removed(True)
-    ctx.graph.data_product().add_asset(OTHER_ASSET_URN)
-    ctx.graph.data_product().set_output_ports(ASSET_URN)
+    ctx.source.copy_asset(OTHER_ASSET_URN, title="Hors port").set_removed(True)
+    ctx.source.data_product().add_asset(OTHER_ASSET_URN)
+    ctx.source.data_product().set_output_ports(ASSET_URN)
 
     [outcome] = _prepare(ctx)
 
@@ -83,7 +83,7 @@ def test_removed_asset_outside_the_output_ports_is_not_an_issue():
 
 def test_removed_data_product_named_by_urn_is_ignored_with_exit_code_1(tmp_path, monkeypatch):
     ctx = build_context()
-    ctx.graph.data_product().set_removed(True)
+    ctx.source.data_product().set_removed(True)
     monkeypatch.setattr(cli_module, "from_env", lambda: ctx)
     output = tmp_path / "out.ttl"
 
@@ -99,8 +99,8 @@ def test_removed_data_product_named_by_urn_is_ignored_with_exit_code_1(tmp_path,
 @pytest.mark.parametrize("removed", [True, False])
 def test_removed_parent_is_not_cited_and_the_dataset_is_exported(removed):
     ctx = build_context()
-    ctx.graph.copy_data_product(PARENT_URN, title="Parent").set_removed(removed)
-    ctx.graph.data_product().set_parent(PARENT_URN)
+    ctx.source.copy_data_product(PARENT_URN, title="Parent").set_removed(removed)
+    ctx.source.data_product().set_parent(PARENT_URN)
 
     [outcome] = _prepare(ctx)
 
@@ -123,7 +123,7 @@ def test_parent_that_no_longer_exists_is_not_cited():
     """Effacé définitivement : DataHub répond, mais sans aucune propriété."""
 
     ctx = build_context()
-    ctx.graph.data_product().set_parent(PARENT_URN)
+    ctx.source.data_product().set_parent(PARENT_URN)
 
     [outcome] = _prepare(ctx)
 

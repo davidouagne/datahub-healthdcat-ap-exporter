@@ -9,7 +9,7 @@ client, fait échouer les tests (#287). Le constructeur de ces classes refuse un
 attribut inconnu, mais pas l'affectation : modifier un aspect par `_set`.
 
 Fixture partagée par les tests qui lisent DataHub : reader, pipeline, push et CLI.
-Un test adapte ce catalogue par `ctx.graph.data_product()` et `ctx.graph.asset(urn)`,
+Un test adapte ce catalogue par `ctx.source.data_product()` et `ctx.source.asset(urn)`,
 qui parlent de SP, d'assets et de liens : la forme des aspects DataHub ne sort pas
 de ce module (#256).
 Pas de réseau, pas d'instance DataHub : conforme à P0-1/G3 (le mapping doit
@@ -574,7 +574,7 @@ class FakeGraph:
 
 
 def build_context() -> ReadContext:
-    ctx = ReadContext(graph=FakeGraph())
+    ctx = ReadContext(source=FakeGraph())
     # Court-circuite StructuredProperties.list() (appel réseau réel) :
     ctx._property_definitions = {
         sp.qualified(definition.name): PropertyDefinition(

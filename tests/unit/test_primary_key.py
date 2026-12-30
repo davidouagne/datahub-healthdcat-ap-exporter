@@ -19,7 +19,7 @@ def _export(*, columns=None, declared=(), edited=()):
     """Jeu dont la distribution a ces colonnes, `{chemin: fait partie de la clé}`."""
 
     ctx = build_context()
-    asset = ctx.graph.asset(ASSET_URN)
+    asset = ctx.source.asset(ASSET_URN)
     if columns is not None:
         asset.set_columns(dict.fromkeys(columns, "Description"), keys=columns)
     if declared:
@@ -139,7 +139,7 @@ def test_key_carried_by_a_repeated_column_is_kept():
     """Seule la première colonne est exportée, mais c'est bien elle que la clé désigne."""
 
     ctx = build_context()
-    asset = ctx.graph.asset(ASSET_URN)
+    asset = ctx.source.asset(ASSET_URN)
     asset.set_columns({"id": "Description", "x": "Description"})
     asset.add_column("id", key=True)
     asset.set_edited_primary_key("x")
@@ -181,7 +181,7 @@ def test_blank_key_counts_as_absent():
 
 def test_key_of_an_asset_without_columns_is_reported():
     ctx = build_context()
-    asset = ctx.graph.asset(ASSET_URN)
+    asset = ctx.source.asset(ASSET_URN)
     asset.set_columns({})
     asset.set_primary_key("id")
 

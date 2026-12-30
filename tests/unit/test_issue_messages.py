@@ -30,7 +30,7 @@ def _messages(change: Callable) -> list[str]:
     """Anomalies affichées, lecture puis mapping, pour le catalogue de test modifié."""
 
     ctx = build_context()
-    change(ctx.graph)
+    change(ctx.source)
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
     return [str(issue) for issue in (*dataset.reading_issues, *map_dataset(dataset).issues)]
 

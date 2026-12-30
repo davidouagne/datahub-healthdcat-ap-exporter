@@ -24,7 +24,7 @@ def _exported(asset_urn: str, declared: str | None) -> tuple[set, set]:
     """(`dct:format`, `dcat:mediaType`) de l'asset exporté avec ce format."""
 
     ctx = build_context()
-    ctx.graph.asset(asset_urn).set_sp("distributionFormat", *([declared] if declared else []))
+    ctx.source.asset(asset_urn).set_sp("distributionFormat", *([declared] if declared else []))
     [outcome] = prepare(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI)
     assert isinstance(outcome, Prepared), outcome.shacl.report_text
     predicate = ADMS.sample if asset_urn == SAMPLE_URN else DCAT.distribution

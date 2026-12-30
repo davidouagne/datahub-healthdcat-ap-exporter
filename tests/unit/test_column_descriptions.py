@@ -22,7 +22,7 @@ def _export(ingested: dict[str, str | None], edited: list[tuple[str, str | None]
     descriptions de l'ingestion, puis de l'interface (None : aspect absent)."""
 
     ctx = build_context()
-    ctx.graph.asset(ASSET_URN).set_columns(ingested, edited)
+    ctx.source.asset(ASSET_URN).set_columns(ingested, edited)
     dataset = read_data_product(ctx, DATAPRODUCT_URN, base_uri=BASE_URI)
     mapped = map_dataset(dataset)
     return mapped.issues, mapped.graph
