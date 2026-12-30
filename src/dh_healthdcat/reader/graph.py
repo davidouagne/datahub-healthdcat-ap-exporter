@@ -1,32 +1,23 @@
-"""Contexte de lecture DataHub : connexion + caches.
+"""Lecture de DataHub : ce que l'exporteur lit, connexion et caches.
 
-`ReadContext` porte tout ce que le reader interroge à répétition pendant un
-export :
+`DataHubSource` décrit les cinq lectures de l'exporteur, dans ses termes à lui. Trois
+réponses : le serveur (`DataHubServerSource`, ici), un instantané (`reader/snapshot.py`) et
+le double de test (`tests/fixtures/fake_datahub.py`). `SnapshotRecorder` entoure l'une d'elles
+pour enregistrer un instantané.
 
-- `get_entity(urn)` mémoïse `DataHubGraph.get_entity_semityped()`, limité aux
-  aspects que le reader lit (`ASPECTS_READ`) — un export
-  relit le même asset pour chaque DataProduct qui le cite (P0-1).
-- `property_definitions` résout une seule fois, au démarrage, toutes les
-  définitions de structured properties via `StructuredProperties.list()`,
-  indexées par `qualified_name` (P0-2).
-- `get_dataset_profile(urn)` mémoïse `DataHubGraph.get_latest_timeseries_value()`
-  pour l'aspect `datasetProfile` (timeseries, donc absent de
-  `get_entity_semityped()` — voir sa docstring côté acryl-datahub), seule
-  source de `dcat:byteSize`.
-- `find_data_product_urns(query)` traduit une `DataProductQuery` neutre en
-  filtre de recherche DataHub (`to_datahub_filter`) et l'évalue côté serveur.
+`ReadContext` est ce que le reste du code utilise : il ajoute les caches, car un export relit
+le même asset pour chaque DataProduct qui le cite (P0-1).
 
-Volontairement découplé de `acryl-datahub` au-delà de cette frontière : le
-reste du code ne connaît que `ReadContext`, `DataProductQuery` et les types
-d'aspects nommés ici (jamais chargés à l'exécution), ce qui permet
-de le tester avec un double (voir tests/fixtures/) sans instance DataHub ni
-réseau, et cantonne ici toute adaptation entre versions DataHub (ADR-0004 §4).
+Volontairement découplé de `acryl-datahub` au-delà de ce module : le reste du code ne connaît
+que `ReadContext`, `DataProductQuery` et les types d'aspects nommés ici (jamais chargés à
+l'exécution), ce qui permet de le tester sans instance DataHub ni réseau, et cantonne ici
+toute adaptation entre versions DataHub (ADR-0004 §4).
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeAlias
 
@@ -34,6 +25,7 @@ from dh_healthdcat.reader import urns
 
 if TYPE_CHECKING:
     # Types seulement : acryl-datahub n'est pas chargé à l'import de ce module.
+    from datahub.ingestion.graph.client import DataHubGraph
     from datahub.ingestion.graph.filters import RawSearchFilter
     from datahub.metadata.schema_classes import (
         AspectBag,
@@ -53,31 +45,6 @@ SemitypedEntity: TypeAlias = "AspectBag"
 # avec acryl-datahub (ADR-0004 §4).
 DataProductProperties: TypeAlias = "DataProductPropertiesClass"
 SchemaField: TypeAlias = "SchemaFieldClass"
-
-
-class DataHubSource(Protocol):
-    """Sous-ensemble de `DataHubGraph` dont le reader dépend. N'importe quel
-    objet respectant cette interface (y compris un double de test) convient."""
-
-    def get_entity_semityped(
-        self, entity_urn: str, aspects: list[str] | None = None
-    ) -> SemitypedEntity: ...
-
-    def get_urns_by_filter(
-        self,
-        *,
-        entity_types: Sequence[str] | None = None,
-        extra_or_filters: RawSearchFilter | None = None,
-    ) -> Iterable[str]: ...
-
-    def get_latest_timeseries_value(
-        self,
-        entity_urn: str,
-        aspect_type: type[DatasetProfileClass],
-        filter_criteria_map: dict[str, str],
-    ) -> DatasetProfileClass | None: ...
-
-    def get_config(self) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +85,33 @@ class DataProductQuery:
         return not (self.domains or self.tags or self.exclude_tags)
 
 
+class DataHubSource(Protocol):
+    """Ce que l'exporteur lit dans DataHub.
+
+    `ValueError` à la lecture d'une entité ou d'un profil signifie « illisible » : elle
+    n'exclut que le jeu concerné. Toute autre exception arrête la commande."""
+
+    def get_entity(self, urn: str) -> SemitypedEntity:
+        """Aspects `ASPECTS_READ` de l'entité. Vide si DataHub ne la connaît pas."""
+        ...
+
+    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfileClass | None:
+        """Dernier `datasetProfile` du Dataset, seule source de `dcat:byteSize`."""
+        ...
+
+    def get_property_definitions(self) -> dict[str, PropertyDefinition]:
+        """Définitions de toutes les structured properties, par `qualified_name`."""
+        ...
+
+    def get_server_info(self) -> ServerInfo:
+        """Version du serveur. Ne lève pas si elle est illisible : elle est alors inconnue."""
+        ...
+
+    def find_data_product_urns(self, query: DataProductQuery) -> Iterable[str]:
+        """URN des DataProducts qui satisfont `query`, sans ordre garanti."""
+        ...
+
+
 def to_datahub_filter(query: DataProductQuery) -> RawSearchFilter | None:
     """`extra_or_filters` (forme brute attendue par
     `DataHubGraph.get_urns_by_filter`) équivalent à `query`, ou None pour une
@@ -132,7 +126,7 @@ def to_datahub_filter(query: DataProductQuery) -> RawSearchFilter | None:
 
     # Import différé : FilterDsl dépend de pydantic v2 côté acryl-datahub,
     # inutile de le charger pour un export qui ne filtre pas (même raison que
-    # `_load_property_definitions` pour StructuredProperties).
+    # `get_property_definitions` pour StructuredProperties).
     from datahub.sdk.search_filters import FilterDsl as F
 
     clauses: list[Any] = []
@@ -180,6 +174,20 @@ ASPECTS_READ: dict[str, tuple[str, ...]] = {
         "dataProducts",
     ),
 }
+
+
+def aspects_to_read(urn: str) -> tuple[str, ...]:
+    """Aspects à demander pour l'entité. `ValueError` : URN invalide, ou type d'entité que
+    l'exporteur ne lit pas."""
+
+    entity_type = urns.entity_type_of(urn)
+    aspects = ASPECTS_READ.get(entity_type)
+    if aspects is None:
+        raise ValueError(
+            f"type d'entité {entity_type!r} absent de ASPECTS_READ "
+            "(reader/graph.py) : déclarer les aspects lus"
+        )
+    return aspects
 
 
 def is_removed(entity: SemitypedEntity) -> bool:
@@ -268,118 +276,24 @@ def profile_for_snapshot(profile: DatasetProfileClass) -> DatasetProfileClass:
     )
 
 
-@dataclass(slots=True)
-class ReadContext:
-    source: DataHubSource
-    _entity_cache: dict[str, SemitypedEntity] = field(default_factory=dict)
-    _property_definitions: dict[str, PropertyDefinition] | None = field(default=None, repr=False)
-    _profile_cache: dict[str, DatasetProfileClass | None] = field(default_factory=dict, repr=False)
-    _server_info: ServerInfo | None = field(default=None, repr=False)
-    # Lectures en échec : le jeu est alors illisible, et l'export continue. Notées pour que
-    # l'instantané les rejoue ; jamais resservies ici, où une nouvelle lecture peut réussir.
-    entity_failures: dict[str, str] = field(default_factory=dict, repr=False)
-    profile_failures: dict[str, str] = field(default_factory=dict, repr=False)
+class DataHubServerSource:
+    """`DataHubSource` qui interroge un serveur DataHub par le client `acryl-datahub`."""
 
-    @property
-    def entities_read(self) -> Mapping[str, SemitypedEntity]:
-        """Entités lues jusqu'ici, par URN."""
-
-        return self._entity_cache
-
-    @property
-    def profiles_read(self) -> Mapping[str, DatasetProfileClass | None]:
-        """Profils demandés jusqu'ici, par URN de Dataset ; None : il n'y en a pas."""
-
-        return self._profile_cache
+    def __init__(self, client: DataHubGraph) -> None:
+        self._client = client
 
     def get_entity(self, urn: str) -> SemitypedEntity:
-        """Aspects `ASPECTS_READ` de l'entité, mémoïsés par URN. Une liste par
-        type d'entité : le cache ne peut donc pas servir à un appelant une
-        entité lue avec d'autres aspects que ceux qu'il attend."""
-
-        cached = self._entity_cache.get(urn)
-        if cached is None:
-            entity_type = urns.entity_type_of(urn)
-            aspects = ASPECTS_READ.get(entity_type)
-            if aspects is None:
-                raise ValueError(
-                    f"type d'entité {entity_type!r} absent de ASPECTS_READ "
-                    "(reader/graph.py) : déclarer les aspects lus"
-                )
-            try:
-                cached = self.source.get_entity_semityped(urn, aspects=list(aspects))
-            except ValueError as exc:
-                self.entity_failures[urn] = str(exc)
-                raise
-            self._entity_cache[urn] = cached
-        return cached
+        return self._client.get_entity_semityped(urn, aspects=list(aspects_to_read(urn)))
 
     def get_dataset_profile(self, dataset_urn: str) -> DatasetProfileClass | None:
-        """Dernier `datasetProfile` (timeseries) d'un Dataset, ou None.
-
-        Mémoïsé séparément de `get_entity` : `datasetProfile` n'apparaît
-        jamais dans `get_entity_semityped()` (c'est un aspect timeseries —
-        appeler `get_aspect` dessus lève `TypeError` côté acryl-datahub), il
-        se lit via un endpoint distinct.
-        """
-
-        if dataset_urn in self._profile_cache:
-            return self._profile_cache[dataset_urn]
+        """`datasetProfile` est un aspect timeseries : `get_entity_semityped()` ne le rend
+        jamais, et `get_aspect` lève `TypeError`. Il se lit par un autre endpoint."""
 
         from datahub.metadata.schema_classes import DatasetProfileClass
 
-        try:
-            profile = self.source.get_latest_timeseries_value(dataset_urn, DatasetProfileClass, {})
-        except ValueError as exc:
-            self.profile_failures[dataset_urn] = str(exc)
-            raise
-        self._profile_cache[dataset_urn] = profile
-        return profile
+        return self._client.get_latest_timeseries_value(dataset_urn, DatasetProfileClass, {})
 
-    def server_info(self) -> ServerInfo:
-        """Version du serveur DataHub, lue sur `/config` (ADR-0004 §5).
-
-        Lit le dict brut de `get_config()` plutôt que `RestServiceConfig`, dont
-        le module a changé entre deux clients de la plage. Un échec de lecture
-        n'interrompt rien : la version est alors simplement inconnue. Lue une fois."""
-
-        if self._server_info is None:
-            self._server_info = self._load_server_info()
-        return self._server_info
-
-    def _load_server_info(self) -> ServerInfo:
-        try:
-            config = self.source.get_config()
-        except Exception:  # réseau, authentification, réponse illisible
-            return ServerInfo(version=None, unreachable=True)
-        versions = config.get("versions") or {}
-        version = (versions.get("acryldata/datahub") or {}).get("version")
-        server_env = (config.get("datahub") or {}).get("serverEnv")
-        return ServerInfo(
-            version=version if isinstance(version, str) and version else None,
-            is_cloud=bool(server_env) and server_env != "core",
-        )
-
-    def find_data_product_urns(self, query: DataProductQuery) -> list[str]:
-        """URN des DataProducts satisfaisant `query`, en une seule requête de
-        recherche évaluée côté serveur (pas d'énumération + test un par un).
-
-        Triés : l'ordre de la recherche peut varier d'un appel à l'autre, et
-        l'ordre d'envoi comme le fichier refusé entre homonymes en dépendent."""
-
-        return sorted(
-            self.source.get_urns_by_filter(
-                entity_types=["dataProduct"], extra_or_filters=to_datahub_filter(query)
-            )
-        )
-
-    @property
-    def property_definitions(self) -> dict[str, PropertyDefinition]:
-        if self._property_definitions is None:
-            self._property_definitions = self._load_property_definitions()
-        return self._property_definitions
-
-    def _load_property_definitions(self) -> dict[str, PropertyDefinition]:
+    def get_property_definitions(self) -> dict[str, PropertyDefinition]:
         # Import différé : StructuredProperties dépend de pydantic v2 côté
         # acryl-datahub, pas la peine de le charger si on ne fait que du mapping.
         from datahub.api.entities.structuredproperties.structuredproperties import (
@@ -387,7 +301,7 @@ class ReadContext:
         )
 
         definitions: dict[str, PropertyDefinition] = {}
-        for prop in StructuredProperties.list(self.source):  # type: ignore[arg-type]
+        for prop in StructuredProperties.list(self._client):
             qualified_name = prop.qualified_name
             urn = prop.urn
             if qualified_name is None or urn is None:
@@ -401,20 +315,99 @@ class ReadContext:
             )
         return definitions
 
+    def get_server_info(self) -> ServerInfo:
+        """Lit `/config` (ADR-0004 §5), par le dict brut de `get_config()` plutôt que
+        `RestServiceConfig`, dont le module a changé entre deux clients de la plage."""
+
+        try:
+            config = self._client.get_config()
+        except Exception:  # réseau, authentification, réponse illisible
+            return ServerInfo(version=None, unreachable=True)
+        versions = config.get("versions") or {}
+        version = (versions.get("acryldata/datahub") or {}).get("version")
+        server_env = (config.get("datahub") or {}).get("serverEnv")
+        return ServerInfo(
+            version=version if isinstance(version, str) and version else None,
+            is_cloud=bool(server_env) and server_env != "core",
+        )
+
+    def find_data_product_urns(self, query: DataProductQuery) -> Iterable[str]:
+        """Une seule requête de recherche, évaluée côté serveur (pas d'énumération + test
+        un par un)."""
+
+        return self._client.get_urns_by_filter(
+            entity_types=["dataProduct"], extra_or_filters=to_datahub_filter(query)
+        )
+
+
+@dataclass(slots=True)
+class ReadContext:
+    """`source`, avec des caches. Une lecture en échec n'est pas gardée : la suivante peut
+    réussir."""
+
+    source: DataHubSource
+    _entity_cache: dict[str, SemitypedEntity] = field(default_factory=dict, init=False)
+    _profile_cache: dict[str, DatasetProfileClass | None] = field(
+        default_factory=dict, init=False, repr=False
+    )
+    _property_definitions: dict[str, PropertyDefinition] | None = field(
+        default=None, init=False, repr=False
+    )
+    _server_info: ServerInfo | None = field(default=None, init=False, repr=False)
+
+    def get_entity(self, urn: str) -> SemitypedEntity:
+        """Aspects `ASPECTS_READ` de l'entité, mémoïsés par URN."""
+
+        cached = self._entity_cache.get(urn)
+        if cached is None:
+            aspects_to_read(urn)  # URN refusée quelle que soit la source, sans rien lui demander
+            cached = self.source.get_entity(urn)
+            self._entity_cache[urn] = cached
+        return cached
+
+    def get_dataset_profile(self, dataset_urn: str) -> DatasetProfileClass | None:
+        """Dernier `datasetProfile` d'un Dataset, ou None ; mémoïsé, None compris."""
+
+        if dataset_urn not in self._profile_cache:
+            self._profile_cache[dataset_urn] = self.source.get_dataset_profile(dataset_urn)
+        return self._profile_cache[dataset_urn]
+
+    def server_info(self) -> ServerInfo:
+        """Version du serveur DataHub, lue une fois."""
+
+        if self._server_info is None:
+            self._server_info = self.source.get_server_info()
+        return self._server_info
+
+    def find_data_product_urns(self, query: DataProductQuery) -> list[str]:
+        """URN des DataProducts satisfaisant `query`.
+
+        Triés : l'ordre de la recherche peut varier d'un appel à l'autre, et
+        l'ordre d'envoi comme le fichier refusé entre homonymes en dépendent."""
+
+        return sorted(self.source.find_data_product_urns(query))
+
+    @property
+    def property_definitions(self) -> dict[str, PropertyDefinition]:
+        """Définitions de SP du serveur, lues une fois (P0-2)."""
+
+        if self._property_definitions is None:
+            self._property_definitions = self.source.get_property_definitions()
+        return self._property_definitions
+
 
 def from_env() -> ReadContext:
     """Connexion GMS via les variables d'environnement / `~/.datahubenv`
     (mêmes conventions que la CLI `datahub`)."""
 
-    from datahub.ingestion.graph.client import DataHubGraph, get_default_graph
+    from datahub.ingestion.graph.client import get_default_graph
 
-    graph: DataHubGraph = get_default_graph()
-    return ReadContext(source=graph)
+    return ReadContext(source=DataHubServerSource(get_default_graph()))
 
 
 def from_config(server: str, token: str | None = None) -> ReadContext:
     from datahub.ingestion.graph.client import DataHubGraph
     from datahub.ingestion.graph.config import DatahubClientConfig
 
-    graph = DataHubGraph(DatahubClientConfig(server=server, token=token))
-    return ReadContext(source=graph)
+    client = DataHubGraph(DatahubClientConfig(server=server, token=token))
+    return ReadContext(source=DataHubServerSource(client))

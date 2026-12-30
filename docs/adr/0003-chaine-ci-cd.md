@@ -21,7 +21,7 @@ Jobs parallèles, `permissions: {}` au niveau workflow, élévation minimale par
 | Job | Contenu |
 |---|---|
 | `lint` | `ruff check` + `ruff format --check` *(`pip-audit` advisory retiré le 2026-12-27, #312)* |
-| `typecheck` | `mypy` strict sur `src/dh_healthdcat` (`tests/` allégé) |
+| `typecheck` | `mypy` strict sur `src/dh_healthdcat` et le double de test de DataHub (`tests/` allégé) |
 | `test` | matrice résolution × Python : `highest` (lock, maintenu au plus haut par Dependabot) sur 3.11, 3.12 et 3.13, `lowest` (`--resolution lowest-direct`, planchers déclarés) sur 3.11 seulement *(3.10 retiré le 2026-10-26, fin de vie ; axe résolution ajouté le 2026-10-29, ADR-0004 ; 3.13 ajouté le 2026-12-21, #211)* ; `pytest` + `pytest-cov` → `coverage.xml` (upload Codecov depuis `highest`/3.13) |
 | `build` | `uv build` + fumée du wheel non-éditable (job existant, conservé) |
 
@@ -70,7 +70,9 @@ retour. Le reader emploie donc les types d'`acryl-datahub`, nommés dans
 `reader/graph.py` et importés sous `TYPE_CHECKING` : rien de plus n'est chargé à l'exécution.
 
 Config `mypy` : `strict = true`, `python_version = "3.11"`, périmètre
-`src/dh_healthdcat` ; override `tests/**` (`disallow_untyped_defs = false`) ;
+`src/dh_healthdcat`, plus le double de test de DataHub *(ajouté le 2026-12-30, #360 : il doit
+respecter `DataHubSource`)* ; override `tests/**` (`disallow_untyped_defs = false`,
+`disallow_untyped_calls = false`) ;
 `implicit_reexport` pour `rdflib`. Aucun `ignore_missing_imports` *(retiré le
 2026-12-27 pour `acryl-datahub` et `pyshacl`, qui fournissent leurs types)* : un
 module déplacé par une nouvelle version fait échouer mypy, au lieu de changer

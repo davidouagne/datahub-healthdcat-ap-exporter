@@ -7,12 +7,15 @@ import json
 import os
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 from datahub.metadata import schema_classes as dh
 from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
+from dh_healthdcat.reader import snapshot as snapshot_module
+from dh_healthdcat.reader.graph import DataHubServerSource, DataProductQuery
 from tests.fixtures.fake_datahub import (
     ALL_DATAPRODUCT_URNS,
     ASSET_URN,
@@ -133,8 +136,13 @@ def test_the_snapshot_has_no_base_uri_and_the_replay_requires_one(tmp_path, ctx,
 def test_the_snapshot_has_no_connection_secret(tmp_path, ctx):
     """`/config` et la connexion ne sont pas recopiés : seule la version du serveur l'est."""
 
-    ctx.source.config["telemetry"] = {"token": "jeton-secret"}
-    ctx.source.config["gms"] = "https://datahub.interne.test"
+    config = {
+        "versions": {"acryldata/datahub": {"version": "v1.7.0.1"}},
+        "telemetry": {"token": "jeton-secret"},
+        "gms": "https://datahub.interne.test",
+    }
+    client = SimpleNamespace(get_config=lambda: config)
+    ctx.source.server_info = DataHubServerSource(client).get_server_info()
     snapshot = tmp_path / "instantane.json"
 
     _export(tmp_path / "o.ttl", "--save-snapshot", snapshot)
@@ -147,7 +155,7 @@ def test_the_snapshot_has_no_connection_secret(tmp_path, ctx):
 def test_the_snapshot_leaves_out_the_values_sampled_by_profiling(tmp_path, ctx):
     """Le profil d'une colonne contient des valeurs réelles, que l'export ne lit pas."""
 
-    profile = ctx.source.get_latest_timeseries_value(ASSET_URN, dh.DatasetProfileClass, {})
+    profile = ctx.source.get_dataset_profile(ASSET_URN)
     profile.fieldProfiles = [
         dh.DatasetFieldProfileClass(fieldPath="nom", sampleValues=["Dupont, né en 1950"])
     ]
@@ -263,7 +271,7 @@ def test_a_failing_export_still_leaves_a_snapshot_that_reproduces_it(
     assert str(original.exception) == str(replay.exception) == "bug de l'exporteur"
 
 
-@pytest.mark.parametrize("reading", ["get_entity_semityped", "get_latest_timeseries_value"])
+@pytest.mark.parametrize("reading", ["get_entity", "get_dataset_profile"])
 def test_a_failed_reading_is_replayed_as_such(tmp_path, ctx, no_datahub, monkeypatch, reading):
     """Une réponse illisible de DataHub n'exclut que son jeu, au rejeu aussi."""
 
@@ -295,7 +303,7 @@ def test_a_reading_that_fails_once_is_replayed_as_such(tmp_path, ctx, no_datahub
     other = "urn:li:dataProduct:zzz"
     ctx.source.copy_data_product(other, title="Autre jeu")
     ctx.source.search_results = [DATAPRODUCT_URN, other]
-    read = ctx.source.get_entity_semityped
+    read = ctx.source.get_entity
     failures = [ValueError("réponse illisible")]
 
     def failing_once(urn, *args, **kwargs):
@@ -303,7 +311,7 @@ def test_a_reading_that_fails_once_is_replayed_as_such(tmp_path, ctx, no_datahub
             raise failures.pop()
         return read(urn, *args, **kwargs)
 
-    monkeypatch.setattr(ctx.source, "get_entity_semityped", failing_once)
+    monkeypatch.setattr(ctx.source, "get_entity", failing_once)
     path = tmp_path / "instantane.json"
     original = _export(tmp_path / "a.ttl", "--save-snapshot", path)
     no_datahub()
@@ -325,6 +333,30 @@ def test_a_replay_says_which_reading_is_missing(tmp_path, snapshot):
     assert result.exit_code == 1
     assert f"{ASSET_URN} absent de l'instantané" in result.stderr
     assert not output.exists()
+
+
+def test_a_search_in_a_snapshot_is_an_error(snapshot):
+    """L'instantané ne garde pas les filtres d'origine : il ne peut pas y répondre."""
+
+    replayed, _ = snapshot_module.load(snapshot.read_bytes())
+
+    with pytest.raises(snapshot_module.SnapshotError, match="recherche DataHub absent"):
+        replayed.find_data_product_urns(DataProductQuery())
+
+
+def test_a_urn_the_exporter_cannot_read_is_replayed_as_such(tmp_path, ctx, no_datahub):
+    """Refusée avant toute lecture : l'instantané n'en garde que la sélection."""
+
+    urns = ["urn:li:corpuser:jdoe", "pas-une-urn"]
+    path = tmp_path / "instantane.json"
+    original = _export(tmp_path / "a.ttl", "--save-snapshot", path, *_repeat("--urn", urns))
+    no_datahub()
+
+    replay = _export(tmp_path / "b.ttl", "--from-snapshot", path)
+
+    assert all(f"IGNORÉ {urn}" in original.stderr for urn in urns)
+    assert replay.stderr == original.stderr
+    assert json.loads(path.read_text(encoding="utf-8"))["entity_failures"] == {}
 
 
 def test_a_snapshot_that_cannot_be_written_fails_the_command(tmp_path, ctx):

@@ -1,99 +1,49 @@
-"""reader/graph.py : chargement (et cache) des définitions de structured
-properties, et les deux fabriques de connexion `from_env`/`from_config` —
-jusqu'ici jamais exercées par la suite (issue #79). `StructuredProperties.list`
-est monkeypatché : c'est un appel réseau réel côté acryl-datahub, hors de
-portée de `DataHubSource` (voir `tests/fixtures/fake_datahub.py::build_context`,
-qui court-circuite `_property_definitions` pour la même raison)."""
+"""reader/graph.py : caches de `ReadContext`, fabriques de connexion `from_env`/`from_config`
+et traduction des filtres. L'adapter du serveur est testé dans
+`test_datahub_server_source.py`."""
 
 from __future__ import annotations
 
 from types import SimpleNamespace as NS
 
 import pytest
-from datahub.api.entities.structuredproperties.structuredproperties import StructuredProperties
 
 from dh_healthdcat.reader.graph import (
-    ASPECTS_READ,
     DataProductQuery,
-    ReadContext,
+    ServerInfo,
+    from_config,
+    from_env,
     to_datahub_filter,
 )
 from tests.fixtures.fake_datahub import ALL_DATAPRODUCT_URNS, DATAPRODUCT_URN, build_context
 
 
-def test_property_definitions_are_loaded_indexed_and_cached(monkeypatch):
-    calls = []
+def _client(**attributes):
+    """Client DataHub reconnaissable à la version de serveur qu'il lit."""
 
-    def fake_list(graph):
-        calls.append(graph)
-        return [
-            NS(
-                qualified_name="healthdcatap.x",
-                urn="urn:li:structuredProperty:healthdcatap.x",
-                type="urn:li:dataType:datahub.string",
-                cardinality="MULTIPLE",
-                entity_types=("dataProduct",),
-            ),
-            # cardinality/entity_types absents : repli sur "SINGLE" / ().
-            NS(
-                qualified_name="healthdcatap.y",
-                urn="urn:li:structuredProperty:healthdcatap.y",
-                type="urn:li:dataType:datahub.string",
-                cardinality=None,
-                entity_types=None,
-            ),
-            # qualified_name absent : ignorée (prop mal déclarée côté DataHub).
-            NS(
-                qualified_name=None,
-                urn="urn:li:structuredProperty:z",
-                type="x",
-                cardinality=None,
-                entity_types=None,
-            ),
-        ]
-
-    monkeypatch.setattr(StructuredProperties, "list", staticmethod(fake_list))
-
-    ctx = ReadContext(source=object())
-    definitions = ctx.property_definitions
-
-    assert set(definitions) == {"healthdcatap.x", "healthdcatap.y"}
-    assert definitions["healthdcatap.x"].cardinality == "MULTIPLE"
-    assert definitions["healthdcatap.y"].cardinality == "SINGLE"
-    assert definitions["healthdcatap.y"].entity_types == ()
-
-    # Deuxième accès : pas de second appel à StructuredProperties.list (cache).
-    assert ctx.property_definitions is definitions
-    assert len(calls) == 1
+    config = {"versions": {"acryldata/datahub": {"version": "v1.9.9"}}}
+    return NS(get_config=lambda: config, **attributes)
 
 
-def test_from_env_wires_the_default_graph_into_a_read_context(monkeypatch):
-    sentinel_graph = object()
-    monkeypatch.setattr("datahub.ingestion.graph.client.get_default_graph", lambda: sentinel_graph)
+def test_from_env_reads_through_the_default_graph(monkeypatch):
+    monkeypatch.setattr("datahub.ingestion.graph.client.get_default_graph", _client)
 
-    from dh_healthdcat.reader.graph import from_env
-
-    ctx = from_env()
-
-    assert ctx.source is sentinel_graph
+    assert from_env().server_info() == ServerInfo(version="v1.9.9")
 
 
-def test_from_config_builds_a_datahub_graph_client_from_server_and_token(monkeypatch):
-    captured = {}
+def test_from_config_connects_to_the_server_with_the_token(monkeypatch):
+    configs = []
 
-    class FakeDataHubGraph:
-        def __init__(self, config):
-            captured["config"] = config
+    def connect(config):
+        configs.append(config)
+        return _client()
 
-    monkeypatch.setattr("datahub.ingestion.graph.client.DataHubGraph", FakeDataHubGraph)
-
-    from dh_healthdcat.reader.graph import from_config
+    monkeypatch.setattr("datahub.ingestion.graph.client.DataHubGraph", connect)
 
     ctx = from_config("https://gms.test", token="tok")
 
-    assert isinstance(ctx.source, FakeDataHubGraph)
-    assert captured["config"].server == "https://gms.test"
-    assert captured["config"].token == "tok"
+    assert ctx.server_info() == ServerInfo(version="v1.9.9")
+    assert [(c.server, c.token) for c in configs] == [("https://gms.test", "tok")]
 
 
 class TestToDatahubFilter:
@@ -162,36 +112,28 @@ class TestToDatahubFilter:
 
 
 class TestFindDataProductUrns:
-    def test_passes_the_translated_filter_in_a_single_search(self):
+    def test_searches_once_and_sorts_the_result(self):
         ctx = build_context()
         result = ctx.find_data_product_urns(DataProductQuery(tags=("urn:li:tag:a",)))
 
         assert result == sorted(ALL_DATAPRODUCT_URNS)
-        assert ctx.source.last_extra_or_filters == [
-            {"and": [{"field": "tags", "condition": "EQUAL", "values": ["urn:li:tag:a"]}]}
-        ]
-        assert ctx.source.get_entity_semityped_calls == []
-
-    def test_empty_query_searches_without_filter(self):
-        ctx = build_context()
-        ctx.find_data_product_urns(DataProductQuery())
-
-        assert ctx.source.last_extra_or_filters is None
+        assert ctx.source.queries == [DataProductQuery(tags=("urn:li:tag:a",))]
+        assert ctx.source.entities_requested == []
 
 
 class TestGetEntity:
-    def test_requests_the_declared_aspects_for_the_entity_type(self):
-        ctx = build_context()
-        ctx.get_entity(DATAPRODUCT_URN)
+    def test_reading_an_aspect_absent_from_aspects_read_fails(self):
+        """Garde-fou du double de test (#142) : DataHub ne rendrait pas cet aspect."""
 
-        assert ctx.source.requested_aspects[DATAPRODUCT_URN] == list(ASPECTS_READ["dataProduct"])
+        with pytest.raises(AssertionError, match="ASPECTS_READ"):
+            build_context().get_entity(DATAPRODUCT_URN).get("ownership")
 
     def test_entity_is_fetched_once(self):
         ctx = build_context()
         ctx.get_entity(DATAPRODUCT_URN)
         ctx.get_entity(DATAPRODUCT_URN)
 
-        assert ctx.source.get_entity_semityped_calls == [DATAPRODUCT_URN]
+        assert ctx.source.entities_requested == [DATAPRODUCT_URN]
 
     def test_undeclared_entity_type_fails_loudly(self):
         with pytest.raises(ValueError, match="ASPECTS_READ"):

@@ -62,7 +62,7 @@ jobs:
         run: uv sync --frozen
 
       - name: mypy --strict
-        run: uv run mypy src/dh_healthdcat
+        run: uv run mypy
 
   test:
     name: test (${{ matrix.resolution }}, ${{ matrix.python-version }})

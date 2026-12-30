@@ -1,6 +1,5 @@
 """Contrôle de la version du serveur DataHub au démarrage (#128, ADR-0004 §5) :
-lecture de `/config` à la frontière `ReadContext`, décision dans
-`datahub_version`, et comportement des deux commandes (avertir, ou échouer
+décision dans `datahub_version`, et comportement des deux commandes (avertir, ou échouer
 avec `--strict-version`). Le serveur est le double de test, sans réseau."""
 
 from __future__ import annotations
@@ -71,36 +70,10 @@ class TestCheck:
         assert reason in message
 
 
-class TestServerInfo:
-    def test_reads_version_from_config(self):
-        assert build_context().server_info() == ServerInfo(version="v1.7.0.1")
-
-    def test_cloud_is_any_non_core_server_env(self):
-        ctx = build_context()
-        ctx.source.config = {
-            "versions": {"acryldata/datahub": {"version": "v0.3.12"}},
-            "datahub": {"serverEnv": "cloud"},
-        }
-
-        assert ctx.server_info().is_cloud is True
-
-    def test_missing_version(self):
-        ctx = build_context()
-        ctx.source.config = {"datahub": {"serverEnv": "core"}}
-
-        assert ctx.server_info() == ServerInfo(version=None)
-
-    def test_unreachable_config_does_not_raise(self):
-        ctx = build_context()
-        ctx.source.config = ConnectionError("refused")
-
-        assert ctx.server_info() == ServerInfo(version=None, unreachable=True)
-
-
 def _context_with_version(version: str):
     def factory():
         ctx = build_context()
-        ctx.source.config = {"versions": {"acryldata/datahub": {"version": version}}}
+        ctx.source.server_info = ServerInfo(version=version)
         return ctx
 
     return factory
@@ -152,7 +125,7 @@ class TestCli:
     def test_unrecognized_warns_and_exports(self, tmp_path, monkeypatch):
         def unreachable():
             ctx = build_context()
-            ctx.source.config = ConnectionError("refused")
+            ctx.source.server_info = ServerInfo(version=None, unreachable=True)
             return ctx
 
         monkeypatch.setattr(cli_module, "from_env", unreachable)
@@ -177,8 +150,8 @@ class TestCli:
         assert result.exit_code == 1
         assert "(--strict-version)" in result.output
         assert not (tmp_path / "out.ttl").exists()
-        assert contexts[0].source.last_extra_or_filters is None
-        assert contexts[0].source.get_entity_semityped_calls == []
+        assert contexts[0].source.queries == []
+        assert contexts[0].source.entities_requested == []
 
     def test_strict_version_in_range_exports(self, tmp_path, monkeypatch):
         monkeypatch.setattr(cli_module, "from_env", build_context)

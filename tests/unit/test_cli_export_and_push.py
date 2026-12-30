@@ -19,7 +19,6 @@ import dh_healthdcat.cli as cli_module
 from dh_healthdcat.emit.hdh_client import HdhAuthError, HdhClient, HdhClientError
 from dh_healthdcat.emit.push_registry import PushRegistry
 from dh_healthdcat.mapping.namespaces import DCAT, DCT
-from dh_healthdcat.reader.graph import ReadContext
 from dh_healthdcat.validate.shacl import validate_graph
 from tests.fixtures.fake_datahub import (
     BASE_URI,
@@ -272,11 +271,9 @@ def test_export_file_invalid_tag_mode_exits_2(monkeypatch):
 
 
 def test_export_file_no_match_exits_1_and_writes_nothing(tmp_path, monkeypatch):
-    class _EmptyGraph:
-        def get_urns_by_filter(self, *, entity_types=None, extra_or_filters=None):
-            return []
-
-    monkeypatch.setattr(cli_module, "from_env", lambda: ReadContext(source=_EmptyGraph()))
+    ctx = build_context()
+    ctx.source.search_results = []
+    monkeypatch.setattr(cli_module, "from_env", lambda: ctx)
     output = tmp_path / "out.ttl"
 
     result = runner.invoke(
