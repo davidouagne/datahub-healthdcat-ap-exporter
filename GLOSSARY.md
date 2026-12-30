@@ -68,6 +68,18 @@ _Avoid_: vocabulaire importé, vocabulaire miroir
 Health Data Access Body au sens EHDS ; porté par `healthdcatap:hdab`.
 _Avoid_: organisme d'accès, autorité EHDS
 
+### Envoi au HDH
+
+**Registre des envois**:
+Ce que l'exporteur sait de ce que chaque instance du HDH a reçu : l'id de chaque jeu et le
+dernier Turtle envoyé.
+_Avoid_: journal, historique (il ne garde que le dernier envoi), cache
+
+**État de poussée**:
+Le fichier du registre des envois qui garde l'id HDH de chaque DataProduct, par instance. Le perdre
+ferait créer les jeux en double.
+_Avoid_: registre (il comprend aussi les Turtle envoyés), fichier de suivi
+
 ### Profils & validation
 
 **Contrat d'entrée**:

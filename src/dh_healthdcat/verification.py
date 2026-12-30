@@ -1,5 +1,5 @@
-"""Ce que le HDH a conservé des jeux envoyés (#309, REQ-506) : relit chaque jeu connu de
-l'état de poussée et le compare au Turtle envoyé. N'écrit rien et ne lit pas DataHub.
+"""Ce que le HDH a conservé des jeux envoyés (#309, REQ-506) : relit chaque jeu connu du
+registre des envois et le compare au Turtle envoyé. N'écrit rien et ne lit pas DataHub.
 
 Un outcome par jeu ; `cli.py` les affiche et choisit le code de sortie."""
 
@@ -18,8 +18,7 @@ from dh_healthdcat.emit.hdh_comparison import (
     compare,
     dataset_title,
 )
-from dh_healthdcat.emit.sent_turtle import SentTurtleError, SentTurtles
-from dh_healthdcat.emit.state import PushState
+from dh_healthdcat.emit.push_registry import PushRegistry, PushRegistryError
 
 
 class HdhSource(Protocol):
@@ -64,18 +63,17 @@ class CheckFailed:
 Outcome = Compared | Unverifiable | CheckFailed
 
 
-def verify(state: PushState, source: HdhSource) -> Iterator[Outcome]:
-    sent_turtles = SentTurtles(state.storage, instance=state.instance)
-    for urn, hdh_id in state.known_ids().items():
+def verify(registry: PushRegistry, source: HdhSource) -> Iterator[Outcome]:
+    for urn, hdh_id in registry.known_ids().items():
         try:
-            sent_text = sent_turtles.read(urn)
+            sent_text = registry.sent_turtle(urn)
             if sent_text is None:
                 yield Unverifiable(urn, hdh_id)
                 continue
             sent = _parse(sent_text, "envoyé")
             received = _parse(source.read_turtle(hdh_id), "rendu par le HDH")
             differences = compare(sent, received, hdh_id=hdh_id)
-        except (SentTurtleError, HdhClientError, ComparisonError) as exc:
+        except (PushRegistryError, HdhClientError, ComparisonError) as exc:
             yield CheckFailed(urn, hdh_id, str(exc))
             continue
         yield Compared(urn, hdh_id, dataset_title(sent), tuple(differences))

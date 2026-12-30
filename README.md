@@ -201,7 +201,7 @@ dh-healthdcat push-hdh --hdh-url https://catalogue.health-data-hub.fr
 
 Idempotent : une correspondance URN DataHub → id HDH est conservée (`.dh-healthdcat-state.json` par défaut) pour mettre à jour un jeu déjà poussé plutôt que d'en créer un doublon. Aucune requête réseau n'est émise pour un jeu qui ne passe pas la validation SHACL.
 
-L'état est écrit immédiatement après chaque jeu poussé avec succès (écriture atomique), pas seulement à la fin du lot : une poussée interrompue (Ctrl-C, coupure réseau) reprend sans dupliquer les jeux déjà envoyés. Exception : si une création échoue sans que l'on sache si le HDH a créé le jeu (délai dépassé, connexion coupée, erreur 5xx, réponse illisible), `push-hdh` signale le jeu en échec et demande de vérifier dans le Catalogue s'il a été créé, avant de relancer. Si l'état ne peut pas être écrit (disque plein, fichier verrouillé), l'envoi s'arrête ; après une création, il affiche l'id attribué par le HDH, à ajouter à la main dans le fichier (dans un ancien fichier `{urn: id}`, ajouter seulement la ligne `"urn": "id"`). Un fichier d'état illisible est refusé avant tout envoi. L'état est cloisonné par instance (par URL normalisée) : pousser vers deux instances avec le même `--state-file` ne mélange jamais leurs ids.
+L'état est écrit immédiatement après chaque jeu poussé avec succès (écriture atomique), pas seulement à la fin du lot : une poussée interrompue (Ctrl-C, coupure réseau) reprend sans dupliquer les jeux déjà envoyés. Exception : si une création échoue sans que l'on sache si le HDH a créé le jeu (délai dépassé, connexion coupée, erreur 5xx, réponse illisible), `push-hdh` signale le jeu en échec et demande de vérifier dans le Catalogue s'il a été créé, avant de relancer. Si l'état ne peut pas être écrit (disque plein, fichier verrouillé), l'envoi s'arrête ; après une création, il affiche l'id attribué par le HDH, à ajouter à la main dans le fichier. Un fichier d'état inaccessible, ou dont le contenu n'est pas un état de poussée, est refusé avant tout envoi. L'état est cloisonné par instance (par URL normalisée) : pousser vers deux instances avec le même `--state-file` ne mélange jamais leurs ids.
 
 **Ne lancez qu'un `push-hdh` à la fois par instance**, et par état s'il est partagé entre instances : l'état n'a pas de verrou. Deux envois simultanés peuvent créer un jeu en double, ou perdre un id que l'autre vient d'enregistrer.
 
@@ -318,7 +318,7 @@ src/dh_healthdcat/
   config.py                # résolution de l'instance du Catalogue de métadonnées (profils)
   reader/                  # DataHub → modèle pivot
   mapping/                 # modèle pivot → triples RDF, vocabulaires contrôlés
-  emit/                    # sérialisation fichier, client API HDH, état de poussée durable, Turtle envoyés
+  emit/                    # sérialisation fichier, client API HDH, registre des envois (ids HDH, Turtle envoyés)
   validate/                # validation SHACL, règles officielles de la Release 8 (release8/, généré)
 tests/                     # tests unitaires, fixtures sans dépendance réseau
 docs/mapping.md            # documentation vivante du mapping

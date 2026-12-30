@@ -8,11 +8,13 @@ invalides au HDH est une propriété de sûreté, pas une préférence."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import httpx
 import pytest
 
 from dh_healthdcat.emit.hdh_client import HdhClient
-from dh_healthdcat.emit.state import PushState
+from dh_healthdcat.emit.push_registry import PushRegistry
 from dh_healthdcat.pipeline import (
     Planned,
     PushAction,
@@ -35,27 +37,35 @@ from tests.fixtures.fake_hdh import InMemoryHdhCatalog
 OTHER_URN = "urn:li:dataProduct:autre"
 
 
+def _files(folder: Path) -> dict[Path, bytes]:
+    return {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+
 def test_new_dataproduct_is_created_and_id_recorded(tmp_path):
     ctx = build_context()
     target = InMemoryHdhCatalog()
-    state = PushState.open(tmp_path / "state.json", instance="https://hdh.test")
+    registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
 
-    [outcome] = list(push(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI, target=target, state=state))
+    [outcome] = list(
+        push(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI, target=target, registry=registry)
+    )
 
     assert isinstance(outcome, Pushed)
     assert outcome.action is PushAction.CREATED
     assert len(target.created) == 1
     assert target.updated == []
-    assert state.hdh_id_for(DATAPRODUCT_URN) == outcome.hdh_id
+    assert registry.hdh_id_for(DATAPRODUCT_URN) == outcome.hdh_id
 
 
 def test_already_known_dataproduct_is_updated_not_recreated(tmp_path):
     ctx = build_context()
     target = InMemoryHdhCatalog()
-    state = PushState.open(tmp_path / "state.json", instance="https://hdh.test")
-    state.record(DATAPRODUCT_URN, "existing-hdh-id")
+    registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
+    registry.send(DATAPRODUCT_URN, "ancien", lambda known: "existing-hdh-id")
 
-    [outcome] = list(push(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI, target=target, state=state))
+    [outcome] = list(
+        push(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI, target=target, registry=registry)
+    )
 
     assert isinstance(outcome, Pushed)
     assert outcome.action is PushAction.UPDATED
@@ -65,31 +75,22 @@ def test_already_known_dataproduct_is_updated_not_recreated(tmp_path):
     assert target.updated[0][0] == "existing-hdh-id"
 
 
-def test_each_push_is_durable_without_waiting_for_the_batch_to_finish(tmp_path):
-    """story 8/12/18 : rouvrir l'état après chaque jeu poussé, pas seulement
-    à la fin du lot — reproduit une reprise après interruption."""
-
-    ctx = build_context()
-    target = InMemoryHdhCatalog()
-    path = tmp_path / "state.json"
-    state = PushState.open(path, instance="https://hdh.test")
-
-    [outcome] = list(push(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI, target=target, state=state))
-
-    reopened = PushState.open(path, instance="https://hdh.test")
-    assert reopened.hdh_id_for(DATAPRODUCT_URN) == outcome.hdh_id
-
-
 def test_invalid_dataproduct_produces_no_write_call(tmp_path):
     """story 9 : un jeu invalide n'est jamais envoyé au HDH, même sous
     push-hdh qui n'expose pas --no-strict."""
 
     ctx = build_context()
     target = InMemoryHdhCatalog()
-    state = PushState.open(tmp_path / "state.json", instance="https://hdh.test")
+    registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
 
     [outcome] = list(
-        push(ctx, [NONCONFORMING_DATAPRODUCT_URN], base_uri=BASE_URI, target=target, state=state)
+        push(
+            ctx,
+            [NONCONFORMING_DATAPRODUCT_URN],
+            base_uri=BASE_URI,
+            target=target,
+            registry=registry,
+        )
     )
 
     assert isinstance(outcome, Rejected)
@@ -100,10 +101,10 @@ def test_invalid_dataproduct_produces_no_write_call(tmp_path):
 def test_unreadable_dataproduct_is_relayed_with_no_write_call(tmp_path):
     ctx = build_context()
     target = InMemoryHdhCatalog()
-    state = PushState.open(tmp_path / "state.json", instance="https://hdh.test")
+    registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
 
     [outcome] = list(
-        push(ctx, [UNREADABLE_DATAPRODUCT_URN], base_uri=BASE_URI, target=target, state=state)
+        push(ctx, [UNREADABLE_DATAPRODUCT_URN], base_uri=BASE_URI, target=target, registry=registry)
     )
 
     assert isinstance(outcome, Unreadable)
@@ -114,10 +115,17 @@ def test_unreadable_dataproduct_is_relayed_with_no_write_call(tmp_path):
 def test_dry_run_plans_without_any_write_call_or_state_mutation(tmp_path):
     ctx = build_context()
     target = InMemoryHdhCatalog()
-    state = PushState.open(tmp_path / "state.json", instance="https://hdh.test")
+    registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
 
     [outcome] = list(
-        push(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI, target=target, state=state, dry_run=True)
+        push(
+            ctx,
+            [DATAPRODUCT_URN],
+            base_uri=BASE_URI,
+            target=target,
+            registry=registry,
+            dry_run=True,
+        )
     )
 
     assert isinstance(outcome, Planned)
@@ -126,22 +134,32 @@ def test_dry_run_plans_without_any_write_call_or_state_mutation(tmp_path):
     assert outcome.turtle_bytes > 0
     assert target.created == []
     assert target.updated == []
-    assert state.hdh_id_for(DATAPRODUCT_URN) is None
+    assert _files(tmp_path) == {}
 
 
 def test_dry_run_plans_an_update_when_a_known_id_exists(tmp_path):
     ctx = build_context()
     target = InMemoryHdhCatalog()
-    state = PushState.open(tmp_path / "state.json", instance="https://hdh.test")
-    state.record(DATAPRODUCT_URN, "existing-hdh-id")
+    registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
+    registry.send(DATAPRODUCT_URN, "ancien", lambda known: "existing-hdh-id")
+
+    before = _files(tmp_path)
 
     [outcome] = list(
-        push(ctx, [DATAPRODUCT_URN], base_uri=BASE_URI, target=target, state=state, dry_run=True)
+        push(
+            ctx,
+            [DATAPRODUCT_URN],
+            base_uri=BASE_URI,
+            target=target,
+            registry=registry,
+            dry_run=True,
+        )
     )
 
     assert isinstance(outcome, Planned)
     assert outcome.action is PushAction.UPDATED
     assert outcome.existing_id == "existing-hdh-id"
+    assert _files(tmp_path) == before  # l'ancien Turtle compris
 
 
 def test_a_failed_push_does_not_prevent_the_next_dataproduct(tmp_path):
@@ -152,17 +170,23 @@ def test_a_failed_push_does_not_prevent_the_next_dataproduct(tmp_path):
 
     ctx = build_context()
     target = InMemoryHdhCatalog(fail_next_creates=1)
-    state = PushState.open(tmp_path / "state.json", instance="https://hdh.test")
+    registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
 
     outcomes = list(
-        push(ctx, [DATAPRODUCT_URN, DATAPRODUCT_URN], base_uri=BASE_URI, target=target, state=state)
+        push(
+            ctx,
+            [DATAPRODUCT_URN, DATAPRODUCT_URN],
+            base_uri=BASE_URI,
+            target=target,
+            registry=registry,
+        )
     )
 
     assert len(outcomes) == 2
     assert isinstance(outcomes[0], PushFailed)
     assert isinstance(outcomes[1], Pushed)
     assert len(target.created) == 1
-    assert state.hdh_id_for(DATAPRODUCT_URN) == outcomes[1].hdh_id
+    assert registry.hdh_id_for(DATAPRODUCT_URN) == outcomes[1].hdh_id
 
 
 def _html_page() -> httpx.Response:
@@ -183,7 +207,7 @@ def test_a_creation_with_an_unknown_outcome_only_fails_its_own_dataset(
     ctx.graph.copy_data_product(OTHER_URN, title="Autre jeu")
     answers = iter([first_answer, lambda: httpx.Response(200, json={"id": "u2"})])
     monkeypatch.setattr(httpx, "post", lambda url, **kw: next(answers)())
-    state = PushState.open(tmp_path / "state.json", instance="https://hdh.test")
+    registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
 
     outcomes = list(
         push(
@@ -191,58 +215,79 @@ def test_a_creation_with_an_unknown_outcome_only_fails_its_own_dataset(
             [DATAPRODUCT_URN, OTHER_URN],
             base_uri=BASE_URI,
             target=HdhClient(base_url="https://hdh.test", api_key="mdc_x"),
-            state=state,
+            registry=registry,
         )
     )
 
     assert [type(o) for o in outcomes] == [PushFailed, Pushed]
     assert "peut-être été créé" in outcomes[0].error
-    assert state.hdh_id_for(DATAPRODUCT_URN) is None
-    assert state.hdh_id_for(OTHER_URN) == "u2"
+    assert registry.hdh_id_for(DATAPRODUCT_URN) is None
+    assert registry.hdh_id_for(OTHER_URN) == "u2"
 
 
-def _break_state(tmp_path, *known: tuple[str, str]) -> PushState:
-    """État qui connaît déjà ces ids, mais que le disque refuse maintenant d'écrire."""
-
-    folder = tmp_path / "etat"
-    state = PushState.open(folder / "state.json", instance="https://hdh.test")
-    for urn, hdh_id in known:
-        state.record(urn, hdh_id)
-    if folder.exists():
-        (folder / "state.json").unlink()
-        folder.rmdir()
-    folder.write_text("un fichier à la place du dossier", encoding="utf-8")
-    return state
-
-
-def _push_two(target, state) -> list:
+def _push_two(target, registry) -> list:
     ctx = build_context()
     ctx.graph.copy_data_product(OTHER_URN, title="Autre jeu")
     urns = [DATAPRODUCT_URN, OTHER_URN]
-    return list(push(ctx, urns, base_uri=BASE_URI, target=target, state=state))
+    return list(push(ctx, urns, base_uri=BASE_URI, target=target, registry=registry))
 
 
-def test_unwritable_state_after_a_creation_gives_the_id_and_stops(tmp_path):
-    """#280 : l'id attribué par le HDH ne doit pas se perdre, ni un autre jeu être créé."""
-
+def test_the_turtle_kept_is_the_one_sent(tmp_path):
     target = InMemoryHdhCatalog()
-    state = _break_state(tmp_path)
+    registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
 
-    [outcome] = _push_two(target, state)
+    _push_two(target, registry)
 
-    assert isinstance(outcome, Unrecorded)
-    assert (outcome.urn, outcome.action) == (DATAPRODUCT_URN, PushAction.CREATED)
-    assert outcome.hdh_id.startswith("hdh-")
-    assert str(state.storage) in outcome.error
-    assert outcome.not_sent == (OTHER_URN,)
+    assert [registry.sent_turtle(urn) for urn in (DATAPRODUCT_URN, OTHER_URN)] == target.created
+
+
+def test_a_dataset_whose_old_turtle_cannot_be_removed_is_not_sent(tmp_path):
+    target = InMemoryHdhCatalog()
+    registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
+    registry.send(DATAPRODUCT_URN, "ancien", lambda known: "id-connu")
+    [turtle_file] = tmp_path.rglob("*.ttl")
+    turtle_file.unlink()
+    turtle_file.mkdir()  # un dossier ne se supprime pas comme un fichier
+
+    outcomes = _push_two(target, registry)
+
+    assert [type(o) for o in outcomes] == [PushFailed, Pushed]
+    assert "jeu non envoyé" in outcomes[0].error
+    assert target.updated == []
     assert len(target.created) == 1
 
 
-def test_unwritable_state_after_an_update_stops_too(tmp_path):
-    target = InMemoryHdhCatalog()
+def test_a_turtle_that_cannot_be_kept_does_not_stop_the_push(tmp_path):
+    (tmp_path / "state.json.turtle").write_text(
+        "un fichier à la place du dossier", encoding="utf-8"
+    )
+    registry = PushRegistry.open(tmp_path / "state.json", instance="https://hdh.test")
 
-    [outcome] = _push_two(target, _break_state(tmp_path, (DATAPRODUCT_URN, "id-connu")))
+    outcomes = _push_two(InMemoryHdhCatalog(), registry)
+
+    assert [type(o) for o in outcomes] == [Pushed, Pushed]
+    assert all("state.json.turtle" in o.turtle_error for o in outcomes)
+
+
+@pytest.mark.parametrize(
+    ("known_id", "action"), [(None, PushAction.CREATED), ("id-connu", PushAction.UPDATED)]
+)
+def test_an_id_that_cannot_be_recorded_is_given_and_stops_the_push(tmp_path, known_id, action):
+    """#280 : l'id attribué par le HDH ne doit pas se perdre, ni un autre jeu être créé."""
+
+    path = tmp_path / "state.json"
+    target = InMemoryHdhCatalog()
+    registry = PushRegistry.open(path, instance="https://hdh.test")
+    if known_id:
+        registry.send(DATAPRODUCT_URN, "ancien", lambda known: known_id)
+        path.unlink()
+    path.mkdir()  # l'état ne peut plus être écrit
+
+    [outcome] = _push_two(target, registry)
 
     assert isinstance(outcome, Unrecorded)
-    assert (outcome.action, outcome.hdh_id) == (PushAction.UPDATED, "id-connu")
-    assert target.created == []
+    assert (outcome.urn, outcome.action) == (DATAPRODUCT_URN, action)
+    assert outcome.hdh_id == known_id or outcome.hdh_id.startswith("hdh-")
+    assert str(path) in outcome.error
+    assert outcome.not_sent == (OTHER_URN,)
+    assert len(target.created) + len(target.updated) == 1

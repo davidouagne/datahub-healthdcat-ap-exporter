@@ -79,7 +79,7 @@ class Resolved:
 
 def normalize_url(raw: str) -> str:
     """Unique normalisation d'URL du dépôt (REQ-010) : alimente à la fois
-    `HdhClient(base_url=...)` et la clé de compartiment de `PushState`, pour
+    `HdhClient(base_url=...)` et la clé d'instance de `PushRegistry`, pour
     qu'ils ne puissent jamais diverger."""
 
     parts = urlsplit(raw.strip())

@@ -1,8 +1,8 @@
 """Où garder un fichier de l'exporteur : disque local, ou S3 (#307, #308, REQ-501 à 505).
 
-Un contenu absent se lit `None`. Un emplacement S3 inaccessible est une `StorageError`,
-jamais un contenu absent : l'état de poussée serait pris pour un état vide, et tous les
-jeux seraient recréés.
+Un contenu absent se lit `None`. Un emplacement inaccessible est une `StorageError`, en local
+comme sur S3, jamais un contenu absent : l'état de poussée serait pris pour un état vide, et
+tous les jeux seraient recréés.
 
 La bibliothèque S3 est l'extra `s3` du paquet, importée seulement pour une URL `s3://`."""
 
@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable, Mapping
-from contextlib import suppress
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager, suppress
 from functools import cache
 from pathlib import Path
 from typing import Any, Protocol
@@ -23,13 +23,13 @@ _TOKEN_VARIABLE = "AWS_SESSION_TOKEN"
 
 
 class StorageError(Exception):
-    """Stockage S3 inaccessible. Le message ne nomme pas l'emplacement : c'est à l'appelant."""
+    """Emplacement inaccessible. Le message ne nomme pas l'emplacement : c'est à l'appelant."""
 
 
 class Storage(Protocol):
     """Un fichier, local ou distant. `str()` donne son emplacement, pour les messages.
 
-    Un échec est une `OSError` en local, une `StorageError` sur S3."""
+    Un échec est une `StorageError`."""
 
     def read(self) -> bytes | None: ...
 
@@ -44,6 +44,14 @@ class Storage(Protocol):
         `suffix` ouvre un dossier, créé à l'écriture."""
 
 
+@contextmanager
+def _local_errors() -> Iterator[None]:
+    try:
+        yield
+    except (OSError, ValueError) as exc:  # ValueError : chemin impossible, avec un octet nul
+        raise StorageError(str(exc)) from exc
+
+
 class LocalFile:
     def __init__(self, path: Path) -> None:
         self._path = path
@@ -52,28 +60,30 @@ class LocalFile:
         return str(self._path)
 
     def read(self) -> bytes | None:
-        try:
-            return self._path.read_bytes()
-        except FileNotFoundError:
-            return None
+        with _local_errors():
+            try:
+                return self._path.read_bytes()
+            except FileNotFoundError:
+                return None
 
     def write(self, content: bytes) -> None:
-        tmp_path = self._path.with_name(self._path.name + ".tmp")
-        try:
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            with tmp_path.open("wb") as fh:
-                fh.write(content)
-                fh.flush()
-                os.fsync(fh.fileno())
-            os.replace(tmp_path, self._path)
-        except OSError:
-            with suppress(OSError):
-                tmp_path.unlink(missing_ok=True)
-            raise
+        with _local_errors():
+            tmp_path = self._path.with_name(self._path.name + ".tmp")
+            try:
+                self._path.parent.mkdir(parents=True, exist_ok=True)
+                with tmp_path.open("wb") as fh:
+                    fh.write(content)
+                    fh.flush()
+                    os.fsync(fh.fileno())
+                os.replace(tmp_path, self._path)
+            except OSError:
+                with suppress(OSError):
+                    tmp_path.unlink(missing_ok=True)
+                raise
 
     def delete(self) -> None:
         # NotADirectoryError : un parent est un fichier, donc celui-ci n'existe pas.
-        with suppress(FileNotFoundError, NotADirectoryError):
+        with _local_errors(), suppress(FileNotFoundError, NotADirectoryError):
             self._path.unlink()
 
     def beside(self, suffix: str) -> LocalFile:

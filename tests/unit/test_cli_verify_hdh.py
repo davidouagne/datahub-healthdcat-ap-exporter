@@ -9,8 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 import dh_healthdcat.cli as cli_module
-from dh_healthdcat.emit.sent_turtle import SentTurtles
-from dh_healthdcat.emit.state import PushState
+from dh_healthdcat.emit.push_registry import PushRegistry
 
 READBACKS = Path(__file__).parents[1] / "fixtures" / "hdh_relectures"
 HDH_URL = "https://hdh.test"
@@ -32,11 +31,14 @@ def _hdh_id(name: str) -> str:
 def pushed(tmp_path):
     """Deux jeux envoyés, avec leur Turtle."""
 
-    state = PushState.open(tmp_path / "etat.json", instance=HDH_URL)
+    registry = PushRegistry.open(tmp_path / "etat.json", instance=HDH_URL)
     for urn, name in IDS.items():
-        state.record(urn, _hdh_id(name))
-        SentTurtles(state.storage, HDH_URL).keep(urn, _text(name, "envoye"))
-    return state
+        _send(registry, urn, _text(name, "envoye"))
+    return registry
+
+
+def _send(registry: PushRegistry, urn: str, turtle: str) -> None:
+    registry.send(urn, turtle, lambda known: _hdh_id(IDS[urn]))
 
 
 @pytest.fixture
@@ -62,9 +64,16 @@ def hdh(monkeypatch):
     for method in ("post", "put", "delete"):
         monkeypatch.setattr(httpx, method, forbidden)
     monkeypatch.setattr(cli_module, "from_env", forbidden)
-    monkeypatch.setattr(PushState, "record", forbidden)
+    monkeypatch.setattr(PushRegistry, "send", forbidden)
     answers["calls"] = calls
     return answers
+
+
+def _kept_turtle(tmp_path: Path) -> Path:
+    """Turtle gardé de `urn:li:dataProduct:a`."""
+
+    [path] = [p for p in tmp_path.rglob("*.ttl") if "dataProduct-a-" in p.name]
+    return path
 
 
 def _verify(tmp_path, *options: str):
@@ -103,7 +112,7 @@ def test_another_loss_gives_exit_code_1(tmp_path, pushed, hdh):
 
 
 def test_dataset_without_a_kept_turtle_is_a_warning(tmp_path, pushed, hdh):
-    SentTurtles(pushed.storage, HDH_URL).discard("urn:li:dataProduct:a")
+    _kept_turtle(tmp_path).unlink()
 
     result = _verify(tmp_path)
 
@@ -138,7 +147,7 @@ def test_a_dataset_that_cannot_be_read_does_not_stop_the_others(
 
 
 def test_an_unreadable_kept_turtle_does_not_stop_the_others(tmp_path, pushed, hdh):
-    SentTurtles(pushed.storage, HDH_URL).keep("urn:li:dataProduct:a", "tronqué <")
+    _kept_turtle(tmp_path).write_text("tronqué <", encoding="utf-8")
 
     result = _verify(tmp_path)
 

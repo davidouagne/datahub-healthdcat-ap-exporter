@@ -34,12 +34,12 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 
 from rdflib import Graph, Literal, URIRef
 
 from dh_healthdcat.emit.hdh_client import HdhClientError, HdhTarget
-from dh_healthdcat.emit.sent_turtle import SentTurtleError, SentTurtles
-from dh_healthdcat.emit.state import PushState, PushStateError
+from dh_healthdcat.emit.push_registry import PushRegistry, PushRegistryError
 from dh_healthdcat.mapping.dataset import map_dataset
 from dh_healthdcat.mapping.output_contract import check_output
 from dh_healthdcat.model import HealthDataset, Severity, ValidationIssue, has_errors
@@ -242,8 +242,8 @@ class PushAction(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Pushed:
-    """Jeu effectivement créé ou mis à jour au HDH ; l'id est déjà persisté
-    dans `PushState` au moment où cet outcome est émis. `turtle_error` : pourquoi le
+    """Jeu effectivement créé ou mis à jour au HDH ; l'id est déjà dans le registre des
+    envois au moment où cet outcome est émis. `turtle_error` : pourquoi le
     Turtle envoyé n'a pas pu être gardé (#308), ce qui n'est pas un échec."""
 
     urn: str
@@ -282,7 +282,7 @@ class PushFailed:
 @dataclass(frozen=True, slots=True)
 class Unrecorded:
     """Jeu créé ou mis à jour au HDH, mais dont l'id n'a pas pu être enregistré dans
-    `PushState` (#280). Dernier outcome du lot : `not_sent` sont les URN suivants."""
+    l'état de poussée (#280). Dernier outcome du lot : `not_sent` sont les URN suivants."""
 
     urn: str
     dataset: HealthDataset
@@ -302,23 +302,19 @@ def push(
     urns: Iterable[str],
     *,
     target: HdhTarget,
-    state: PushState,
+    registry: PushRegistry,
     base_uri: str,
     dry_run: bool = False,
 ) -> Iterator[PushOutcome]:
-    """Créer ou mettre à jour chaque jeu préparé, puis enregistrer l'id
-    aussitôt (persistance immédiate — story 8/12/18). Ne pousse jamais un jeu
+    """Créer ou mettre à jour chaque jeu préparé. `registry` garde aussitôt l'id et le Turtle
+    envoyé, dans un ordre qui évite les doublons (story 8/12/18). Ne pousse jamais un jeu
     invalide : consomme `prepare(strict=True)`, politique fixée à un seul
     endroit (`push-hdh` n'expose pas de `--no-strict`, story 9).
-
-    Le Turtle envoyé est gardé à côté de l'état (#308) : l'ancien est supprimé avant
-    l'envoi, le nouveau écrit après l'id.
 
     S'arrête au premier id impossible à enregistrer (`Unrecorded`) : continuer
     créerait d'autres jeux dont l'id serait perdu (#280)."""
 
     ordered_urns = list(urns)
-    sent_turtles = SentTurtles(state.storage, instance=state.instance)
     outcomes = prepare(ctx, ordered_urns, base_uri=base_uri, strict=True)
     for position, outcome in enumerate(outcomes, start=1):  # un outcome par URN, dans l'ordre
         if not isinstance(outcome, Prepared):
@@ -326,7 +322,7 @@ def push(
             continue
 
         turtle = outcome.graph.serialize(format="turtle")
-        existing_id = state.hdh_id_for(outcome.urn)
+        existing_id = registry.hdh_id_for(outcome.urn)
         action = PushAction.UPDATED if existing_id else PushAction.CREATED
 
         if dry_run:
@@ -341,48 +337,22 @@ def push(
             continue
 
         try:
-            sent_turtles.discard(outcome.urn)
-        except SentTurtleError as exc:
-            yield PushFailed(
-                urn=outcome.urn,
-                dataset=outcome.dataset,
-                issues=outcome.issues,
-                error=f"jeu non envoyé, ancien Turtle {exc}",
-            )
-            continue
-
-        try:
-            if existing_id:
-                hdh_id = target.update_dataset(existing_id, turtle)
-            else:
-                hdh_id = target.create_dataset(turtle)
-        except HdhClientError as exc:
+            sent = registry.send(outcome.urn, turtle, partial(_deliver, target, turtle))
+        except (PushRegistryError, HdhClientError) as exc:
             yield PushFailed(
                 urn=outcome.urn, dataset=outcome.dataset, issues=outcome.issues, error=str(exc)
             )
             continue
 
-        # L'id d'abord : sans lui, le jeu serait créé en double.
-        state_error: str | None = None
-        try:
-            state.record(outcome.urn, hdh_id)
-        except PushStateError as exc:
-            state_error = str(exc)
-        turtle_error: str | None = None
-        try:
-            sent_turtles.keep(outcome.urn, turtle)
-        except SentTurtleError as exc:
-            turtle_error = str(exc)
-
-        if state_error is not None:
+        if sent.id_error is not None:
             yield Unrecorded(
                 urn=outcome.urn,
                 dataset=outcome.dataset,
                 issues=outcome.issues,
                 action=action,
-                hdh_id=hdh_id,
-                error=state_error,
-                turtle_error=turtle_error,
+                hdh_id=sent.hdh_id,
+                error=sent.id_error,
+                turtle_error=sent.turtle_error,
                 not_sent=tuple(ordered_urns[position:]),
             )
             return
@@ -391,6 +361,12 @@ def push(
             dataset=outcome.dataset,
             issues=outcome.issues,
             action=action,
-            hdh_id=hdh_id,
-            turtle_error=turtle_error,
+            hdh_id=sent.hdh_id,
+            turtle_error=sent.turtle_error,
         )
+
+
+def _deliver(target: HdhTarget, turtle: str, known_id: str | None) -> str:
+    if known_id:
+        return target.update_dataset(known_id, turtle)
+    return target.create_dataset(turtle)

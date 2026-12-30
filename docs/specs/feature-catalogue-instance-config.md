@@ -46,7 +46,8 @@ aujourd'hui porter l'URL en dur dans le workflow.
 - La configuration est résoluble sans secret versionné : le fichier de
   configuration est fait pour être commité et ne contient aucune clé API.
 - Un changement d'instance ne peut plus corrompre l'idempotence : l'état de
-  poussée est cloisonné par instance, avec reprise transparente de l'état existant.
+  poussée est cloisonné par instance, avec reprise transparente de l'état existant (reprise retirée le
+  2026-12-30, #359).
 - La résolution de configuration est testable hors ligne, sans réseau, sans
   instance réelle et sans détournement d'`os.environ` — même contrainte que le
   reste du dépôt (`CONTRIBUTING.md:24-28`).
@@ -115,7 +116,7 @@ aujourd'hui porter l'URL en dur dans le workflow.
 | REQ-006 | Rétrocompatibilité stricte : toute invocation existante conserve son comportement et son code de sortie | Given aucun fichier de configuration et aucune nouvelle variable d'environnement, When `push-hdh --hdh-url U` avec `$HDH_API_KEY` défini, Then comportement identique à avant. Given `--api-key-env MA_VAR`, Then la variable explicite gagne sur le profil et sur le défaut. Given aucune URL nulle part, Then code de sortie 2 (comme l'option requise aujourd'hui). Given aucune clé, Then code de sortie 1 (inchangé) |
 | REQ-007 | La résolution est une fonction **pure**, sans I/O ni accès à `os.environ`, l'environnement et la configuration parsée lui étant injectés | Given un `env` fourni sous forme de dict et une configuration construite en mémoire, When la résolution est appelée, Then elle renvoie un résultat déterministe sans lire de fichier ni de variable d'environnement réelle (aucun `monkeypatch` requis dans les tests) |
 | REQ-008 | L'état de poussée est cloisonné par instance dans un fichier unique versionné, la clé d'instance étant l'**URL de base normalisée** | Given un id enregistré pour l'instance A, When l'état est rouvert pour l'instance B, Then aucun id n'est visible et une poussée vers B crée le jeu au lieu de le mettre à jour. Given deux instances, Then le fichier contient `{"version": 2, "instances": {<url>: {<urn>: <id>}}}` |
-| REQ-009 | Un fichier d'état au format plat existant est repris de façon transparente sous l'instance courante, **sans effet de bord à l'ouverture**, et signalé une seule fois | Given un fichier plat `{urn: id}`, When l'état est ouvert pour l'instance A, Then les ids sont visibles, un avertissement unique nomme A et le nombre d'ids repris, et le fichier sur disque reste **octet pour octet identique** tant qu'aucun `record()` n'a eu lieu (un `--dry-run` ne modifie rien). When un premier `record()` a lieu, Then le fichier est réécrit au format versionné |
+| REQ-009 | **Retirée le 2026-12-30 (#359)** : un tel fichier est refusé avant tout envoi, sans être modifié. Aucune version publiée ne l'a écrit. Texte d'origine : un fichier d'état au format plat existant est repris de façon transparente sous l'instance courante, **sans effet de bord à l'ouverture**, et signalé une seule fois | Given un fichier plat `{urn: id}`, When l'état est ouvert pour l'instance A, Then les ids sont visibles, un avertissement unique nomme A et le nombre d'ids repris, et le fichier sur disque reste **octet pour octet identique** tant qu'aucun `record()` n'a eu lieu (un `--dry-run` ne modifie rien). When un premier `record()` a lieu, Then le fichier est réécrit au format versionné |
 | REQ-010 | Une **unique** fonction de normalisation d'URL alimente à la fois l'URL du client HTTP et la clé d'état, de sorte qu'ils ne puissent pas diverger | Given `https://Exemple.fr:443/api/`, When elle est normalisée, Then le résultat est `https://exemple.fr/api` et c'est cette valeur exacte que reçoivent `HdhClient(base_url=...)` et le compartiment d'état. Le `rstrip("/")` local de `cli.py:203` disparaît |
 | REQ-011 | La suite de tests est hermétique à l'environnement du poste | Given un développeur ayant exporté `HDH_API_KEY` (ou `HDH_URL`, `HDH_PROFILE`, `HDH_CONFIG`), When `uv run pytest` s'exécute, Then les résultats sont identiques à ceux d'un environnement vierge |
 | REQ-012 | L'**URI de base** (ADR-0005 §4, #136) est résolue par `--base-uri` > `base_uri` du profil sélectionné, pour `export-file` comme pour `push-hdh` (qui acceptent tous deux `--config`/`--profile`). **Aucune valeur par défaut** ; elle doit être une URI http(s) absolue, normalisée sans `/` final | Given un profil déclarant `base_uri: A`, When `--base-uri B`, Then B est utilisée. Given ni option ni `base_uri` dans le profil sélectionné, Then `ConfigError` qui indique comment la déclarer, code de sortie 2, sans aucun appel réseau. Given `base_uri: exemple.fr` dans un profil, Then le chargement du fichier échoue en nommant le profil |
@@ -143,8 +144,8 @@ aujourd'hui porter l'URL en dur dans le workflow.
   de 1 URL complète + 1 clé à **1 nom de profil**.
 - Couverture de la résolution de configuration : de 0 (aucun module) à la
   totalité des précédences de REQ-001/004/005 et des erreurs de REQ-002/003/004.
-- Couverture de `PushState` : les 7 tests existants plus le cloisonnement et la
-  migration (REQ-008/009).
+- Couverture de `PushState` : les 7 tests existants plus le cloisonnement
+  (REQ-008). La migration (REQ-009) est retirée.
 - Secrets versionnables dans le fichier de configuration : **zéro par
   construction** (REQ-003).
 
