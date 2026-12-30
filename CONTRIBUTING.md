@@ -38,6 +38,11 @@ affiche l'entrée fautive et un décorateur `@reproduce_failure` à coller sur l
 
 ## Structure du projet
 
+L'architecture est hexagonale ([ADR-0009](docs/adr/0009-architecture-hexagonale.md)) : le cœur ne
+connaît DataHub et le HDH que par leurs interfaces. `tests/unit/test_dependencies.py` liste ce dont
+chaque partie du paquet peut dépendre, et échoue pour tout autre import. Étendre cette liste est une
+décision d'architecture, à justifier dans la PR.
+
 Le pipeline est linéaire, orchestré par `pipeline.py` (pas par `cli.py`, qui
 ne fait que traduire ses outcomes en présentation terminal :
 
