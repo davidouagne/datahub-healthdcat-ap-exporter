@@ -300,6 +300,8 @@ Résolution par champ, chacun indépendamment, du plus prioritaire au moins prio
 
 L'**URI de base** est l'espace de noms HTTP de l'adoptant : l'exporteur y forge `dct:identifier` (`<base>/dataset/<id>`). `export-file` et `push-hdh` la lisent dans le profil (`--config`/`--profile` valent aussi pour `export-file`) ou via `--base-uri`. Sans l'une ni l'autre, la commande s'arrête avant tout appel réseau (code de sortie 2). De même si l'URI contient une espace, un `?` ou un `#`.
 
+La clé API est obligatoire pour `push-hdh` : absente, la commande s'arrête avant tout appel réseau (code de sortie 2). Refusée par le HDH, elle donne le code 1.
+
 Sans fichier de configuration, `push-hdh --hdh-url … --base-uri …` (clé dans `$HDH_API_KEY`) fonctionne comme avant.
 
 #### État de poussée sur S3

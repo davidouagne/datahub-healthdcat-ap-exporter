@@ -99,14 +99,13 @@ def _echo_unconfirmed(outcome: pipeline.Unconfirmed, *, registry: PushRegistry) 
 
 @contextmanager
 def _exit_on_config_error() -> Iterator[None]:
-    """Erreur de configuration : son message, puis le code 2 (1 pour une clé API absente)."""
+    """Erreur de configuration : son message, puis le code 2."""
 
     try:
         yield
     except config_module.ConfigError as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
-        code = 1 if isinstance(exc, config_module.MissingApiKeyError) else 2
-        raise typer.Exit(code=code) from exc
+        raise typer.Exit(code=2) from exc
 
 
 def _load_config(cli_config: Path | None) -> config_module.Config | None:
