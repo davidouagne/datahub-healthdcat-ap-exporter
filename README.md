@@ -369,3 +369,7 @@ Implémentés et testés : le mapping, l'export fichier, la poussée API avec id
 L'exporteur est né à l'AP-HP, pour publier les métadonnées de son Entrepôt de Données de Santé (EDS) vers le Catalogue HDH. L'AP-HP en est l'**adoptant d'origine**, pas un cas particulier du code : depuis la 0.3.0 (ADR-0005), les structured properties portent un préfixe neutre (`healthdcatap.*`), leurs définitions sont publiées par ce dépôt, et l'URI de base se déclare explicitement. Un catalogue qui utilise encore l'ancien préfixe `fr.aphp.healthdcat.*` doit suivre le guide de migration (`docs/migration-0.3.0.md`).
 
 Côté AP-HP, les DataProducts sont ingérés dans DataHub par un connecteur maison (`datahub-yaml-source`). Leur curation (peupler les `healthdcatap.*`) reste à faire pour la plupart : sans ces propriétés, un DataProduct est exclu de tout export strict.
+
+## Licence
+
+Apache-2.0 — voir [LICENSE](LICENSE). Développé par David Ouagne.
